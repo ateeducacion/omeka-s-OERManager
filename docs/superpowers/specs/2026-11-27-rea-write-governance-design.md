@@ -536,7 +536,7 @@ No installed module writes `item_site` by SQL (the only `item_site` hit is a use
 | `BulkImport/src/Processor/MetadataTransformTrait.php` (`operationLinkResource`, `operationCopyValueLinked`, `operationRemoveValue`, `operationModifyValue`, `operationCutValue`, `operationAppendRawValue`, `processValuesTransform{Update,Insert,Replace}`, `processCreateLinkForCreatedResourcesFromValues`) | `value` insert, update, delete | Yes, in principle: the operations take property ids and filter by resource set, not by class. In this install the trait is used only by `EprintsProcessor`. | BulkImport job (admin-launched import with an Eprints source) |
 | same file (`processCreateResources`) | `resource`, `media`, `value` insert | Creates new resources from source data (class decided by the mapping, so it can create an REA); it does not rewrite existing ones. | BulkImport job, Eprints source |
 | same file (`processUpdateTemplatesFromDataTypes`) | `resource` update (template and class) | Yes: it can change `resource_class_id` / `resource_template_id` of existing items. | BulkImport job, Eprints source |
-| `BulkImport/src/Processor/ResourceTrait.php` (`createEmptyResources` area, lines 165-231) | `item` and `item_set` row creation, `media` row creation for resources the importer has already inserted | Creates the specific `item` or `media` row for a resource; it does not edit REA values. | BulkImport job |
+| `BulkImport/src/Processor/ResourceTrait.php` (lines 165-231) | `item` and `item_set` row creation, `media` row creation for resources the importer has already inserted | Creates the specific `item` or `media` row for a resource; it does not edit REA values. | BulkImport job |
 | `BulkImport/src/Processor/DateTimeTrait.php` (line 255) | `value` update (date normalisation) | Yes, for any item with a date value; scope follows the import. | BulkImport job |
 | `BulkImport/src/Processor/ToolsTrait.php`, `AssetTrait.php`, `EprintsProcessor.php`, `BulkCheckLog.php`, `Reader/SqlReader.php` | temporary tables, assets, log, source-database reads | No: no write to `value`, `resource` or `item_site` of the catalogue. | BulkImport job |
 | `EasyAdmin/src/Job/DbValueClean.php` | `value` update (trim, null-empty value/language) and delete (deduplicate) | Yes: it runs over `items` (and other types) selected by the `resource_types` argument, with no class filter. It edits values (including the REA curation dimensions) but not `resource` or `item_site`. | EasyAdmin job launched from the admin, on demand |
@@ -550,7 +550,7 @@ No installed module writes `item_site` by SQL (the only `item_site` hit is a use
 | `CSVImport/src/Job/Import.php` (line 636) | `media.position` update | Yes for media of an REA, position only. Item and media values go through the Omeka API (layers 1-3 apply). | CSVImport job (admin) |
 | `CSVImport/src/Job/Undo.php` | deletes through the API | Goes through the API (layers 1-3 apply). | CSVImport undo job |
 
-Conclusion: the direct-SQL paths that can touch `value` or `resource` of an REA are the BulkImport Eprints processor and `EasyAdmin` `DbValueClean`, `DbItemPrimaryMedia` and `AbstractCheckFile`; all run as admin-launched jobs, never from CLI hooks of the module. None of them goes through Doctrine events or the API, so layers 1 to 3 cannot see them. They stay covered by layer 4 only, as the spec §12 states. `item_site` has no SQL writer among the installed modules.
+Conclusion: the direct-SQL paths that can touch `value` or `resource` of an REA are the BulkImport Eprints processor and `EasyAdmin` `DbValueClean`, `DbItemPrimaryMedia` and `AbstractCheckFile`; all run as admin-launched jobs. None of them goes through Doctrine events or the API, so layers 1 to 3 cannot see them. They stay covered by layer 4 only, as the spec §12 states. `item_site` has no SQL writer among the installed modules.
 
 ### 17.3 Native batch edit form events
 
@@ -585,7 +585,7 @@ Visibility toggle in `item/form.phtml` (lines 48-62), inside `<div id="page-acti
 <?php endif; ?>
 ```
 
-So the toggle is an anchor `a.o-icon-public.button` (public) or `a.o-icon-private.button` (private), plus the hidden `input[name="o:is_public"]` with value `1` or `0`. The anchor has an empty label and its state is carried by the class and `title`; Omeka's admin script swaps the class and the hidden value on click. Task 10 must disable the anchor (and keep the hidden input in sync with the server-forced value) rather than only hiding the input. A new item starts private when the setting `default_to_private_items` is on.
+So the toggle is an anchor `a.o-icon-public.button` (public) or `a.o-icon-private.button` (private), plus the hidden `input[name="o:is_public"]` with value `1` or `0`. The anchor has an empty label and its state is carried by the class and `title`; The click behaviour lives in Omeka's admin JavaScript and was not inspected in this spike. Task 10 must disable the anchor (and keep the hidden input in sync with the server-forced value) rather than only hiding the input. A new item starts private when the setting `default_to_private_items` is on.
 
 ### 17.5 Production modules
 
