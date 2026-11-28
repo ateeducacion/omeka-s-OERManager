@@ -12,7 +12,7 @@ class Request
         private string $operation,
         private string $resource,
         private array $content = [],
-        private ?int $id = null
+        private mixed $id = null
     ) {
     }
 
@@ -26,7 +26,7 @@ class Request
         return $this->resource;
     }
 
-    public function getId(): ?int
+    public function getId()
     {
         return $this->id;
     }

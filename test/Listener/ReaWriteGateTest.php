@@ -161,4 +161,45 @@ final class ReaWriteGateTest extends TestCase
         $gate->beforeHydrate(self::hydrate(self::entity('Omeka\Entity\Item', 10), Request::UPDATE));
         $this->addToAssertionCount(1);
     }
+
+    private static function deleteEvent(string $resource, mixed $id): Event
+    {
+        return (new Event())->setParam('request', new Request(Request::DELETE, $resource, [], $id));
+    }
+
+    public function testDeleteWithCriteriaArrayIdIsGatedOnThatItem(): void
+    {
+        $gate = $this->gate();
+        $this->actor = new Actor(Actor::PROPOSER, 3);
+        $this->states[10] = self::rea('Propuesto');
+        $this->expectException(PermissionDeniedException::class);
+        $gate->beforeDelete(self::deleteEvent('items', ['id' => 10]));
+    }
+
+    public function testDeleteWithOtherCriteriaShapesIsRefusedForNonAdmins(): void
+    {
+        $gate = $this->gate();
+        $this->actor = new Actor(Actor::PROPOSER, 3);
+        $this->expectException(PermissionDeniedException::class);
+        $gate->beforeDelete(self::deleteEvent('items', ['o:title' => 'x']));
+    }
+
+    public function testDeleteWithStringIdIsGatedAsThatItem(): void
+    {
+        $gate = $this->gate();
+        $this->actor = new Actor(Actor::PROPOSER, 3);
+        $this->states[10] = self::rea('Propuesto');
+        $this->expectException(PermissionDeniedException::class);
+        $gate->beforeDelete(self::deleteEvent('items', '10'));
+    }
+
+    public function testAdministratorMayDeleteWithAnArrayId(): void
+    {
+        $gate = $this->gate();
+        $this->actor = new Actor(Actor::ADMIN, 1);
+        $this->states[10] = self::rea('Propuesto');
+        $gate->beforeDelete(self::deleteEvent('items', ['o:title' => 'x']));
+        $gate->beforeDelete(self::deleteEvent('items', ['id' => 10]));
+        $this->addToAssertionCount(1);
+    }
 }

@@ -58,12 +58,28 @@ final class ReaWriteGate
         if (!is_object($request) || null === $request->getId()) {
             return;
         }
-        $id = (int) $request->getId();
+        $id = $this->deleteId($request->getId());
+        if (null === $id) {
+            // Criteria Omeka may resolve to any entity: only administrators pass.
+            if (Actor::ADMIN !== ($this->actor)()->kind) {
+                throw new PermissionDeniedException(ReaWritePolicy::message(ReaWritePolicy::ROLE));
+            }
+            return;
+        }
         match ($request->getResource()) {
             'items' => $this->check(ReaWritePolicy::DELETE, $this->reader->item($id)),
             'media' => $this->check(ReaWritePolicy::MEDIA, $this->reader->itemOfMedia($id)),
             default => null,
         };
+    }
+
+    /** Scalar numeric id, or criteria whose only key is 'id'; null for any other shape. */
+    private function deleteId(mixed $id): ?int
+    {
+        if (is_array($id)) {
+            $id = array_keys($id) === ['id'] ? $id['id'] : null;
+        }
+        return is_int($id) || (is_string($id) && ctype_digit($id)) ? (int) $id : null;
     }
 
     private function mediaItem(object $media, object $request): ?ReaState

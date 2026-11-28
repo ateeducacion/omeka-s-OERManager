@@ -2,6 +2,6 @@
 
 namespace Omeka\Api\Exception;
 
-class PermissionDeniedException extends \RuntimeException
+class PermissionDeniedException extends \Omeka\Permissions\Exception\PermissionDeniedException
 {
 }
