@@ -210,7 +210,10 @@ try {
 } finally {
     // A failed write leaves the unit of work dirty: start the cleanup clean.
     $em->clear();
-    curAuthenticate($services, $email);
+    // Cleanup runs as global_admin: since ADR-0026 a curator can no longer
+    // delete REA (they are discarded), not even the disposable ones.
+    $cleanupAdmin = $em->getRepository(\Omeka\Entity\User::class)->findOneBy(['role' => 'global_admin', 'isActive' => true]);
+    curAuthenticate($services, $cleanupAdmin ? $cleanupAdmin->getEmail() : $email);
     curDeleteAll($services, $created, $marker);
     if (null !== $jobEntity && null !== $jobEntity->getId()) {
         $services->get('Omeka\Connection')->delete('job', ['id' => $jobEntity->getId()]);
