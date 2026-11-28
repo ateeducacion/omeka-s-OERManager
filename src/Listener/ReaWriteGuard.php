@@ -47,6 +47,11 @@ final class ReaWriteGuard
         $isCreate = 'create' === $request->getOperation();
         $id = null === $entity->getId() ? null : (int) $entity->getId();
         $before = null === $id ? ReaState::none() : $this->reader->item($id);
+        if (null !== $id) {
+            // The stored state changes with this write (or is refused): never
+            // leave a memo behind, whichever way this method returns.
+            $this->reader->forget($id);
+        }
         $reaSiteId = $this->reaSite->governingSiteId();
         $actor = ($this->actor)();
         $class = StatusGuard::term($entity->getResourceClass());
@@ -79,7 +84,13 @@ final class ReaWriteGuard
         }
 
         if (!$isCreate && !$scoped) {
-            // 3. Boundary.
+            // 3. Boundary. Turning an existing item into a REA is a creation.
+            if (
+                !$governedBefore && $governedAfter
+                && $this->refuse(ReaWritePolicy::CREATE, $before, $actor, $errors, 'o:resource_class', $id)
+            ) {
+                return;
+            }
             if (
                 $governedBefore && !$governedAfter
                 && $this->refuse(ReaWritePolicy::LEAVE, $before, $actor, $errors, 'o:resource_class', $id)
@@ -112,11 +123,6 @@ final class ReaWriteGuard
         // 6. Media follow the item (spec §6.2, D7).
         foreach ($entity->getMedia() as $media) {
             $media->setIsPublic((bool) $entity->isPublic());
-        }
-
-        // 7. The stored state changes with this write.
-        if (null !== $id) {
-            $this->reader->forget($id);
         }
     }
 
@@ -174,7 +180,10 @@ final class ReaWriteGuard
             $action,
             $code
         ));
-        $errors?->addError($key, ReaWritePolicy::message($code));
+        if (null === $errors) {
+            throw new \Omeka\Api\Exception\PermissionDeniedException(ReaWritePolicy::message($code));
+        }
+        $errors->addError($key, ReaWritePolicy::message($code));
         return true;
     }
 }

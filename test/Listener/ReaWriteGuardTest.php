@@ -247,10 +247,10 @@ final class ReaWriteGuardTest extends TestCase
         };
     }
 
-    private function guard(?int $reaSite = 9): ReaWriteGuard
+    private function guard(?int $reaSite = 9, ?ReaStateReader $reader = null): ReaWriteGuard
     {
         $this->scope = new WorkflowScope();
-        $reader = $this->createStub(ReaStateReader::class);
+        $reader ??= $this->createStub(ReaStateReader::class);
         $reader->method('item')->willReturnCallback(fn (int $id) => $this->states[$id] ?? ReaState::none());
         $site = $this->createStub(ReaSite::class);
         $site->method('governingSiteId')->willReturn($reaSite);
@@ -392,5 +392,106 @@ final class ReaWriteGuardTest extends TestCase
         $this->hydrate($this->guard(null), $entity, Request::CREATE);
         $this->assertFalse($entity->isPublic());
         $this->assertSame([], $entity->siteIds());
+    }
+
+    public function testOtherRoleCannotTurnAnExistingItemIntoARea(): void
+    {
+        $this->actor = new Actor(Actor::OTHER, 50);
+        $this->states[10] = new ReaState(10, 'dctype:Text', [9], null, false, 50);
+        $this->hydrate($this->guard(), self::entity(10, 'lrmi:LearningResource', [9], [], false, 50), Request::UPDATE);
+        $this->assertSame('o:resource_class', $this->errors[0][0] ?? null);
+    }
+
+    public function testOtherRoleCannotAddTheReaSiteToAnExistingLearningResource(): void
+    {
+        $this->actor = new Actor(Actor::OTHER, 50);
+        $this->states[10] = new ReaState(10, 'lrmi:LearningResource', [4], null, false, 50);
+        $this->hydrate($this->guard(), self::entity(10, 'lrmi:LearningResource', [4, 9], [], false, 50), Request::UPDATE);
+        $this->assertSame('o:resource_class', $this->errors[0][0] ?? null);
+    }
+
+    public function testCuratorAndAdminMayTurnAnExistingPrivateItemIntoARea(): void
+    {
+        foreach ([new Actor(Actor::CURATOR, 5), new Actor(Actor::ADMIN, 1)] as $actor) {
+            $this->actor = $actor;
+            $this->states[10] = new ReaState(10, 'dctype:Text', [9], null, false, 3);
+            $this->hydrate($this->guard(), self::entity(10, 'lrmi:LearningResource', [9], [], false, 3), Request::UPDATE);
+            $this->assertSame([], $this->errors, $actor->kind);
+        }
+    }
+
+    public function testTheMemoIsForgottenEvenWhenTheItemIsNotGoverned(): void
+    {
+        $this->actor = new Actor(Actor::OTHER, 50);
+        $reader = $this->createMock(ReaStateReader::class);
+        $reader->method('item')->willReturn(ReaState::none());
+        $reader->expects($this->once())->method('forget')->with(10);
+        $this->hydrate($this->guard(9, $reader), self::entity(10, 'dctype:Text', [4], [], true, 50), Request::UPDATE);
+        $this->assertSame([], $this->errors);
+    }
+
+    public function testWithoutAnErrorStoreARefusalThrows(): void
+    {
+        $this->actor = new Actor(Actor::OTHER, 50);
+        $guard = $this->guard();
+        $this->expectException(\Omeka\Api\Exception\PermissionDeniedException::class);
+        $guard->afterHydrateItem((new Event())
+            ->setParam('entity', self::entity(null, 'lrmi:LearningResource', [9], [], false, 50))
+            ->setParam('request', new Request(Request::CREATE, 'items')));
+    }
+
+    private static function mediaOf(?object $item, bool $public): object
+    {
+        return new class ($item, $public) {
+            public function __construct(private ?object $item, private bool $public)
+            {
+            }
+
+            public function getItem(): ?object
+            {
+                return $this->item;
+            }
+
+            public function isPublic(): bool
+            {
+                return $this->public;
+            }
+
+            public function setIsPublic($public): void
+            {
+                $this->public = (bool) $public;
+            }
+        };
+    }
+
+    private function hydrateMedia(ReaWriteGuard $guard, object $media): void
+    {
+        $guard->afterHydrateMedia((new Event())->setParam('entity', $media));
+    }
+
+    public function testMediaOfAGovernedPrivateItemStaysPrivate(): void
+    {
+        $this->actor = new Actor(Actor::PROPOSER, 3);
+        $this->states[10] = new ReaState(10, 'lrmi:LearningResource', [9], 'Propuesto', false, 3);
+        $media = self::mediaOf(self::entity(10, 'lrmi:LearningResource', [9], [], false, 3), true);
+        $this->hydrateMedia($this->guard(), $media);
+        $this->assertFalse($media->isPublic());
+    }
+
+    public function testMediaOfANewItemIsUntouched(): void
+    {
+        $this->actor = new Actor(Actor::PROPOSER, 3);
+        $media = self::mediaOf(self::entity(null, 'lrmi:LearningResource', [9], [], false, 3), true);
+        $this->hydrateMedia($this->guard(), $media);
+        $this->assertTrue($media->isPublic());
+    }
+
+    public function testMediaOfANonGovernedItemIsUntouched(): void
+    {
+        $this->actor = new Actor(Actor::OTHER, 50);
+        $this->states[10] = new ReaState(10, 'dctype:Text', [4], null, false, 50);
+        $media = self::mediaOf(self::entity(10, 'dctype:Text', [4], [], false, 50), true);
+        $this->hydrateMedia($this->guard(), $media);
+        $this->assertTrue($media->isPublic());
     }
 }
