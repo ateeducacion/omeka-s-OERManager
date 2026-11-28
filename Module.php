@@ -175,6 +175,14 @@ class Module extends AbstractModule implements InitProviderInterface
             'api.hydrate.post',
             [$this, 'deriveSubject']
         );
+        // ADR-0026 layer 2: the write policy for every role, before hydration
+        // (original state) and before deletion.
+        foreach (['Omeka\Api\Adapter\ItemAdapter', 'Omeka\Api\Adapter\MediaAdapter'] as $adapter) {
+            $sharedEventManager->attach($adapter, 'api.hydrate.pre', fn ($event) => $this->getServiceLocator()
+                ->get(Listener\ReaWriteGate::class)->beforeHydrate($event));
+            $sharedEventManager->attach($adapter, 'api.delete.pre', fn ($event) => $this->getServiceLocator()
+                ->get(Listener\ReaWriteGate::class)->beforeDelete($event));
+        }
         // Columnas y orden por defecto de la vista maestra, configurables por
         // cada curador desde su perfil (TASK-028). Se usa la clave propia
         // `oer_items`: compartir la de `items` haría que configurar esta tabla

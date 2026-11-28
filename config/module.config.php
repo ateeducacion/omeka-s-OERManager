@@ -162,6 +162,14 @@ return [
                 $container->get(Service\Workflow\WorkflowScope::class),
                 Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService'))
             ),
+            // ADR-0026 layer 2, for every role.
+            Listener\ReaWriteGate::class => fn ($container) => new Listener\ReaWriteGate(
+                $container->get(Service\Workflow\ReaStateReader::class),
+                $container->get(Service\ReaSite::class),
+                $container->get(Service\Workflow\WorkflowScope::class),
+                Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
+                $container->get('Omeka\Logger')
+            ),
             Service\ReaSite::class => function ($container) {
                 return new Service\ReaSite($container->get('Omeka\ApiManager'), $container->get('Omeka\Settings'));
             },
