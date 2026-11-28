@@ -55,4 +55,35 @@ final class ReaSiteTest extends TestCase
         $this->assertNull($site->contains(5));
         $this->assertNull($site->contains(6));
     }
+
+    public function testGoverningSiteIsTheConfiguredSiteWhenItExists(): void
+    {
+        $settings = new Settings();
+        $settings->set(ReaSite::SETTING, '9');
+        $api = $this->createMock(Manager::class);
+        $api->expects($this->once())->method('read')->with('sites', 9)->willReturn($this->response($this->item(9)));
+        $site = new ReaSite($api, $settings);
+        $this->assertSame(9, $site->governingSiteId());
+        $this->assertSame(9, $site->governingSiteId());
+    }
+
+    public function testGoverningSiteIsNullWhenTheConfiguredSiteIsGone(): void
+    {
+        $settings = new Settings();
+        $settings->set(ReaSite::SETTING, '9');
+        $api = $this->createMock(Manager::class);
+        $api->method('read')->willThrowException(new \RuntimeException('gone'));
+        $site = new ReaSite($api, $settings);
+        $this->assertNull($site->governingSiteId());
+    }
+
+    public function testGoverningSiteIsNullWhenUnconfigured(): void
+    {
+        $settings = new Settings();
+        $settings->set(ReaSite::SETTING, '');
+        $api = $this->createMock(Manager::class);
+        $api->expects($this->never())->method('read');
+        $site = new ReaSite($api, $settings);
+        $this->assertNull($site->governingSiteId());
+    }
 }

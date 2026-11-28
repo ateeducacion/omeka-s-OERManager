@@ -151,6 +151,9 @@ return [
                     $container->get(Service\ReaSite::class)
                 );
             },
+            Service\Workflow\ReaStateReader::class => fn ($container) => new Service\Workflow\ReaStateReader(
+                $container->get('Omeka\Connection')
+            ),
             Service\ReaSite::class => function ($container) {
                 return new Service\ReaSite($container->get('Omeka\ApiManager'), $container->get('Omeka\Settings'));
             },

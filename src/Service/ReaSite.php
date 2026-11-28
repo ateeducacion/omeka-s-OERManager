@@ -30,6 +30,8 @@ class ReaSite
 
     private bool $resolved = false;
 
+    private ?bool $governingExists = null;
+
     public function __construct(
         private readonly ApiManager $api,
         private readonly Settings $settings
@@ -50,6 +52,21 @@ class ReaSite
         } catch (\Exception $e) {
             return false;
         }
+    }
+
+    /**
+     * The REA site the write governance anchors to (spec §4): the configured
+     * id when that site exists, null otherwise, so the class alone decides.
+     * Read once per request: the ACL assertion asks on every row.
+     */
+    public function governingSiteId(): ?int
+    {
+        $siteId = $this->siteId();
+        if (null === $siteId) {
+            return null;
+        }
+        $this->governingExists ??= $this->exists($siteId);
+        return $this->governingExists ? $siteId : null;
     }
 
     /** true/false, or null when the rule is not evaluated (no valid REA site). */
