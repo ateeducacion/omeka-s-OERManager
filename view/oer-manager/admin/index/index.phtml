@@ -143,8 +143,6 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
 ?>
 <div class="oer-selection-bar" hidden>
     <span class="oer-selection-count" data-singular="<?php echo $escape($translate('%s REA seleccionado')); /* @translate */ ?>" data-plural="<?php echo $escape($translate('%s REA seleccionados')); /* @translate */ ?>"></span>
-    <button type="button" class="button oer-batch-set-public" data-is-public="1"><?php echo $translate('Hacer público'); /* @translate */ ?></button>
-    <button type="button" class="button oer-batch-set-public" data-is-public="0"><?php echo $translate('Hacer privado'); /* @translate */ ?></button>
     <?php if (!empty($canBatchGovernance)): ?>
     <a href="#" class="button oer-batch-governance-open sidebar-content"
        data-sidebar-selector="#oer-batch-sidebar"

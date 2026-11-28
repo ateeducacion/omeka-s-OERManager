@@ -59,7 +59,9 @@ return [
                     // TASK-070: «En cola» and «Sin campo obligatorio» as id sets.
                     $container->get(Service\IdConstraintResolver::class),
                     // TASK-011: the stored AI proposal (panel, removal hooks).
-                    $container->get(Service\Ai\StoredProposals::class)
+                    $container->get(Service\Ai\StoredProposals::class),
+                    // TASK-078: set-visibility skips governed REA.
+                    $container->get(Service\Workflow\ReaStateReader::class)
                 );
             },
             Controller\Admin\StatsController::class => function ($container) {

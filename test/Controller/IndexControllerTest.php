@@ -51,6 +51,7 @@ class IndexControllerTest extends TestCase
     private bool $missingItem = false;
     private array $issues = [];
     private int $updates = 0;
+    private bool $validationRefusal = false;
     private bool $canUpdate = true;
     private bool $isPublic = false;
     /** @var list<array<string,string>> */
@@ -112,6 +113,9 @@ class IndexControllerTest extends TestCase
             if ($this->denyWrite) {
                 throw new PermissionDeniedException('private');
             }
+            if ($this->validationRefusal) {
+                throw new \Omeka\Api\Exception\ValidationException('refused');
+            }
             $this->updates++;
             $this->lastUpdate = $data;
             // Opt-in: the written state is what a re-read returns (TASK-070 `leftQueue`).
@@ -153,6 +157,12 @@ class IndexControllerTest extends TestCase
                 ? new UndoRouter($this->dependencies['recatalogService'], $this->dependencies['governanceService'])
                 : $this->createMock($type));
         }
+        $this->dependencies['reaSite']->method('governingSiteId')->willReturn(9);
+        $this->dependencies['reaStateReader']->method('item')->willReturnCallback(
+            static fn (int $id): \OERManager\Service\Workflow\ReaState => 8 === $id
+                ? new \OERManager\Service\Workflow\ReaState(8, 'lrmi:LearningResource', [9], null, false, 3)
+                : \OERManager\Service\Workflow\ReaState::none()
+        );
         $this->dependencies['jobLookup']->method('find')->willReturnCallback(fn () => $this->jobInfo);
         $this->dependencies['integrityChecker']->method('check')
             ->willReturnCallback(fn () => new IntegrityResult($this->issues));
@@ -438,8 +448,22 @@ class IndexControllerTest extends TestCase
             'resource_ids' => [7, 7, '0'], 'oer_visibility_csrf' => 'visibility', 'is_public' => '1',
         ];
         $this->assertSame([7], $this->data('setVisibility')['updated']);
+        $this->assertSame('', $this->data('setVisibility')['message']);
         $this->denyWrite = true;
         $this->assertSame([7], $this->data('setVisibility')['denied']);
+        $this->denyWrite = false;
+        $this->updates = 0;
+        $this->params->post = [
+            'resource_ids' => [7, 8], 'oer_visibility_csrf' => 'visibility', 'is_public' => '1',
+        ];
+        $data = $this->data('setVisibility');
+        $this->assertSame([7], $data['updated']);
+        $this->assertSame([8], $data['skipped']);
+        $this->assertStringContainsString('flujo de curación', $data['message']);
+        $this->assertSame(1, $this->updates, 'the governed REA never reaches the API');
+        $this->validationRefusal = true;
+        $this->assertSame([7], $this->data('setVisibility')['denied'], 'a layer-3 refusal is not a 500');
+        $this->validationRefusal = false;
         foreach (
             [
             'etapa' => 'searchEtapas',

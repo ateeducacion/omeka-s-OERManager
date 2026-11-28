@@ -40,12 +40,14 @@ use OERManager\Service\ResourceTypeVocab;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReasonVocabularies;
 use OERManager\Service\Workflow\ReaState;
+use OERManager\Service\Workflow\ReaStateReader;
 use OERManager\Service\Workflow\ReaWritePolicy;
 use OERManager\Service\Workflow\RecatalogRule;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
 use Omeka\Api\Representation\ItemRepresentation;
+use Omeka\Api\Exception\ValidationException;
 use Omeka\Job\Dispatcher;
 use Omeka\Permissions\Acl;
 use Omeka\Permissions\Exception\PermissionDeniedException;
@@ -100,6 +102,7 @@ class IndexController extends AbstractActionController
     private BatchJobLookup $jobLookup;
     private CurriculumTerms $curriculumTerms;
     private ReaSite $reaSite;
+    private ReaStateReader $reaStateReader;
     private ReasonVocabularies $reasonVocabularies;
     private IdConstraintResolver $idConstraintResolver;
     private StoredProposals $storedProposals;
@@ -129,7 +132,8 @@ class IndexController extends AbstractActionController
         ReaSite $reaSite,
         ReasonVocabularies $reasonVocabularies,
         IdConstraintResolver $idConstraintResolver,
-        StoredProposals $storedProposals
+        StoredProposals $storedProposals,
+        ReaStateReader $reaStateReader
     ) {
         $this->masterViewQuery = $masterViewQuery;
         $this->curriculumSearch = $curriculumSearch;
@@ -156,6 +160,7 @@ class IndexController extends AbstractActionController
         $this->reasonVocabularies = $reasonVocabularies;
         $this->idConstraintResolver = $idConstraintResolver;
         $this->storedProposals = $storedProposals;
+        $this->reaStateReader = $reaStateReader;
     }
 
     /** Validador CSRF compartido por la vista (genera) y el apply (valida). */
@@ -408,11 +413,17 @@ class IndexController extends AbstractActionController
 
         $updated = [];
         $denied = [];
+        $skipped = [];
         foreach ($ids as $resourceId) {
+            // A governed REA changes visibility only through the workflow.
+            if ($this->reaStateReader->item($resourceId)->governed($this->reaSite->governingSiteId())) {
+                $skipped[] = $resourceId;
+                continue;
+            }
             try {
                 $this->api()->update('items', $resourceId, ['o:is_public' => $isPublic], [], ['isPartial' => true]);
                 $updated[] = $resourceId;
-            } catch (PermissionDeniedException $e) {
+            } catch (PermissionDeniedException | ValidationException $e) {
                 $denied[] = $resourceId;
             }
         }
@@ -421,6 +432,8 @@ class IndexController extends AbstractActionController
             'is_public' => $isPublic,
             'updated' => $updated,
             'denied' => $denied,
+            'skipped' => $skipped,
+            'message' => $skipped ? ReaWritePolicy::message(ReaWritePolicy::VISIBILITY_CODE) : '',
         ]);
     }
 
