@@ -105,6 +105,7 @@ return [
             Service\ItemPanelData::class => Service\ItemPanelData::class,
             // TASK-067 security review: one shared flag per request.
             Service\Workflow\StatusGuard::class => Service\Workflow\StatusGuard::class,
+            Service\Workflow\WorkflowScope::class => Service\Workflow\WorkflowScope::class,
             // Patrón de filtros computados (ADR-0013, D4).
             Service\ComputedFilter::class => Service\ComputedFilter::class,
             // Catalogación IA (TASK-010): núcleo puro sin dependencias.
@@ -316,7 +317,7 @@ return [
                 return new Service\Workflow\WorkflowService(
                     $container->get('Omeka\ApiManager'),
                     $container->get(Service\Curation\CurationWriter::class),
-                    $container->get(Service\Workflow\StatusGuard::class)
+                    $container->get(Service\Workflow\WorkflowScope::class)
                 );
             },
             // Gobernanza (TASK-028 slice 3b, RF-015): lee y escribe las cinco

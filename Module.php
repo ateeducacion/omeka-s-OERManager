@@ -506,7 +506,10 @@ class Module extends AbstractModule implements InitProviderInterface
         $identity = $services->get('Omeka\AuthenticationService')->getIdentity();
         /** @var Service\Workflow\StatusGuard $guard */
         $guard = $services->get(Service\Workflow\StatusGuard::class);
-        if ($guard->rejects($before, $after, $isLearningResource || $wasLearningResource, $identity?->getRole())) {
+        $scope = $services->get(Service\Workflow\WorkflowScope::class);
+        $entityId = null === $entity->getId() ? null : (int) $entity->getId();
+        $isRea = $isLearningResource || $wasLearningResource;
+        if ($guard->rejects($before, $after, $isRea, $identity?->getRole(), $scope->covers($entityId))) {
             $message = 'El estado y el motivo del flujo de curación de un REA solo cambian con '
                 . 'sus acciones (proponer, rechazar, publicar…), no a mano.'; // @translate
             $event->getParam('errorStore')->addError(Service\Workflow\WorkflowStatus::STATUS_TERM, $message);

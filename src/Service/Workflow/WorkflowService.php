@@ -33,7 +33,7 @@ final class WorkflowService
     public function __construct(
         private readonly ApiManager $api,
         private readonly CurationWriter $writer,
-        private readonly StatusGuard $guard = new StatusGuard()
+        private readonly WorkflowScope $scope = new WorkflowScope()
     ) {
     }
 
@@ -171,7 +171,7 @@ final class WorkflowService
         if (null !== $isPublic) {
             $data['o:is_public'] = $isPublic;
         }
-        $this->guard->run(fn () => $this->writer->commit((int) $item->id(), $clear, $data));
+        $this->scope->run((int) $item->id(), fn () => $this->writer->commit((int) $item->id(), $clear, $data));
         return ['updated' => true, 'status' => $status];
     }
 

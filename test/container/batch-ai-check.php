@@ -93,11 +93,11 @@ $created = [];
 $jobEntity = null;
 try {
     $status = static fn (string $text): array => curLiteral($api, WorkflowStatus::STATUS_TERM, $text);
-    // The workflow status changes only through StatusGuard::run(), as the workflow actions do.
-    $guard = $services->get(\OERManager\Service\Workflow\StatusGuard::class);
-    $make = static function (string $label, string $state, bool $public) use ($services, $api, $marker, $status, $guard, &$created): int {
+    // The workflow status changes only through WorkflowScope::run(), as the workflow actions do.
+    $scope = $services->get(\OERManager\Service\Workflow\WorkflowScope::class);
+    $make = static function (string $label, string $state, bool $public) use ($services, $api, $marker, $status, $scope, &$created): int {
         $id = curCreateRea($services, $marker . ' ' . $label, [], 'batch-ai-check', $created);
-        $guard->run(static fn () => $api->update(
+        $scope->run($id, static fn () => $api->update(
             'items',
             $id,
             $status($state) + ['o:is_public' => $public],

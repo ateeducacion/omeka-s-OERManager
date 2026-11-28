@@ -12,9 +12,8 @@ namespace OERManager\Service\Workflow;
  * reads the FIRST status) or forge the annotation that records who published
  * and when (ADR-0023 §2).
  *
- * Accepted changes come only from WorkflowService, which runs its writes
- * inside `run()` (a flag scoped to this request's write), or from
- * `global_admin`, who loads the initial import (TASK-072). Nobody may leave a
+ * Accepted changes come only from WorkflowService, inside WorkflowScope for
+ * that item, or from `global_admin`, who loads the initial import (TASK-072). Nobody may leave a
  * REA with more than one status. Unchanged values always pass: the native
  * form resubmits the values it shows.
  *
@@ -23,38 +22,18 @@ namespace OERManager\Service\Workflow;
  * value annotation's own values — built alike from the database rows
  * (`fromRows()`, ordered by value id like Omeka's `Resource::$values`) and from
  * the hydrated entity (`fromEntityValues()`).
- *
- * One shared instance per request (service manager), so Module's listener and
- * WorkflowService see the same flag.
  */
 class StatusGuard
 {
     public const TERMS = [WorkflowStatus::STATUS_TERM, WorkflowStatus::NOTE_TERM];
 
-    private int $depth = 0;
-
-    /**
-     * @template T
-     * @param callable(): T $write
-     * @return T
-     */
-    public function run(callable $write): mixed
-    {
-        $this->depth++;
-        try {
-            return $write();
-        } finally {
-            $this->depth--;
-        }
-    }
-
     /**
      * @param array<string, list<array>> $before term => canonical values in the database
      * @param array<string, list<array>> $after term => canonical values after hydration
      */
-    public function rejects(array $before, array $after, bool $isLearningResource, ?string $role): bool
+    public function rejects(array $before, array $after, bool $isLearningResource, ?string $role, bool $scoped): bool
     {
-        if (!$isLearningResource || $this->depth > 0) {
+        if (!$isLearningResource || $scoped) {
             return false;
         }
         $changed = false;

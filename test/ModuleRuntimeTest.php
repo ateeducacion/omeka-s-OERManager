@@ -13,6 +13,7 @@ use Omeka\Api\Representation\ItemRepresentation;
 use Omeka\Api\Representation\ResourceClassRepresentation;
 use Laminas\EventManager\Event;
 use OERManager\Service\Workflow\StatusGuard as StatusGuardAlias;
+use OERManager\Service\Workflow\WorkflowScope;
 use PHPUnit\Framework\TestCase;
 
 class ModuleRuntimeTest extends TestCase
@@ -428,7 +429,7 @@ class ModuleRuntimeTest extends TestCase
      */
     public function testStatusGuardListenerRejectsHandMadeWorkflowValues(): void
     {
-        $run = function (object $entity, array $dbRows, ?string $role, ?StatusGuardAlias $guard = null, array $annRows = []): array {
+        $run = function (object $entity, array $dbRows, ?string $role, ?WorkflowScope $scope = null, array $annRows = []): array {
             $connection = new class ($dbRows, $annRows) {
                 public array $calls = [];
                 public function __construct(private array $rows, private array $annRows)
@@ -468,7 +469,8 @@ class ModuleRuntimeTest extends TestCase
             $module = $this->module([
                 'Omeka\Connection' => $connection,
                 'Omeka\AuthenticationService' => $auth,
-                StatusGuardAlias::class => $guard ?? new StatusGuardAlias(),
+                StatusGuardAlias::class => new StatusGuardAlias(),
+                WorkflowScope::class => $scope ?? new WorkflowScope(),
             ]);
             $module->guardWorkflowValues(
                 (new Event())->setParam('entity', $entity)->setParam('errorStore', $errors)
@@ -515,9 +517,13 @@ class ModuleRuntimeTest extends TestCase
             'editor'
         ));
         // WorkflowService's own write passes.
-        $guard = new StatusGuardAlias();
-        $errors = $guard->run(fn () => $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_curador', $guard));
+        $scope = new WorkflowScope();
+        $errors = $scope->run(5, fn () => $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_curador', $scope));
         $this->assertSame([], $errors);
+        // The scope of another item gives no bypass.
+        $other = new WorkflowScope();
+        $errors = $other->run(6, fn () => $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_curador', $other));
+        $this->assertNotSame([], $errors);
     }
 
     /** TASK-076: the hydrated entity goes to the writer; a non-entity is ignored. */

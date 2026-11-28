@@ -50,7 +50,7 @@ final class StatusGuardTest extends TestCase
     public function testUnchangedValuesPass(): void
     {
         // The native form resubmits exactly what it shows.
-        $this->assertFalse((new StatusGuard())->rejects($this->before(), $this->before(), true, 'rea_proponente'));
+        $this->assertFalse((new StatusGuard())->rejects($this->before(), $this->before(), true, 'rea_proponente', false));
     }
 
     /** @return array<string, array<string, list<array>>> */
@@ -86,11 +86,11 @@ final class StatusGuardTest extends TestCase
                 [$before, $after] = $after;
             }
             foreach (['rea_proponente', 'rea_curador', 'site_editor', 'editor', 'site_admin', null] as $role) {
-                $this->assertTrue($guard->rejects($before, $after, true, $role), $case . ' / ' . (string) $role);
+                $this->assertTrue($guard->rejects($before, $after, true, $role, false), $case . ' / ' . (string) $role);
             }
             // Two status values are refused to everyone (see the next test).
             if (!in_array($case, ['duplicate', 'reorder'], true)) {
-                $this->assertFalse($guard->rejects($before, $after, true, 'global_admin'), $case . ' / global_admin');
+                $this->assertFalse($guard->rejects($before, $after, true, 'global_admin', false), $case . ' / global_admin');
             }
         }
     }
@@ -99,29 +99,21 @@ final class StatusGuardTest extends TestCase
     public function testASecondStatusValueIsRejectedEvenForGlobalAdmin(): void
     {
         $after = $this->tamperings()['duplicate'];
-        $this->assertTrue((new StatusGuard())->rejects($this->before(), $after, true, 'global_admin'));
+        $this->assertTrue((new StatusGuard())->rejects($this->before(), $after, true, 'global_admin', false));
         // Legacy data with two values is not blocked while it is left as it is.
-        $this->assertFalse((new StatusGuard())->rejects($after, $after, true, 'rea_proponente'));
+        $this->assertFalse((new StatusGuard())->rejects($after, $after, true, 'rea_proponente', false));
     }
 
-    public function testWorkflowWritesPassAndTheFlagIsScopedToTheWrite(): void
+    public function testAScopedChangePasses(): void
     {
-        $guard = new StatusGuard();
-        $after = $this->tamperings()['text'];
-        $this->assertFalse($guard->run(fn () => $guard->rejects($this->before(), $after, true, 'rea_curador')));
-        $this->assertTrue($guard->rejects($this->before(), $after, true, 'rea_curador'));
-        try {
-            $guard->run(static function (): void {
-                throw new \RuntimeException('denied');
-            });
-        } catch (\RuntimeException $e) {
-        }
-        $this->assertTrue($guard->rejects($this->before(), $after, true, 'rea_curador'), 'flag reset after a failure');
+        $after = ['curation:status' => [self::v('Publicado', [], self::stamp())]];
+        $this->assertFalse((new StatusGuard())->rejects($this->before(), $after, true, 'rea_curador', true));
+        $this->assertTrue((new StatusGuard())->rejects($this->before(), $after, true, 'rea_curador', false));
     }
 
     public function testOtherItemsAreNotGuarded(): void
     {
-        $this->assertFalse((new StatusGuard())->rejects($this->before(), [], false, 'editor'));
+        $this->assertFalse((new StatusGuard())->rejects($this->before(), [], false, 'editor', false));
     }
 
     /** The database side: rows ordered by value id, annotation rows attached by annotation id. */
