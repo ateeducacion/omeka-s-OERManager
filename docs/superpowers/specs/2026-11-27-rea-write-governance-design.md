@@ -454,7 +454,7 @@ roles)**
   - the locked visibility control;
   - the batch edit notice.
 
-## 14. Owner decisions (recommended defaults, to confirm)
+## 14. Owner decisions (confirmed on 2026-11-28 with the spec's approval)
 
 | # | Decision | Recommended |
 | --- | --- | --- |
