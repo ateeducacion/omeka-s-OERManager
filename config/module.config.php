@@ -187,7 +187,12 @@ return [
                 fn () => $container->get(Service\Curation\CurationWriter::class)->propertyId('curation:status')
             ),
             Service\ReaSite::class => function ($container) {
-                return new Service\ReaSite($container->get('Omeka\ApiManager'), $container->get('Omeka\Settings'));
+                return new Service\ReaSite(
+                    $container->get('Omeka\ApiManager'),
+                    $container->get('Omeka\Settings'),
+                    // The governing site is read with SQL: the ACL assertion asks inside isAllowed().
+                    $container->get('Omeka\Connection')
+                );
             },
             // Estadísticas (TASK-006): catálogo completo vía ApiManager.
             Service\Stats\CatalogSnapshot::class => function ($container) {

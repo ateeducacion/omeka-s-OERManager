@@ -35,7 +35,11 @@ class ModuleRuntimeTest extends TestCase
         $acl->addRole('site_editor', 'editor');
         $assertion = new \OERManager\Permissions\ReaWriteAssertion(
             new \OERManager\Service\Workflow\ReaStateReader(new \stdClass()),
-            new \OERManager\Service\ReaSite($this->createStub(Manager::class), $this->createStub(\Omeka\Settings\Settings::class)),
+            new \OERManager\Service\ReaSite(
+                $this->createStub(Manager::class),
+                $this->createStub(\Omeka\Settings\Settings::class),
+                new \stdClass()
+            ),
             new WorkflowScope(),
             fn () => new \OERManager\Service\Workflow\Actor(\OERManager\Service\Workflow\Actor::OTHER, null)
         );

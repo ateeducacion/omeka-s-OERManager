@@ -11,6 +11,12 @@ namespace Omeka\Permissions;
  * the parents) and on rule replacement (one rule per role, resource and
  * privilege triple: a later one replaces the earlier, spec F12). The real behaviour is checked again
  * in the container (test/container/rea-roles-check.php).
+ *
+ * Laminas' isAllowed() is not re-entrant: it keeps the role, resource and
+ * privilege being evaluated as instance state, so an ACL check made from
+ * inside an assertion (an API call, for example) corrupts the outer answer.
+ * The stub records such a nested call in $reentrantChecks and throws an
+ * \Error (which a `catch (\Exception)` on the way does not swallow).
  */
 class Acl
 {
@@ -29,6 +35,11 @@ class Acl
 
     /** @var array<string, string> */
     private array $roleLabels = [];
+
+    private bool $evaluating = false;
+
+    /** Nested isAllowed() calls seen while another was being evaluated. */
+    public int $reentrantChecks = 0;
 
     /** Role of the current identity for userIsAllowed(); null = no identity, allowed (legacy stub). */
     public ?string $identityRole = null;
@@ -100,8 +111,17 @@ class Acl
 
     public function isAllowed($role = null, $resource = null, $privilege = null)
     {
+        if ($this->evaluating) {
+            $this->reentrantChecks++;
+            throw new \AssertionError('Re-entrant Acl::isAllowed(): an assertion made an ACL check');
+        }
         $this->assertRole($role);
-        return 'allow' === $this->lookup($role, $resource, $privilege);
+        $this->evaluating = true;
+        try {
+            return 'allow' === $this->lookup($role, $resource, $privilege);
+        } finally {
+            $this->evaluating = false;
+        }
     }
 
     public function userIsAllowed($resource = null, $privilege = null)
