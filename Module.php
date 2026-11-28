@@ -221,6 +221,136 @@ class Module extends AbstractModule implements InitProviderInterface
             'view.show.page_actions',
             [$this, 'addWorkflowActions']
         );
+        // Task 10 (ADR-0026 §6.4): the native admin explains why a REA cannot
+        // be edited or made public by hand. Events verified in spec §17.
+        $sharedEventManager->attach(
+            'Omeka\Controller\Admin\Item',
+            'view.show.page_actions',
+            [$this, 'addGovernedNotice'],
+            -10
+        );
+        foreach (['view.add.before', 'view.edit.before'] as $eventName) {
+            $sharedEventManager->attach('Omeka\Controller\Admin\Item', $eventName, [$this, 'lockGovernedVisibility']);
+        }
+        $sharedEventManager->attach(
+            'Omeka\Controller\Admin\Media',
+            'view.edit.before',
+            [$this, 'lockGovernedVisibility']
+        );
+        $sharedEventManager->attach('Omeka\Controller\Admin\Item', 'view.batch_edit.before', [$this, 'addBatchNotice']);
+    }
+
+    private function governedActor(): Service\Workflow\Actor
+    {
+        return Service\Workflow\Actor::resolver($this->getServiceLocator()->get('Omeka\AuthenticationService'))();
+    }
+
+    private function isGovernedItem(int $itemId): bool
+    {
+        $services = $this->getServiceLocator();
+        return $services->get(Service\Workflow\ReaStateReader::class)->item($itemId)
+            ->governed($services->get(Service\ReaSite::class)->governingSiteId());
+    }
+
+    private function governedNote(string $text): string
+    {
+        return '<p class="oer-governed-note">' . $text . '</p>';
+    }
+
+    /**
+     * Item show page: a role with no place in the workflow learns why the
+     * edit button does nothing for a governed REA.
+     */
+    public function addGovernedNotice(Event $event): void
+    {
+        $item = $event->getParam('resource');
+        if (!$item instanceof ItemRepresentation || !$this->isGovernedItem((int) $item->id())) {
+            return;
+        }
+        if (Service\Workflow\Actor::OTHER !== $this->governedActor()->kind) {
+            return;
+        }
+        $view = $event->getTarget();
+        echo $this->governedNote($view->escapeHtml(
+            $view->translate(Service\Workflow\ReaWritePolicy::message(Service\Workflow\ReaWritePolicy::ROLE))
+        ));
+    }
+
+    /**
+     * Item add/edit and media edit forms: the visibility toggle of a governed
+     * REA is locked for everyone but global_admin. On add, only when the
+     * request names the REA template (the server normalises the rest).
+     */
+    public function lockGovernedVisibility(Event $event): void
+    {
+        if (Service\Workflow\Actor::ADMIN === $this->governedActor()->kind) {
+            return;
+        }
+        $view = $event->getTarget();
+        $item = $view->item;
+        $media = $view->media;
+        if (null === $item && null !== $media) {
+            $item = $media->item();
+        }
+        $isAdd = null === $item;
+        if ($isAdd) {
+            $services = $this->getServiceLocator();
+            $templateId = Service\GovernanceSettings::parseId(
+                $services->get('Omeka\Settings')->get(Service\GovernanceSettings::REA_TEMPLATE_ID)
+            );
+            $asked = Service\GovernanceSettings::parseId(
+                $services->get('Request')->getQuery('resource_template_id')
+            );
+            if (null === $templateId || $asked !== $templateId) {
+                return;
+            }
+        } elseif (!$this->isGovernedItem((int) $item->id())) {
+            return;
+        }
+        $view->headScript()->appendFile($view->assetUrl('js/governed-lock.js', 'OERManager'), 'module');
+        if ($isAdd) {
+            // Spec §6.1: every new REA is born private.
+            echo $this->governedNote($view->escapeHtml(
+                $view->translate('Los REA se crean privados; se publican al curarlos.') // @translate
+            ));
+        }
+    }
+
+    /** Batch edit form: governed REA of the selection are skipped and logged. */
+    public function addBatchNotice(Event $event): void
+    {
+        $view = $event->getTarget();
+        $resources = (array) $view->resources;
+        if ([] !== $resources) {
+            $governed = false;
+            foreach ($resources as $resource) {
+                if ($this->isGovernedItem((int) $resource->id())) {
+                    $governed = true;
+                    break;
+                }
+            }
+        } else {
+            // «All»: the selection is a query; it may still include REA unless it filters them out.
+            $governed = $this->queryMayIncludeLearningResources((array) $view->query);
+        }
+        if ($governed) {
+            // @translate
+            $note = 'Los REA de la selección siguen el flujo de curación: '
+                . 'se omitirán y quedarán en el registro del trabajo.';
+            echo $this->governedNote($view->escapeHtml($view->translate($note)));
+        }
+    }
+
+    private function queryMayIncludeLearningResources(array $query): bool
+    {
+        $classIds = array_filter((array) ($query['resource_class_id'] ?? []), static fn ($id) => '' !== (string) $id);
+        if ([] === $classIds) {
+            return true;
+        }
+        $found = $this->getServiceLocator()->get('Omeka\ApiManager')
+            ->search('resource_classes', ['term' => Service\MasterViewQuery::LEARNING_RESOURCE_CLASS_TERM])
+            ->getContent();
+        return $found && in_array((string) $found[0]->id(), array_map('strval', $classIds), true);
     }
 
     /**
