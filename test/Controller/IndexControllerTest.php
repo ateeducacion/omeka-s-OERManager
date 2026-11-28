@@ -89,6 +89,7 @@ class IndexControllerTest extends TestCase
             return $options['default'] ?? null;
         });
         $this->item->method('values')->willReturn([]);
+        $this->item->method('sites')->willReturn([]);
         $this->item->method('userIsAllowed')->willReturnCallback(fn ($privilege) => 'update' === $privilege
             && $this->canUpdate);
         $this->item->method('isPublic')->willReturnCallback(fn () => $this->isPublic);
@@ -264,6 +265,38 @@ class IndexControllerTest extends TestCase
             $this->assertSame('csrf', $this->data($action)['error']);
         }
         $this->assertSame('Invalid CSRF token', $this->data('setVisibility')['error']);
+    }
+
+    public function testTheOwnerWithdrawsAProposalAndAnyoneElseGetsForbidden(): void
+    {
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = new class {
+            public function id()
+            {
+                return 3;
+            }
+        };
+        $result = $this->controller->withdrawProposalAction();
+        $this->assertTrue($result->getVariable('updated'));
+        $this->assertSame(1, $this->updates);
+
+        $this->owner = new class {
+            public function id()
+            {
+                return 4;
+            }
+        };
+        $this->updates = 0;
+        $result = $this->controller->withdrawProposalAction();
+        $this->assertFalse($result->getVariable('updated'));
+        $this->assertSame('not_owner', $result->getVariable('error'));
+        $this->assertSame(
+            \OERManager\Service\Workflow\ReaWritePolicy::message(\OERManager\Service\Workflow\ReaWritePolicy::NOT_OWNER),
+            $result->getVariable('message')
+        );
+        $this->assertSame(403, $this->controller->plugins['response']->getStatusCode());
+        $this->assertSame(0, $this->updates);
     }
 
     public function testWorkflowActionsReturnAjaxAndHtmlOutcomes(): void
@@ -774,12 +807,22 @@ class IndexControllerTest extends TestCase
         $view = $this->controller->myProposalsAction();
         $this->assertSame([], $view->getVariable('items'));
 
-        $this->controller->plugins['identity'] = new class {
-            public function getId()
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = new class {
+            public function id()
             {
                 return 3;
             }
         };
+        $this->workflowStatus = WorkflowStatus::REJECTED;
+        $view = $this->controller->myProposalsAction();
+        $this->assertSame([7 => true], $view->getVariable('canEdit'));
+        $this->assertSame([7 => false], $view->getVariable('canWithdraw'));
+        // A proposal still in the queue is not editable by its proposer: they withdraw it.
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $view = $this->controller->myProposalsAction();
+        $this->assertSame([7 => false], $view->getVariable('canEdit'));
+        $this->assertSame([7 => true], $view->getVariable('canWithdraw'));
         $this->workflowStatus = WorkflowStatus::REJECTED;
         $view = $this->controller->myProposalsAction();
         $this->assertSame('oer-manager/admin/index/my-proposals', $view->getTemplate());

@@ -273,6 +273,17 @@ class ModuleRuntimeTest extends TestCase
         $acl->method('userIsAllowed')->willReturn(true);
         $module = $this->module([
             'Omeka\Acl' => $acl,
+            'Omeka\AuthenticationService' => new class {
+                public function getIdentity()
+                {
+                    return new class {
+                        public function getId()
+                        {
+                            return 3;
+                        }
+                    };
+                }
+            },
             WorkflowService::class => new WorkflowService($api, new \OERManager\Service\Curation\CurationWriter($api)),
             // TASK-039: a vocabulary for reject, none for discard.
             \OERManager\Service\Workflow\ReasonVocabularies::class => new \OERManager\Service\Workflow\ReasonVocabularies(
@@ -301,6 +312,33 @@ class ModuleRuntimeTest extends TestCase
         // small script; no badge here (a private draft has no status).
         $this->assertSame(['OERManager/css/oer-workflow-actions.css'], $view->stylesheets);
         $this->assertSame(['OERManager/js/workflow-actions.js'], $view->scripts);
+        $this->assertFalse($args['canWithdraw'], 'a private draft has nothing to withdraw');
+        $this->assertSame('admin/oer-manager/withdraw-proposal', $args['withdrawUrl']);
+
+        // «Retirar propuesta»: only the owner of a Propuesto REA, not another user with the same role.
+        foreach ([3 => true, 4 => false] as $ownerId => $expected) {
+            $value = $this->createMock(\Omeka\Api\Representation\ValueRepresentation::class);
+            $value->method('value')->willReturn('Propuesto');
+            $owner = new class ($ownerId) {
+                public function __construct(private int $id)
+                {
+                }
+                public function id()
+                {
+                    return $this->id;
+                }
+            };
+            $proposed = $this->createMock(ItemRepresentation::class);
+            $proposed->method('resourceClass')->willReturn(new ResourceClassRepresentation());
+            $proposed->method('userIsAllowed')->willReturn(true);
+            $proposed->method('value')->willReturn($value);
+            $proposed->method('owner')->willReturn($owner);
+            $event->setParam('resource', $proposed);
+            ob_start();
+            $module->addWorkflowActions($event);
+            ob_end_clean();
+            $this->assertSame($expected, end($view->partials)[1]['canWithdraw'], "owner $ownerId");
+        }
     }
 
     /**

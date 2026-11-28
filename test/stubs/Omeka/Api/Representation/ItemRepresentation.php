@@ -14,6 +14,12 @@ class ItemRepresentation extends AbstractResourceEntityRepresentation
         return [];
     }
 
+    /** @return array<int, mixed> site id => site representation, as the core returns it */
+    public function sites()
+    {
+        return [];
+    }
+
     public function url()
     {
         return "";

@@ -410,6 +410,12 @@ class Module extends AbstractModule implements InitProviderInterface
             static fn (string $privilege): bool => (bool) $acl->userIsAllowed($index, $privilege)
         );
         $buttons['canPropose'] = $buttons['canPropose'] && $item->userIsAllowed('update');
+        if ($buttons['canWithdraw']) {
+            // ADR-0026 §8: only the owner takes their proposal back.
+            $identity = $services->get('Omeka\AuthenticationService')->getIdentity();
+            $buttons['canWithdraw'] = null !== $identity && $item->owner()
+                && (int) $item->owner()->id() === (int) $identity->getId();
+        }
 
         /** @var \Laminas\View\Renderer\PhpRenderer $view */
         $view = $event->getTarget();
@@ -452,6 +458,7 @@ class Module extends AbstractModule implements InitProviderInterface
             'discardUrl' => $view->url('admin/oer-manager', ['action' => 'discard']),
             'unpublishUrl' => $view->url('admin/oer-manager', ['action' => 'unpublish']),
             'reopenUrl' => $view->url('admin/oer-manager', ['action' => 'reopen']),
+            'withdrawUrl' => $view->url('admin/oer-manager', ['action' => 'withdraw-proposal']),
         ]);
     }
 

@@ -37,7 +37,10 @@ use OERManager\Service\PanelAreas;
 use OERManager\Service\ReaSite;
 use OERManager\Service\RecatalogService;
 use OERManager\Service\ResourceTypeVocab;
+use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReasonVocabularies;
+use OERManager\Service\Workflow\ReaState;
+use OERManager\Service\Workflow\ReaWritePolicy;
 use OERManager\Service\Workflow\RecatalogRule;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
@@ -300,6 +303,8 @@ class IndexController extends AbstractActionController
         $identity = $this->identity();
         $items = [];
         $total = 0;
+        $canEdit = [];
+        $canWithdraw = [];
         $params = $this->masterViewQuery->buildSearchParams([]);
         $hasClass = !array_key_exists('resource_class_id', $params) || null !== $params['resource_class_id'];
         if ($identity && $hasClass) {
@@ -311,12 +316,29 @@ class IndexController extends AbstractActionController
             $response = $this->api()->search('items', $params);
             $items = $response->getContent();
             $total = (int) $response->getTotalResults();
+            // ADR-0026 §8: a proposal in the queue is not editable by its proposer, who withdraws it.
+            $actor = Actor::fromRole((string) $identity->getRole(), (int) $identity->getId());
+            foreach ($items as $item) {
+                $status = $this->workflowService->statusOf($item);
+                $state = new ReaState(
+                    (int) $item->id(),
+                    $item->resourceClass()?->term(),
+                    array_keys($item->sites()),
+                    $status,
+                    (bool) $item->isPublic(),
+                    $item->owner()?->id()
+                );
+                $canEdit[(int) $item->id()] = null === ReaWritePolicy::denial(ReaWritePolicy::EDIT, $state, $actor);
+                $canWithdraw[(int) $item->id()] = WorkflowStatus::canWithdraw($status);
+            }
         }
         $this->paginator($total);
 
         $view = new ViewModel();
         $view->setTemplate('oer-manager/admin/index/my-proposals');
         $view->setVariable('items', $items);
+        $view->setVariable('canEdit', $canEdit);
+        $view->setVariable('canWithdraw', $canWithdraw);
         $view->setVariable('total', $total);
         $view->setVariable('recatalogCsrf', $this->csrfValidator()->getHash());
         return $view;
@@ -1499,6 +1521,11 @@ class IndexController extends AbstractActionController
             'invalid' => 'No se pudo despublicar el REA: su estado actual no lo permite.', // @translate
             'denied' => 'No tienes permiso para despublicar este REA.', // @translate
         ],
+        'withdraw' => [
+            'ok' => 'Propuesta retirada: el REA vuelve a borrador.', // @translate
+            'invalid' => 'No se pudo retirar la propuesta: el REA ya no está propuesto.', // @translate
+            'denied' => 'No tienes permiso para retirar esta propuesta.', // @translate
+        ],
         'reopen' => [
             'ok' => 'REA reabierto: vuelve a la cola como propuesto.', // @translate
             'invalid' => 'No se pudo reabrir el REA: su estado actual no lo permite.', // @translate
@@ -1525,6 +1552,21 @@ class IndexController extends AbstractActionController
             false,
             fn (ItemRepresentation $item, WorkflowReason $reason, string $who) => $this->workflowService
                 ->propose($item, $who)
+        );
+    }
+
+    /** «Retirar propuesta» (ADR-0026 §8): only the REA's owner. */
+    public function withdrawProposalAction()
+    {
+        return $this->workflowTransition(
+            'withdraw',
+            false,
+            function (ItemRepresentation $item, WorkflowReason $reason, string $who) {
+                if (!$this->isOwner($item)) {
+                    return ['updated' => false, 'error' => ReaWritePolicy::NOT_OWNER];
+                }
+                return $this->workflowService->withdraw($item, $who);
+            }
         );
     }
 
@@ -1792,6 +1834,15 @@ class IndexController extends AbstractActionController
             return $this->workflowFailure($ajax, $id, 'denied', $messages['denied']);
         }
         $ok = (bool) ($result['updated'] ?? false);
+        if (ReaWritePolicy::NOT_OWNER === ($result['error'] ?? null)) {
+            $this->getResponse()->setStatusCode(403);
+            return $this->workflowFailure(
+                $ajax,
+                $id,
+                ReaWritePolicy::NOT_OWNER,
+                ReaWritePolicy::message(ReaWritePolicy::NOT_OWNER)
+            );
+        }
         if ($ajax) {
             if ($ok) {
                 // TASK-070: «Cola (N)» follows what really happened. It drops

@@ -177,6 +177,32 @@ final class WorkflowServiceTest extends TestCase
         $this->assertSame([], $this->writes);
     }
 
+    public function testWithdrawClearsTheStatusAndRecordsWhoWithdrew(): void
+    {
+        $result = $this->service()->withdraw($this->rea('Propuesto'), 'Ana');
+        $this->assertSame(['updated' => true, 'status' => null], $result);
+        $data = $this->writes[0];
+        $this->assertSame([], $data['curation:status']);
+        $this->assertSame(WorkflowService::WITHDRAWN_NOTE, $data['curation:note'][0]['@value']);
+        $this->assertArrayHasKey('@annotation', $data['curation:note'][0]);
+        $this->assertSame('Ana', $data['curation:note'][0]['@annotation']['dcterms:contributor'][0]['@value']);
+        $this->assertSame(
+            'OERManager flujo: retirada',
+            $data['curation:note'][0]['@annotation']['dcterms:provenance'][0]['@value']
+        );
+        $this->assertArrayNotHasKey('o:is_public', $data);
+    }
+
+    public function testWithdrawRefusesAnyOtherState(): void
+    {
+        $service = $this->service();
+        foreach ([null, 'Rechazado', 'Descartado', 'Publicado'] as $status) {
+            $this->assertSame('invalid_transition', $service->withdraw($this->rea($status), 'Ana')['error']);
+        }
+        $this->assertSame([], $this->writes);
+        $this->assertSame('missing_property', $this->service([])->withdraw($this->rea('Propuesto'), 'Ana')['error']);
+    }
+
     public function testStatusIsReadNormalised(): void
     {
         $service = $this->service();

@@ -61,6 +61,8 @@ final class ReaAcl
         IndexController::class => [
             self::PROPOSER => [
                 'propose',
+                // ADR-0026 §8: the owner withdraws their own proposal.
+                'withdraw-proposal',
                 // ADR-0023 §1: their own REA, without the master view.
                 'my-proposals',
                 // TASK-035 §3 (owner decision 2026-11-18): the detail panel,
@@ -112,6 +114,8 @@ final class ReaAcl
                 'discard',
                 'unpublish',
                 'reopen',
+                // ADR-0026 §8: the owner withdraws their own proposal.
+                'withdraw-proposal',
             ],
         ],
         StatsController::class => [
