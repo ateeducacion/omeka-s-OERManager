@@ -173,10 +173,6 @@ return [
                 $container->get('Omeka\Logger')
             ),
             // ADR-0026 layer 3, on api.hydrate.post.
-            Listener\GovernedSearch::class => fn ($container) => new Listener\GovernedSearch(
-                $container->get(Service\ReaSite::class),
-                fn () => $container->get(Service\Curation\CurationWriter::class)->propertyId('curation:status')
-            ),
             Listener\ReaWriteGuard::class => fn ($container) => new Listener\ReaWriteGuard(
                 $container->get(Service\Workflow\ReaStateReader::class),
                 $container->get(Service\ReaSite::class),
@@ -184,6 +180,11 @@ return [
                 Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
                 fn (int $id) => $container->get('Omeka\EntityManager')->getReference(\Omeka\Entity\Site::class, $id),
                 $container->get('Omeka\Logger')
+            ),
+            // `oermanager_governed=1` on item searches (spec §10).
+            Listener\GovernedSearch::class => fn ($container) => new Listener\GovernedSearch(
+                $container->get(Service\ReaSite::class),
+                fn () => $container->get(Service\Curation\CurationWriter::class)->propertyId('curation:status')
             ),
             Service\ReaSite::class => function ($container) {
                 return new Service\ReaSite($container->get('Omeka\ApiManager'), $container->get('Omeka\Settings'));

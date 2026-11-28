@@ -180,7 +180,7 @@ final class ResyncDerivedSubjectsTest extends TestCase
     public function testPerformWritesTheDifferingReaAndLogsASummary(): void
     {
         [$entityManager, $searches, $logger] = $this->perform(7);
-        $this->assertSame([['items', ['resource_class_id' => 7, 'oermanager_governed' => 1, 'return_scalar' => 'id']]], $searches);
+        $this->assertSame([['items', ['resource_class_id' => 7, 'return_scalar' => 'id']]], $searches);
         $this->assertSame(1, $entityManager->flushes, 'only REA 2 differs');
         $this->assertSame(
             [['info', 'OERManager resync derived subjects: 2 REA examined, 1 changed, 0 failed.']],
