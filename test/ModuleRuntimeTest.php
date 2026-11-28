@@ -33,7 +33,16 @@ class ModuleRuntimeTest extends TestCase
         // site_editor and grants the module only to them (matrix: ReaAclTest).
         $acl = \Omeka\Permissions\Acl::core();
         $acl->addRole('site_editor', 'editor');
-        $module = $this->module(['Omeka\Acl' => $acl]);
+        $assertion = new \OERManager\Permissions\ReaWriteAssertion(
+            new \OERManager\Service\Workflow\ReaStateReader(new \stdClass()),
+            new \OERManager\Service\ReaSite($this->createStub(Manager::class), $this->createStub(\Omeka\Settings\Settings::class)),
+            new WorkflowScope(),
+            fn () => new \OERManager\Service\Workflow\Actor(\OERManager\Service\Workflow\Actor::OTHER, null)
+        );
+        $module = $this->module([
+            'Omeka\Acl' => $acl,
+            \OERManager\Permissions\ReaWriteAssertion::class => $assertion,
+        ]);
         $module->init($this->createMock(\Laminas\ModuleManager\ModuleManagerInterface::class));
         $module->onBootstrap(new \Laminas\Mvc\MvcEvent());
         $index = \OERManager\Controller\Admin\IndexController::class;
@@ -45,6 +54,12 @@ class ModuleRuntimeTest extends TestCase
             $this->assertFalse($acl->isAllowed($role, $index, 'propose'), $role);
         }
         $this->assertFalse($acl->isAllowed('rea_curador', $index, 'config'));
+        // ADR-0026 layer 1 is wired at bootstrap, on the two REA roles only.
+        $this->assertNotEmpty($acl->rulesNaming('rea_curador'));
+        $this->assertSame([], array_filter(
+            $acl->rulesNaming('site_editor'),
+            fn (array $r) => [] !== array_intersect((array) $r[2], \OERManager\Permissions\ReaAcl::WRITE_RESOURCES)
+        ));
         $this->assertTrue($acl->isAllowed('global_admin', $index, 'config'));
         $events = $this->createMock(\Laminas\EventManager\SharedEventManagerInterface::class);
         $events->expects($this->exactly(7))->method("attach");

@@ -9,6 +9,11 @@ use OERManager\Controller\Admin\GovernanceBatchController;
 use OERManager\Controller\Admin\IndexController;
 use OERManager\Controller\Admin\StatsController;
 use OERManager\Permissions\ReaAcl;
+use OERManager\Permissions\ReaWriteAssertion;
+use OERManager\Service\ReaSite;
+use OERManager\Service\Workflow\Actor;
+use OERManager\Service\Workflow\ReaStateReader;
+use OERManager\Service\Workflow\WorkflowScope;
 use Omeka\Permissions\Acl;
 use PHPUnit\Framework\TestCase;
 
@@ -159,5 +164,43 @@ final class ReaAclTest extends TestCase
             ['rea_proponente' => 'author', 'rea_curador' => 'editor'],
             ReaAcl::uninstallTargets(false)
         );
+    }
+
+    /** Spec F12: the write assertion lands on the REA roles only; the matrix is unchanged. */
+    public function testTheWriteAssertionAddsNoRuleOnInheritedRolesAndKeepsTheMatrix(): void
+    {
+        $assertion = new ReaWriteAssertion(
+            $this->createStub(ReaStateReader::class),
+            $this->createStub(ReaSite::class),
+            new WorkflowScope(),
+            fn () => new Actor(Actor::OTHER, null)
+        );
+        $acl = $this->aclWithIsolatedSites();
+        ReaAcl::register($acl, $assertion);
+        foreach (['site_editor', 'editor', 'author', 'reviewer', 'site_admin', 'researcher'] as $role) {
+            foreach ($acl->rulesNaming($role) as [, , $resources]) {
+                $this->assertEmpty(array_intersect((array) $resources, ReaAcl::WRITE_RESOURCES), $role);
+            }
+        }
+        foreach (['rea_proponente', 'rea_curador'] as $role) {
+            $denies = array_filter(
+                $acl->rulesNaming($role),
+                fn (array $r) => [] !== array_intersect((array) $r[2], ReaAcl::WRITE_RESOURCES)
+            );
+            $this->assertCount(1, $denies, $role);
+        }
+        foreach (self::privileges() as $controller => $privileges) {
+            foreach ($privileges as $privilege) {
+                foreach (['rea_proponente', 'rea_curador', 'editor', 'site_editor', 'author'] as $role) {
+                    $plain = $this->aclWithIsolatedSites();
+                    ReaAcl::register($plain);
+                    $this->assertSame(
+                        $plain->isAllowed($role, $controller, $privilege),
+                        $acl->isAllowed($role, $controller, $privilege),
+                        "$role $controller $privilege"
+                    );
+                }
+            }
+        }
     }
 }

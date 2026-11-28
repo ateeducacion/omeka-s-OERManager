@@ -32,6 +32,23 @@ final class Actor
         return new self($kind, $userId);
     }
 
+    /**
+     * Reads the identity on EVERY call, never at registration: the ACL is
+     * built at bootstrap, before anyone has logged in.
+     *
+     * @return \Closure(): self
+     */
+    public static function resolver(object $authenticationService): \Closure
+    {
+        return static function () use ($authenticationService): self {
+            $identity = $authenticationService->getIdentity();
+            return self::fromRole(
+                $identity ? (string) $identity->getRole() : null,
+                $identity ? (int) $identity->getId() : null
+            );
+        };
+    }
+
     public function owns(ReaState $state): bool
     {
         return null !== $this->userId && $state->ownerId === $this->userId;

@@ -1,0 +1,63 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OERManager\Permissions;
+
+use Laminas\Permissions\Acl\Assertion\AssertionInterface;
+use OERManager\Service\ReaSite;
+use OERManager\Service\Workflow\Actor;
+use OERManager\Service\Workflow\ReaState;
+use OERManager\Service\Workflow\ReaStateReader;
+use OERManager\Service\Workflow\ReaWritePolicy;
+use OERManager\Service\Workflow\WorkflowScope;
+
+/**
+ * Layer 1 of the REA write governance (spec §9.2): a DENY rule on the two REA
+ * roles for update/delete on Item and Media, whose assertion is true when the
+ * write policy refuses. When it allows, the rule does not apply and Laminas
+ * continues with the role's parents (site_editor → IsolatedSites → editor),
+ * so nothing granted today is widened. Omeka asks the ACL with the entity in
+ * its original state (AbstractEntityAdapter::authorize), so the stored state
+ * is the right input; views asking userIsAllowed($item, 'update') hide their
+ * buttons with the same answer.
+ */
+final class ReaWriteAssertion implements AssertionInterface
+{
+    /** @param \Closure(): Actor $actor */
+    public function __construct(
+        private readonly ReaStateReader $reader,
+        private readonly ReaSite $reaSite,
+        private readonly WorkflowScope $scope,
+        private readonly \Closure $actor
+    ) {
+    }
+
+    public function assert($acl, $role = null, $resource = null, $privilege = null)
+    {
+        if (!is_object($resource) || !in_array($privilege, ['update', 'delete'], true)) {
+            return false;
+        }
+        $id = method_exists($resource, 'getId') ? $resource->getId() : null;
+        if (null === $id) {
+            return false;
+        }
+        $resourceId = method_exists($resource, 'getResourceId') ? $resource->getResourceId() : get_class($resource);
+        [$action, $state] = match ($resourceId) {
+            'Omeka\Entity\Item' => [
+                'delete' === $privilege ? ReaWritePolicy::DELETE : ReaWritePolicy::EDIT,
+                $this->reader->item((int) $id),
+            ],
+            'Omeka\Entity\Media' => [ReaWritePolicy::MEDIA, $this->reader->itemOfMedia((int) $id)],
+            default => [null, ReaState::none()],
+        };
+        if (
+            null === $action
+            || !$state->governed($this->reaSite->governingSiteId())
+            || $this->scope->covers($state->id)
+        ) {
+            return false;
+        }
+        return null !== ReaWritePolicy::denial($action, $state, ($this->actor)());
+    }
+}

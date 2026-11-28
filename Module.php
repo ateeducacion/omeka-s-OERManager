@@ -68,7 +68,11 @@ class Module extends AbstractModule implements InitProviderInterface
     public function onBootstrap(MvcEvent $event): void
     {
         parent::onBootstrap($event);
-        Permissions\ReaAcl::register($this->getServiceLocator()->get('Omeka\Acl'));
+        $services = $this->getServiceLocator();
+        Permissions\ReaAcl::register(
+            $services->get('Omeka\Acl'),
+            $services->get(Permissions\ReaWriteAssertion::class)
+        );
         // «Cola (N)» (TASK-067): labelled just before rendering, once the
         // route is known. Jobs and the host tests have no application here.
         $application = method_exists($event, 'getApplication') ? $event->getApplication() : null;

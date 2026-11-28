@@ -154,6 +154,14 @@ return [
             Service\Workflow\ReaStateReader::class => fn ($container) => new Service\Workflow\ReaStateReader(
                 $container->get('Omeka\Connection')
             ),
+            // ADR-0026 layer 1. The actor is resolved on every call, not now:
+            // the ACL is built at bootstrap, before login.
+            Permissions\ReaWriteAssertion::class => fn ($container) => new Permissions\ReaWriteAssertion(
+                $container->get(Service\Workflow\ReaStateReader::class),
+                $container->get(Service\ReaSite::class),
+                $container->get(Service\Workflow\WorkflowScope::class),
+                Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService'))
+            ),
             Service\ReaSite::class => function ($container) {
                 return new Service\ReaSite($container->get('Omeka\ApiManager'), $container->get('Omeka\Settings'));
             },
