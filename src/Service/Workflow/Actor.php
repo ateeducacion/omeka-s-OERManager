@@ -16,6 +16,9 @@ final class Actor
 
     public function __construct(public readonly string $kind, public readonly ?int $userId)
     {
+        if (!in_array($kind, [self::ADMIN, self::CURATOR, self::PROPOSER, self::OTHER], true)) {
+            throw new \InvalidArgumentException(sprintf('Unknown actor kind "%s".', $kind));
+        }
     }
 
     public static function fromRole(?string $role, ?int $userId): self

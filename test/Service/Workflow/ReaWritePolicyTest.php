@@ -138,6 +138,26 @@ final class ReaWritePolicyTest extends TestCase
         }
     }
 
+    public function testUnknownActionIsRefusedForEveryoneIncludingAdministrators(): void
+    {
+        $draft = self::rea(ReaState::DRAFT);
+        $this->assertSame(P::ROLE, P::denial('bogus', $draft, self::actor(Actor::ADMIN)));
+        $this->assertSame(P::ROLE, P::denial('bogus', $draft, self::actor(Actor::CURATOR)));
+        $this->assertSame(P::ROLE, P::denial('bogus', $draft, self::actor(Actor::PROPOSER)));
+    }
+
+    public function testActorRejectsAnUnknownKind(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        new Actor('bogus', 1);
+    }
+
+    public function testProposerWithoutIdentityCannotEditAnOwnerlessDraft(): void
+    {
+        $ownerless = new ReaState(10, 'lrmi:LearningResource', [9], null, false, null);
+        $this->assertSame(P::NOT_OWNER, P::denial(P::EDIT, $ownerless, new Actor(Actor::PROPOSER, null)));
+    }
+
     public function testEveryCodeHasASpanishMessage(): void
     {
         $codes = [P::STATE, P::PROPOSED, P::NOT_OWNER, P::DISCARDED, P::ROLE, P::VISIBILITY_CODE,

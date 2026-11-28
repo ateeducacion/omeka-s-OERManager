@@ -49,8 +49,17 @@ final class ReaWritePolicy
         self::DELETE_CODE => 'Solo puedes eliminar tus REA en borrador; los demás se descartan.', // @translate
     ];
 
+    /** @var list<string> every action this policy knows; anything else is refused for everyone */
+    public const ACTIONS = [
+        self::CREATE, self::EDIT, self::MEDIA, self::DELETE,
+        self::VISIBILITY, self::OWNER, self::LEAVE, self::ENTER_PUBLIC,
+    ];
+
     public static function denial(string $action, ReaState $before, Actor $actor): ?string
     {
+        if (!in_array($action, self::ACTIONS, true)) {
+            return self::ROLE;
+        }
         if (Actor::ADMIN === $actor->kind) {
             return null;
         }
