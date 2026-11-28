@@ -170,6 +170,15 @@ return [
                 Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
                 $container->get('Omeka\Logger')
             ),
+            // ADR-0026 layer 3, on api.hydrate.post.
+            Listener\ReaWriteGuard::class => fn ($container) => new Listener\ReaWriteGuard(
+                $container->get(Service\Workflow\ReaStateReader::class),
+                $container->get(Service\ReaSite::class),
+                $container->get(Service\Workflow\WorkflowScope::class),
+                Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
+                fn (int $id) => $container->get('Omeka\EntityManager')->getReference(\Omeka\Entity\Site::class, $id),
+                $container->get('Omeka\Logger')
+            ),
             Service\ReaSite::class => function ($container) {
                 return new Service\ReaSite($container->get('Omeka\ApiManager'), $container->get('Omeka\Settings'));
             },

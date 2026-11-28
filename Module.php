@@ -157,6 +157,18 @@ class Module extends AbstractModule implements InitProviderInterface
             'api.update.post',
             [$this, 'handleItemPostSave']
         );
+        // ADR-0026 layer 3: visibility, media, class, site and owner of a REA,
+        // on the hydrated entity. Before guardWorkflowValues.
+        $sharedEventManager->attach(
+            'Omeka\Api\Adapter\ItemAdapter',
+            'api.hydrate.post',
+            fn ($event) => $this->getServiceLocator()->get(Listener\ReaWriteGuard::class)->afterHydrateItem($event)
+        );
+        $sharedEventManager->attach(
+            'Omeka\Api\Adapter\MediaAdapter',
+            'api.hydrate.post',
+            fn ($event) => $this->getServiceLocator()->get(Listener\ReaWriteGuard::class)->afterHydrateMedia($event)
+        );
         // Security review of TASK-067: curation:status/curation:note of a REA
         // change only through WorkflowService or by global_admin. hydrate.post
         // sees the hydrated values; the database still holds the old ones, and
