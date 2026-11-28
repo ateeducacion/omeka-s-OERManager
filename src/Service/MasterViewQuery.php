@@ -117,6 +117,8 @@ class MasterViewQuery
     {
         $params = [
             'resource_class_id' => $this->resolveLearningResourceClassId(),
+            // ADR-0026 / spec §10: the class AND (REA site OR has a status); see Listener\GovernedSearch.
+            'oermanager_governed' => 1,
         ];
 
         if (isset($query['page'])) {
@@ -246,6 +248,7 @@ class MasterViewQuery
             $probe = $this->api->search('items', [
                 'item_set_id' => $set->id(),
                 'resource_class_id' => $classId,
+                'oermanager_governed' => 1,
                 'limit' => 1,
             ]);
             if ($probe->getTotalResults() > 0) {

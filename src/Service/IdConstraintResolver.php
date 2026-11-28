@@ -65,7 +65,7 @@ class IdConstraintResolver
     {
         $content = $this->api->search(
             'items',
-            ['resource_class_id' => $classId, 'return_scalar' => 'id'] + $branch
+            ['resource_class_id' => $classId, 'oermanager_governed' => 1, 'return_scalar' => 'id'] + $branch
         )->getContent();
         return array_map('intval', array_values((array) $content));
     }

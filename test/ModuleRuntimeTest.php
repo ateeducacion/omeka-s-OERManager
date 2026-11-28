@@ -62,7 +62,7 @@ class ModuleRuntimeTest extends TestCase
         ));
         $this->assertTrue($acl->isAllowed('global_admin', $index, 'config'));
         $events = $this->createMock(\Laminas\EventManager\SharedEventManagerInterface::class);
-        $events->expects($this->exactly(18))->method("attach");
+        $events->expects($this->exactly(19))->method("attach");
         $module->attachListeners($events);
         $module->install($module->getServiceLocator());
         $this->assertIsArray($module->getConfig());

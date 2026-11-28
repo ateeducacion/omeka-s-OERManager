@@ -41,6 +41,7 @@ class ResyncDerivedSubjects extends AbstractJob
         $result = self::run(
             static fn (): array => array_map('intval', array_values($api->search('items', [
                 'resource_class_id' => $classId,
+                'oermanager_governed' => 1,
                 'return_scalar' => 'id',
             ])->getContent())),
             static fn (int $id): ?object => $entityManager->find(\Omeka\Entity\Item::class, $id),

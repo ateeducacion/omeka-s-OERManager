@@ -164,6 +164,12 @@ class Module extends AbstractModule implements InitProviderInterface
             'api.hydrate.post',
             fn ($event) => $this->getServiceLocator()->get(Listener\ReaWriteGuard::class)->afterHydrateItem($event)
         );
+        // `oermanager_governed=1`: the governed-REA definition in item searches (spec §10).
+        $sharedEventManager->attach(
+            'Omeka\Api\Adapter\ItemAdapter',
+            'api.search.query',
+            fn ($event) => $this->getServiceLocator()->get(Listener\GovernedSearch::class)->onSearchQuery($event)
+        );
         $sharedEventManager->attach(
             'Omeka\Api\Adapter\MediaAdapter',
             'api.hydrate.post',
