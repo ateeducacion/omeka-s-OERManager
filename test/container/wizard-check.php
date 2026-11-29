@@ -179,6 +179,7 @@ try {
         }
     }
     $templateRequired = [];
+    $templateTerms = [];
     if (null === $template) {
         $class = $api->search('resource_classes', ['term' => 'lrmi:LearningResource'])->getContent()[0];
         $rows = [];
@@ -198,6 +199,7 @@ try {
         echo "  REA template #{$template->id()} of the catalogue\n";
     }
     foreach ($template->resourceTemplateProperties() as $row) {
+        $templateTerms[] = (string) $row->property()->term();
         if ($row->isRequired()) {
             $templateRequired[] = (string) $row->property()->term();
         }
@@ -206,6 +208,9 @@ try {
         || in_array('elpx', (array) $settings->get('extension_whitelist'), true);
     echo '  Omeka allows the .elpx extension: ' . ($elpxAllowed ? 'yes' : 'NO (the deployment must allow it)') . "\n";
 
+    $reaSiteId = (int) $settings->get(\OERManager\Service\ReaSite::SETTING);
+    $reaSite = $reaSiteId > 0 ? $em->find(\Omeka\Entity\Site::class, $reaSiteId) : null;
+    echo '  REA site: ' . (null !== $reaSite ? '#' . $reaSiteId . ' (the curator gets a permission on it)' : 'none') . "\n";
     $users = [];
     foreach (['a' => 'rea_proponente', 'b' => 'rea_proponente', 'c' => 'rea_curador'] as $key => $role) {
         $user = new \Omeka\Entity\User();
@@ -216,6 +221,15 @@ try {
         $password = bin2hex(random_bytes(12));
         $user->setPassword($password);
         $em->persist($user);
+        // The curator works on the REA site, as the team does (ADR-0023 §4): with
+        // IsolatedSites a user without a permission on a site reads none of its items.
+        if ('c' === $key && null !== $reaSite) {
+            $permission = new \Omeka\Entity\SitePermission();
+            $permission->setSite($reaSite);
+            $permission->setUser($user);
+            $permission->setRole('editor');
+            $em->persist($permission);
+        }
         $em->flush();
         $created['users'][] = (int) $user->getId();
         $browser = new WizardBrowser();
@@ -291,19 +305,34 @@ try {
     $check(200 === $status && ($resumed['item']['id'] ?? 0) === $id, 'the proposer resumes their draft');
     $check(($resumed['item']['media'][0]['name'] ?? '') === 'fracciones.zip', 'with its media');
     $keep = [['key' => 'm', 'kind' => 'media', 'id' => (int) ($resumed['item']['media'][0]['id'] ?? 0)]];
-    $values = ['dcterms:title' => [$title]];
+    // The wizard writes only the governance fields the REA template declares
+    // (ADR-0025): the check uses the authorship, or else the licence.
+    $governed = null;
+    if (in_array('dcterms:creator', $templateTerms, true)) {
+        $governed = ['dcterms:creator', 'Departamento de Matemáticas'];
+    } elseif (in_array('dcterms:license', $templateTerms, true)) {
+        $governed = ['dcterms:license', 'https://creativecommons.org/licenses/by-sa/4.0/'];
+    }
+    $values = ['dcterms:title' => [$title]] + (null === $governed ? [] : [$governed[0] => [$governed[1]]]);
     foreach ($templateRequired as $term) {
         $values[$term] ??= ['Departamento de Matemáticas'];
     }
-    $updated = $a->save(['id' => $id, 'values' => $values + ['dcterms:creator' => ['Departamento de Matemáticas']],
+    $updated = $a->save(['id' => $id, 'values' => $values,
         'resources' => $keep, 'alignment' => [], 'propose' => false]);
     $check(!empty($updated['ok']) && $id === ($updated['id'] ?? 0), 'the resumed draft is updated, not duplicated', json_encode($updated));
     $asAdmin();
     $item = $api->read('items', $id)->getContent();
     $check(null !== $item->resourceTemplate(), 'once it meets the template, the template is set');
     $check(1 === count($item->media()), 'keeping the media touches no media');
-    $check((string) $item->value('dcterms:creator') === 'Departamento de Matemáticas', 'the authorship went through governance');
-    $check(1 <= count($item->value('dcterms:provenance', ['all' => true, 'default' => []])), 'a curation event was recorded');
+    if (null === $governed) {
+        $pending[] = 'Governance write on resume: the REA template declares neither dcterms:creator nor dcterms:license.';
+    } else {
+        // A licence of the vocabulary prints its label: compare the URI when there is one.
+        $written = $item->value($governed[0]);
+        $written = null === $written ? '' : ((string) $written->uri() ?: (string) $written);
+        $check($written === $governed[1], "the {$governed[0]} value went through governance", $written);
+        $check(1 <= count($item->value('dcterms:provenance', ['all' => true, 'default' => []])), 'a curation event was recorded');
+    }
 
     $section('Who may resume');
     [, $other] = $b->page('?id=' . $id);
@@ -315,7 +344,9 @@ try {
     $check(($byCurator['item']['id'] ?? 0) === $id, 'a curator resumes the proposer’s draft');
 
     $section('Propose (minimum rule)');
-    $proposal = $a->save(['id' => $id, 'values' => $values, 'resources' => $keep, 'alignment' => [], 'propose' => true]);
+    // Without licence: an empty list clears the one the resume step may have written.
+    $proposal = $a->save(['id' => $id, 'values' => ['dcterms:license' => []] + $values, 'resources' => $keep,
+        'alignment' => [], 'propose' => true]);
     $check('incomplete' === ($proposal['error'] ?? '') && in_array('course', $proposal['missing'] ?? [], true)
         && in_array('licence', $proposal['missing'] ?? [], true), 'without licence, course and subject it is not proposed',
         json_encode($proposal));
