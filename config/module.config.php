@@ -105,7 +105,7 @@ return [
     'service_manager' => [
         'invokables' => [
             Service\ItemPanelData::class => Service\ItemPanelData::class,
-            // TASK-067 security review: one shared flag per request.
+            // Stateless guard (TASK-067); WorkflowScope holds the per-item scope of a transition.
             Service\Workflow\StatusGuard::class => Service\Workflow\StatusGuard::class,
             Service\Workflow\WorkflowScope::class => Service\Workflow\WorkflowScope::class,
             // Patrón de filtros computados (ADR-0013, D4).

@@ -66,6 +66,8 @@ class IndexControllerTest extends TestCase
     private bool $applyWrites = false;
     /** TASK-011: texts of the item's `curation:data` values. */
     private array $dataValues = [];
+    /** Ids the ReaStateReader double answers as governed REA of the REA site (9). */
+    private array $governedIds = [7, 8];
 
     protected function setUp(): void
     {
@@ -159,8 +161,8 @@ class IndexControllerTest extends TestCase
         }
         $this->dependencies['reaSite']->method('governingSiteId')->willReturn(9);
         $this->dependencies['reaStateReader']->method('item')->willReturnCallback(
-            static fn (int $id): \OERManager\Service\Workflow\ReaState => 8 === $id
-                ? new \OERManager\Service\Workflow\ReaState(8, 'lrmi:LearningResource', [9], null, false, 3)
+            fn (int $id): \OERManager\Service\Workflow\ReaState => in_array($id, $this->governedIds, true)
+                ? new \OERManager\Service\Workflow\ReaState($id, 'lrmi:LearningResource', [9], null, false, 3)
                 : \OERManager\Service\Workflow\ReaState::none()
         );
         $this->dependencies['jobLookup']->method('find')->willReturnCallback(fn () => $this->jobInfo);
@@ -309,6 +311,68 @@ class IndexControllerTest extends TestCase
         $this->assertSame(0, $this->updates);
     }
 
+    /** Spec G4 (R10): a transition never pulls an item that is not a governed REA into the workflow. */
+    public function testWorkflowTransitionsAnswerNotFoundForAnItemThatIsNotAGovernedRea(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(1, 'rea_curador', 'Curadora');
+        $this->owner = $this->ownedBy(1);
+        $this->governedIds = [];
+        $statuses = [
+            'propose' => '', 'withdrawProposal' => WorkflowStatus::PROPOSED,
+            'rejectProposal' => WorkflowStatus::PROPOSED, 'publishProposal' => WorkflowStatus::PROPOSED,
+            'discard' => WorkflowStatus::PROPOSED, 'unpublish' => WorkflowStatus::PUBLISHED,
+            'reopen' => WorkflowStatus::DISCARDED,
+        ];
+        foreach ([true, false] as $ajax) {
+            $this->request->ajax = $ajax;
+            foreach ($statuses as $action => $status) {
+                $this->workflowStatus = $status;
+                $this->params->post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise'];
+                $result = $this->controller->{$action . 'Action'}();
+                $this->assertSame(
+                    $ajax ? 'not_found' : 'admin',
+                    $ajax ? $result->getVariable('error') : $result[0],
+                    $action
+                );
+                $this->assertSame(0, $this->updates, $action . ' writes nothing');
+            }
+        }
+        // The same item, governed, goes through.
+        $this->governedIds = [7];
+        $this->request->ajax = true;
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $this->assertTrue($this->data('discard')['updated']);
+    }
+
+    /** R10: «Proponer» checks the native write permission on the server, before the workflow scope opens. */
+    public function testAProposerWhoMayNotUpdateTheItemIsRefusedOnPropose(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = $this->ownedBy(4);
+        $this->canUpdate = false;
+        foreach ([true, false] as $ajax) {
+            $this->request->ajax = $ajax;
+            $this->controller->plugins['response'] = new \Laminas\Http\Response();
+            $result = $this->controller->proposeAction();
+            if ($ajax) {
+                $this->assertFalse($result->getVariable('updated'));
+                $this->assertSame('not_owner', $result->getVariable('error'));
+                $this->assertSame(
+                    \OERManager\Service\Workflow\ReaWritePolicy::message(
+                        \OERManager\Service\Workflow\ReaWritePolicy::NOT_OWNER
+                    ),
+                    $result->getVariable('message')
+                );
+            }
+            $this->assertSame(403, $this->controller->plugins['response']->getStatusCode());
+            $this->assertSame(0, $this->updates);
+        }
+        $this->canUpdate = true;
+        $this->request->ajax = true;
+        $this->assertTrue($this->controller->proposeAction()->getVariable('updated'));
+        $this->assertSame(1, $this->updates);
+    }
+
     public function testWorkflowActionsReturnAjaxAndHtmlOutcomes(): void
     {
         foreach ([true, false] as $ajax) {
@@ -442,6 +506,7 @@ class IndexControllerTest extends TestCase
 
     public function testVisibilityAndTermSearch(): void
     {
+        $this->governedIds = [8];
         $session = new \Laminas\Session\Container('OERManager');
         $session->visibilityCsrfToken = 'visibility';
         $this->params->post = [

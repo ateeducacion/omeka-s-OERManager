@@ -1549,8 +1549,8 @@ class IndexController extends AbstractActionController
     /**
      * Un autor propone un REA (o lo re-propone tras un rechazo) para revisión
      * (RF-016). Quién puede pedirlo lo decide el ACL (`propose`: proponente y
-     * curador, TASK-067); sobre qué item, el permiso nativo de edición —
-     * `$api->update()` deniega por sí mismo a quien no pueda editarlo.
+     * curador, TASK-067); sobre qué item, el permiso nativo de edición, que
+     * se comprueba antes de abrir el ámbito del flujo (R10).
      *
      * Las transiciones se llegan desde dos sitios con dos contratos (revisión
      * final RF-016, hallazgo 1, y extensión post-PR#38): un `<form>` HTML
@@ -1563,8 +1563,14 @@ class IndexController extends AbstractActionController
         return $this->workflowTransition(
             'propose',
             false,
-            fn (ItemRepresentation $item, WorkflowReason $reason, string $who) => $this->workflowService
-                ->propose($item, $who)
+            function (ItemRepresentation $item, WorkflowReason $reason, string $who) {
+                // R10: the native write permission (layer 1, IsolatedSites, core),
+                // as the button asks it, before WorkflowService opens its scope.
+                if (!$item->userIsAllowed('update')) {
+                    return ['updated' => false, 'error' => ReaWritePolicy::NOT_OWNER];
+                }
+                return $this->workflowService->propose($item, $who);
+            }
         );
     }
 
@@ -1675,6 +1681,9 @@ class IndexController extends AbstractActionController
             return $guard;
         }
         ['id' => $id, 'ajax' => $ajax] = $guard['request'];
+        if (!$this->isGovernedRea($id)) {
+            return $this->workflowNotFound($ajax);
+        }
         $alignment = $this->collectAlignment();
         if ([] !== $alignment) {
             $refusal = $this->recatalogRefusal($id);
@@ -1757,7 +1766,9 @@ class IndexController extends AbstractActionController
                 : 'Debes indicar un motivo.'; // @translate
             return $this->workflowFailure($ajax, $id, $resolved['error'], $message);
         }
-        $item = $this->workflowItem($id);
+        // Spec G4 (R10): a transition acts only on a governed REA; anything
+        // else is answered as a missing item and never enters the workflow.
+        $item = $this->isGovernedRea($id) ? $this->workflowItem($id) : null;
         if (null === $item) {
             return $this->workflowNotFound($ajax);
         }
@@ -1810,6 +1821,11 @@ class IndexController extends AbstractActionController
             'reason' => (string) $this->params()->fromPost('reason', ''),
             'detail' => (string) $this->params()->fromPost('detail', ''),
         ]];
+    }
+
+    private function isGovernedRea(int $id): bool
+    {
+        return $this->reaStateReader->item($id)->governed($this->reaSite->governingSiteId());
     }
 
     private function workflowItem(int $id): ?ItemRepresentation

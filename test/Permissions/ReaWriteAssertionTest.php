@@ -169,6 +169,122 @@ final class ReaWriteAssertionTest extends TestCase
         $this->assertSame(1, $connection->queries, 'the site existence is read once per request');
     }
 
+    /** The assertion alone: true means the DENY rule applies. */
+    private function assertion(): ReaWriteAssertion
+    {
+        $this->scope = new WorkflowScope();
+        $reader = $this->createStub(ReaStateReader::class);
+        $reader->method('item')->willReturnCallback(fn (int $id) => $this->states[$id] ?? ReaState::none());
+        $reader->method('itemOfMedia')->willReturnCallback(fn (int $id) => $this->states[$id - 100] ?? ReaState::none());
+        $site = $this->createStub(ReaSite::class);
+        $site->method('governingSiteId')->willReturn(9);
+        return new ReaWriteAssertion($reader, $site, $this->scope, fn () => $this->actor);
+    }
+
+    /** Omeka's User entity as Laminas hands it to the assertion (getRole/getId). */
+    private static function user(string $role, int $id): object
+    {
+        return new class ($role, $id) {
+            public function __construct(private string $role, private int $id)
+            {
+            }
+
+            public function getRole(): string
+            {
+                return $this->role;
+            }
+
+            public function getId(): int
+            {
+                return $this->id;
+            }
+        };
+    }
+
+    /** R10: the assertion judges the role it is asked about, not the logged-in identity. */
+    public function testTheAssertionJudgesTheUserItIsAskedAbout(): void
+    {
+        $assertion = $this->assertion();
+        $acl = Acl::core();
+        $this->actor = new Actor(Actor::PROPOSER, 3); // the identity owns the draft
+        $this->states[10] = self::rea(null, false, 3);
+        $item = self::entity('Omeka\Entity\Item', 10);
+        $this->assertFalse($assertion->assert($acl, self::user('rea_proponente', 3), $item, 'update'));
+        $this->assertTrue(
+            $assertion->assert($acl, self::user('rea_proponente', 4), $item, 'update'),
+            'another proposer is refused even while the owner is logged in'
+        );
+        $this->assertFalse($assertion->assert($acl, self::user('global_admin', 4), $item, 'delete'));
+        // A role that is not a user (a role id, a GenericRole) falls back to the identity.
+        $this->assertFalse($assertion->assert($acl, 'rea_proponente', $item, 'update'));
+        $this->actor = new Actor(Actor::PROPOSER, 4);
+        $this->assertTrue($assertion->assert($acl, 'rea_proponente', $item, 'update'));
+    }
+
+    public function testAnEntityWithoutIdIsNotDenied(): void
+    {
+        $assertion = $this->assertion();
+        $this->actor = new Actor(Actor::OTHER, 4);
+        $entity = new class () {
+            public function getId(): ?int
+            {
+                return null;
+            }
+
+            public function getResourceId(): string
+            {
+                return 'Omeka\Entity\Item';
+            }
+        };
+        $this->assertFalse($assertion->assert(Acl::core(), 'rea_proponente', $entity, 'update'));
+    }
+
+    public function testAnUnknownEntityClassIsNotDenied(): void
+    {
+        $assertion = $this->assertion();
+        $this->actor = new Actor(Actor::OTHER, 4);
+        $this->states[10] = self::rea('Propuesto', false);
+        foreach (['update', 'delete'] as $privilege) {
+            $this->assertFalse(
+                $assertion->assert(Acl::core(), 'rea_proponente', self::entity('Omeka\Entity\ItemSet', 10), $privilege)
+            );
+        }
+    }
+
+    public function testProposerCannotDeleteMediaOfTheirProposedRea(): void
+    {
+        $acl = $this->acl();
+        $this->actor = new Actor(Actor::PROPOSER, 3);
+        $this->states[10] = self::rea('Propuesto', false);
+        $this->assertFalse($acl->isAllowed('rea_proponente', self::entity('Omeka\Entity\Media', 110), 'delete'));
+    }
+
+    public function testTheAdminIsNeverDenied(): void
+    {
+        $assertion = $this->assertion();
+        $this->actor = new Actor(Actor::ADMIN, 1);
+        foreach (['Propuesto', 'Publicado', 'Descartado', null] as $status) {
+            $this->states[10] = self::rea($status, 'Publicado' === $status);
+            foreach (['update', 'delete'] as $privilege) {
+                $this->assertFalse(
+                    $assertion->assert(Acl::core(), 'global_admin', self::entity('Omeka\Entity\Item', 10), $privilege),
+                    "$status $privilege"
+                );
+                $this->assertFalse(
+                    $assertion->assert(Acl::core(), 'global_admin', self::entity('Omeka\Entity\Media', 110), $privilege)
+                );
+            }
+        }
+    }
+
+    public function testCuratorCannotUpdateADiscardedRea(): void
+    {
+        $acl = $this->acl();
+        $this->actor = new Actor(Actor::CURATOR, 5);
+        $this->states[10] = self::rea('Descartado', false);
+        $this->assertFalse($acl->isAllowed('rea_curador', self::entity('Omeka\Entity\Item', 10), 'update'));
+    }
+
     public function testRegisterAddsNoRuleOnInheritedRoles(): void
     {
         $acl = $this->acl();

@@ -58,6 +58,19 @@ final class ReaWriteAssertion implements AssertionInterface
         ) {
             return false;
         }
-        return null !== ReaWritePolicy::denial($action, $state, ($this->actor)());
+        return null !== ReaWritePolicy::denial($action, $state, $this->actorFor($role));
+    }
+
+    /**
+     * The user Laminas asks about (Omeka passes its User entity, also for a
+     * userIsAllowed() made for someone other than the identity); the
+     * identity only when the role is a bare role id or a GenericRole.
+     */
+    private function actorFor(mixed $role): Actor
+    {
+        if (is_object($role) && method_exists($role, 'getRole') && method_exists($role, 'getId')) {
+            return Actor::fromRole((string) $role->getRole(), (int) $role->getId());
+        }
+        return ($this->actor)();
     }
 }

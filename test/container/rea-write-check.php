@@ -9,7 +9,8 @@ if (PHP_SAPI !== 'cli') {
 /**
  * TASK-078 / TASK-079 container verification: every REA write path, by
  * workflow state and role (spec 2026-11-27, ADR-0026), through Omeka's real
- * API, ACL and IsolatedSites. 28 rows; see docs and the Task 12 brief.
+ * API, ACL and IsolatedSites, plus the workflow endpoints of the real controller
+ * (rows 34-39, R10). See docs and the Task 12 brief.
  *
  * DISPOSABLE DATA ONLY. It creates its own users, a second site, REA, plain
  * items and media (media use the `html` ingester: nothing is downloaded) and
@@ -444,6 +445,69 @@ try {
     $row(23, 'F updates and sets public own LR item in S2', expectOk($o) && $itemF->isPublic()
         && TAG . ' R23 de F' === (string) $itemF->value('dcterms:title'), 'ok (not governed, G4)', describe($o));
 
+    // 34-38 (R10): the workflow endpoints of the real controller, dispatched in
+    // process as the row's user (AJAX contract), on items they must not move.
+    $statusProperty = (int) $conn->fetchOne(
+        "SELECT p.id FROM property p JOIN vocabulary v ON v.id = p.vocabulary_id WHERE v.prefix = 'curation' AND p.local_name = 'status'"
+    );
+    $storedStatus = static fn (int $id): string => json_encode($conn->fetchAllAssociative(
+        'SELECT value, is_public FROM value WHERE resource_id = ? AND property_id = ? ORDER BY id',
+        [$id, $statusProperty]
+    ));
+    $storedPublic = static fn (int $id): int => (int) $conn->fetchOne('SELECT is_public FROM resource WHERE id = ?', [$id]);
+    $post = static function (string $key, string $action, array $fields) use ($services, $as): array {
+        $as($key);
+        $controllerClass = \OERManager\Controller\Admin\IndexController::class;
+        $controller = $services->get('ControllerManager')->get($controllerClass);
+        $request = new \Laminas\Http\PhpEnvironment\Request();
+        $request->setMethod('POST');
+        $request->getHeaders()->addHeaderLine('X-Requested-With', 'XMLHttpRequest');
+        $csrf = (new \Laminas\Validator\Csrf([
+            'name' => $controllerClass::CSRF_NAME, 'salt' => $controllerClass::CSRF_SALT, 'timeout' => 3600,
+        ]))->getHash();
+        $request->setPost(new \Laminas\Stdlib\Parameters($fields + ['csrf' => $csrf]));
+        $event = new \Laminas\Mvc\MvcEvent();
+        $event->setRouter($services->get('HttpRouter'));
+        $event->setRouteMatch(new \Laminas\Router\RouteMatch(['controller' => $controllerClass, 'action' => $action]));
+        $controller->setEvent($event);
+        $response = new \Laminas\Http\Response();
+        try {
+            $result = $controller->dispatch($request, $response);
+        } catch (\Throwable $e) {
+            return ['status' => 0, 'vars' => [], 'error' => get_class($e) . ': ' . substr($e->getMessage(), 0, 160)];
+        }
+        $vars = $result instanceof \Laminas\View\Model\JsonModel ? $result->getVariables() : [];
+        return ['status' => $response->getStatusCode(), 'vars' => (array) $vars, 'error' => null];
+    };
+    $answer = static fn (array $r): string => $r['error'] ?? sprintf('HTTP %d %s', $r['status'], json_encode($r['vars']));
+    $governedLr = $services->get(\OERManager\Service\Workflow\ReaStateReader::class)->item($lrF)
+        ->governed($services->get(ReaSite::class)->governingSiteId());
+    $row(34, 'F\'s LR item in S2 is not a governed REA (the controller\'s test)', false === $governedLr,
+        'not governed', var_export($governedLr, true));
+    $lrStatus = $storedStatus($lrF);
+    $lrPublic = $storedPublic($lrF);
+    $discardTerms = $services->get(\OERManager\Service\Workflow\ReasonVocabularies::class)->terms('discard');
+    foreach ([
+        35 => ['discard', ['id' => $lrF, 'reason' => $discardTerms[0] ?? 'motivo de prueba']],
+        36 => ['unpublish', ['id' => $lrF, 'reason' => 'motivo de prueba']],
+        37 => ['propose', ['id' => $lrF]],
+    ] as $n => [$action, $fields]) {
+        $r = $post('C', $action, $fields);
+        $row($n, "C posts «{$action}» on F's LR item in S2", null === $r['error']
+            && 'not_found' === ($r['vars']['error'] ?? null) && false === ($r['vars']['updated'] ?? null)
+            && '[]' === $storedStatus($lrF) && $lrStatus === $storedStatus($lrF) && $lrPublic === $storedPublic($lrF),
+            "not_found; no status; visibility unchanged ($lrPublic)",
+            $answer($r) . '; status ' . $storedStatus($lrF) . '; public ' . $storedPublic($lrF));
+    }
+    $draftOfA = $rea('Borrador');
+    $r = $post('B', 'propose', ['id' => $draftOfA]);
+    $row(38, 'B posts «propose» on A\'s Borrador', null === $r['error'] && 403 === $r['status']
+        && 'not_owner' === ($r['vars']['error'] ?? null) && '[]' === $storedStatus($draftOfA) && 0 === $storedPublic($draftOfA),
+        'HTTP 403 not_owner; no status; still private', $answer($r) . '; status ' . $storedStatus($draftOfA));
+    $r = $post('A', 'propose', ['id' => $draftOfA]);
+    $row(39, 'A posts «propose» on own Borrador (control)', null === $r['error'] && true === ($r['vars']['updated'] ?? null)
+        && 'Propuesto' === $workflow->statusOf($read($draftOfA)), 'updated, Propuesto', $answer($r));
+
     // 24: batch update with continueOnError
     $draftBatch = $rea('Borrador');
     $as('E');
@@ -458,14 +522,6 @@ try {
 
     // 29-33: the status guard on a REA the proposer IS allowed to write (layer 1 lets
     // these through, so only StatusGuard / ReaWriteGuard stand in the way).
-    $statusProperty = (int) $conn->fetchOne(
-        "SELECT p.id FROM property p JOIN vocabulary v ON v.id = p.vocabulary_id WHERE v.prefix = 'curation' AND p.local_name = 'status'"
-    );
-    $storedStatus = static fn (int $id): string => json_encode($conn->fetchAllAssociative(
-        'SELECT value, is_public FROM value WHERE resource_id = ? AND property_id = ? ORDER BY id',
-        [$id, $statusProperty]
-    ));
-    $storedPublic = static fn (int $id): int => (int) $conn->fetchOne('SELECT is_public FROM resource WHERE id = ?', [$id]);
     $rejectedStatus = $storedStatus($rejectedA);
     $o = $edit('A', $rejectedA, static function (array &$json): void {
         $json['curation:status'][0]['@value'] = 'Publicado';

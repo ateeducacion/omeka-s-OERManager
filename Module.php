@@ -339,12 +339,23 @@ class Module extends AbstractModule implements InitProviderInterface
             // «All»: the selection is a query; it may still include REA unless it filters them out.
             $governed = $this->queryMayIncludeLearningResources((array) $view->query);
         }
-        if ($governed) {
+        if (!$governed) {
+            return;
+        }
+        // R10: the admin is never refused; a curator loses only the visibility
+        // and owner changes of the REA; everyone else loses the REA.
+        $kind = $this->governedActor()->kind;
+        if (Service\Workflow\Actor::ADMIN === $kind) {
+            return;
+        }
+        if (Service\Workflow\Actor::CURATOR === $kind) {
+            $note = 'Los cambios de visibilidad o propietario de los REA de la selección se omitirán.'; // @translate
+        } else {
             // @translate
             $note = 'Los REA de la selección siguen el flujo de curación: '
                 . 'se omitirán y quedarán en el registro del trabajo.';
-            echo $this->governedNote($view->escapeHtml($view->translate($note)));
         }
+        echo $this->governedNote($view->escapeHtml($view->translate($note)));
     }
 
     private function queryMayIncludeLearningResources(array $query): bool
@@ -510,7 +521,7 @@ class Module extends AbstractModule implements InitProviderInterface
 
     /**
      * Insignia de estado (RF-017) y botón de propuesta/rechazo/publicación
-     * (RF-016). Solo se pinta para items `lrmi:LearningResource` — el flujo
+     * (RF-016). Solo se pinta para REA gobernados (spec G4) — el flujo
      * no aplica a nada más.
      * `view.show.page_actions` no captura el retorno del listener (ver la
      * nota de Task 5 del plan): hay que hacer `echo` directamente.
@@ -521,8 +532,9 @@ class Module extends AbstractModule implements InitProviderInterface
         if (!$item instanceof ItemRepresentation) {
             return;
         }
-        $resourceClass = $item->resourceClass();
-        if (!$resourceClass || Service\MasterViewQuery::LEARNING_RESOURCE_CLASS_TERM !== $resourceClass->term()) {
+        // Spec G4 (R10): only a governed REA has a workflow; an LR item of
+        // another site of the shared mediateca keeps the native page.
+        if (!$this->isGovernedItem((int) $item->id())) {
             return;
         }
 
