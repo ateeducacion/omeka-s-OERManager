@@ -100,6 +100,20 @@ These refine or depart from the spec and are recorded here, with the cost if wro
 - **Browser check (R9).** The headless browser check of the spec's §13 (disposable proposer and
   curator users) is left to the owner's review in the browser, as for TASK-077: it needs users with
   passwords kept alive across a session, which the harness deletes by design.
+- **Final-review fix wave (R10).** The final review of the branch found two gaps, closed as
+  decisions of this record:
+  - *Transitions act only on governed REA (G4).* Every workflow endpoint (`propose`, `withdraw`,
+    `reject`, `publish`, `discard`, `unpublish`, `reopen`) answers an item that is not a governed REA
+    exactly as a missing item (`not_found`) and writes nothing, and the item page renders no
+    workflow badge or button for it. Before, a transition could write `curation:status` on an LR
+    item of another site and pull it into governance inside `WorkflowScope`, around R4.
+  - *«Proponer» checks the native write permission on the server.* Before `WorkflowService` opens
+    its scope, the controller refuses with `not_owner` (HTTP 403) unless the user may `update` the
+    item (layer 1, IsolatedSites and the core, the same test as the button). Before, the scope
+    lifted layer 1 and a proposer could propose someone else's Borrador.
+  - Also: `ReaWriteAssertion` judges the user Laminas asks about (Omeka's `User` entity), falling
+    back to the identity only for a bare role; the batch-edit notice is not shown to `global_admin`
+    and tells a curator that only visibility and owner changes are skipped.
 - **Other agreed refinements.** The master view's batch visibility buttons are removed;
   the withdrawal history is an annotated `curation:note`; the media visibility is derived for
   `global_admin` too; `ReaStateReader` is memoised per request and forgotten by the guard after
@@ -133,6 +147,13 @@ These refine or depart from the spec and are recorded here, with the cost if wro
 - «Fuera del flujo» REA that exist today are not rewritten (G5); the media derivation normalises each
   REA on its next save. The spike found 5 public media of private REA in the development
   catalogue.
+- **The module's own direct entity writes are outside the write policy by design.** They change
+  Doctrine entities and flush, with no API call, so layers 1–3 do not see them:
+  `DerivedSubjectWriter` and the `ResyncDerivedSubjects` job write the derived
+  `lrmi:educationalAlignment` subject values of every learning resource (TASK-076, R7), and
+  `StoredProposals` writes and removes the private `curation:data` AI proposal of a REA (TASK-011).
+  Neither touches visibility, owner, class, sites or workflow values; any new direct writer must
+  be added here and reviewed against the policy.
 - **Residual risks (spec §12).**
   - Raw-SQL writers, listed below, bypass layers 1–3 and are covered only by detection.
   - A never-proposed draft removed from the REA site with raw SQL has no anchor: it stays private

@@ -5,7 +5,7 @@
   defaults of §14; plan
   `docs/superpowers/plans/2026-11-28-rea-write-governance.md`
 - **Tasks:** TASK-078 (a REA's visibility changes only through the workflow) and TASK-079 (who
-  writes a REA, by state and role, on every write path), to be added to the backlog on approval
+  writes a REA, by state and role, on every write path), both in the backlog and done 2026-11-29
 - **Decision record:** ADR-0026, amending ADR-0023 §2, its consequences and its addendum 2
 - **Requirements:** RF-016, NFR-002, NFR-003, NFR-010
 - **Supersedes in practice:** TASK-038 (absorbed by TASK-067 with detection only; closed by
