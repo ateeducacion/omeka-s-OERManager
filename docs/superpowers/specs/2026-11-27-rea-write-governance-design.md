@@ -1,7 +1,8 @@
 # REA write governance: visibility and writes follow the curation workflow
 
 - **Date:** 2026-11-27
-- **Status:** approved by the owner on 2026-11-28, with the recommended defaults of §14; plan
+- **Status:** approved 2026-11-28; implemented 2026-11-29. Approved by the owner with the recommended
+  defaults of §14; plan
   `docs/superpowers/plans/2026-11-28-rea-write-governance.md`
 - **Tasks:** TASK-078 (a REA's visibility changes only through the workflow) and TASK-079 (who
   writes a REA, by state and role, on every write path), to be added to the backlog on approval
