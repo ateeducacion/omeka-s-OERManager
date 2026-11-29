@@ -111,6 +111,12 @@ final class WorkflowStatus
         return self::PUBLISHED === $status || $isPublic;
     }
 
+    /** ADR-0026 §8: the owner takes back a proposal still in the queue. */
+    public static function canWithdraw(?string $status): bool
+    {
+        return self::PROPOSED === $status;
+    }
+
     /**
      * Botones que se ofrecen (TASK-067): cada transición exige el privilegio
      * de SU acción y que el estado la permita. Lo comparten la página nativa
@@ -118,7 +124,7 @@ final class WorkflowStatus
      *
      * @param callable(string): bool $allowed privilegio de IndexController → ¿concedido?
      * @return array{canPropose:bool, canReject:bool, canPublish:bool, canDiscard:bool,
-     *     canUnpublish:bool, canReopen:bool}
+     *     canUnpublish:bool, canReopen:bool, canWithdraw:bool}
      */
     public static function available(?string $status, bool $isPublic, callable $allowed): array
     {
@@ -129,6 +135,7 @@ final class WorkflowStatus
             'canDiscard' => self::canDiscard($status) && $allowed('discard'),
             'canUnpublish' => self::canUnpublish($status, $isPublic) && $allowed('unpublish'),
             'canReopen' => self::canReopen($status) && $allowed('reopen'),
+            'canWithdraw' => self::canWithdraw($status) && $allowed('withdraw-proposal'),
         ];
     }
 

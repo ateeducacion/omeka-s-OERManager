@@ -13,6 +13,7 @@ use Omeka\Api\Representation\ItemRepresentation;
 use Omeka\Api\Representation\ResourceClassRepresentation;
 use Laminas\EventManager\Event;
 use OERManager\Service\Workflow\StatusGuard as StatusGuardAlias;
+use OERManager\Service\Workflow\WorkflowScope;
 use PHPUnit\Framework\TestCase;
 
 class ModuleRuntimeTest extends TestCase
@@ -32,7 +33,20 @@ class ModuleRuntimeTest extends TestCase
         // site_editor and grants the module only to them (matrix: ReaAclTest).
         $acl = \Omeka\Permissions\Acl::core();
         $acl->addRole('site_editor', 'editor');
-        $module = $this->module(['Omeka\Acl' => $acl]);
+        $assertion = new \OERManager\Permissions\ReaWriteAssertion(
+            new \OERManager\Service\Workflow\ReaStateReader(new \stdClass()),
+            new \OERManager\Service\ReaSite(
+                $this->createStub(Manager::class),
+                $this->createStub(\Omeka\Settings\Settings::class),
+                new \stdClass()
+            ),
+            new WorkflowScope(),
+            fn () => new \OERManager\Service\Workflow\Actor(\OERManager\Service\Workflow\Actor::OTHER, null)
+        );
+        $module = $this->module([
+            'Omeka\Acl' => $acl,
+            \OERManager\Permissions\ReaWriteAssertion::class => $assertion,
+        ]);
         $module->init($this->createMock(\Laminas\ModuleManager\ModuleManagerInterface::class));
         $module->onBootstrap(new \Laminas\Mvc\MvcEvent());
         $index = \OERManager\Controller\Admin\IndexController::class;
@@ -44,9 +58,15 @@ class ModuleRuntimeTest extends TestCase
             $this->assertFalse($acl->isAllowed($role, $index, 'propose'), $role);
         }
         $this->assertFalse($acl->isAllowed('rea_curador', $index, 'config'));
+        // ADR-0026 layer 1 is wired at bootstrap, on the two REA roles only.
+        $this->assertNotEmpty($acl->rulesNaming('rea_curador'));
+        $this->assertSame([], array_filter(
+            $acl->rulesNaming('site_editor'),
+            fn (array $r) => [] !== array_intersect((array) $r[2], \OERManager\Permissions\ReaAcl::WRITE_RESOURCES)
+        ));
         $this->assertTrue($acl->isAllowed('global_admin', $index, 'config'));
         $events = $this->createMock(\Laminas\EventManager\SharedEventManagerInterface::class);
-        $events->expects($this->exactly(7))->method("attach");
+        $events->expects($this->exactly(19))->method("attach");
         $module->attachListeners($events);
         $module->install($module->getServiceLocator());
         $this->assertIsArray($module->getConfig());
@@ -250,13 +270,52 @@ class ModuleRuntimeTest extends TestCase
         }
     }
 
+    /**
+     * The REA state services as the module reads them: the listed ids are
+     * governed REA of the REA site (5); any other id is an LR item of another site.
+     *
+     * @param list<int> $governed
+     * @return array<string,object>
+     */
+    private function reaStateServices(array $governed): array
+    {
+        $reader = $this->createMock(\OERManager\Service\Workflow\ReaStateReader::class);
+        $reader->method('item')->willReturnCallback(
+            static fn (int $id) => new \OERManager\Service\Workflow\ReaState(
+                $id,
+                'lrmi:LearningResource',
+                in_array($id, $governed, true) ? [5] : [6],
+                null,
+                false,
+                null
+            )
+        );
+        $reaSite = $this->createMock(\OERManager\Service\ReaSite::class);
+        $reaSite->method('governingSiteId')->willReturn(5);
+        return [
+            \OERManager\Service\Workflow\ReaStateReader::class => $reader,
+            \OERManager\Service\ReaSite::class => $reaSite,
+        ];
+    }
+
     public function testWorkflowActionsRenderOnlyEditableLearningResources(): void
     {
         $api = $this->createMock(Manager::class);
         $acl = $this->createMock(\Omeka\Permissions\Acl::class);
         $acl->method('userIsAllowed')->willReturn(true);
-        $module = $this->module([
+        $module = $this->module($this->reaStateServices([0]) + [
             'Omeka\Acl' => $acl,
+            'Omeka\AuthenticationService' => new class {
+                public function getIdentity()
+                {
+                    return new class {
+                        public function getId()
+                        {
+                            return 3;
+                        }
+                    };
+                }
+            },
             WorkflowService::class => new WorkflowService($api, new \OERManager\Service\Curation\CurationWriter($api)),
             // TASK-039: a vocabulary for reject, none for discard.
             \OERManager\Service\Workflow\ReasonVocabularies::class => new \OERManager\Service\Workflow\ReasonVocabularies(
@@ -285,6 +344,54 @@ class ModuleRuntimeTest extends TestCase
         // small script; no badge here (a private draft has no status).
         $this->assertSame(['OERManager/css/oer-workflow-actions.css'], $view->stylesheets);
         $this->assertSame(['OERManager/js/workflow-actions.js'], $view->scripts);
+        $this->assertFalse($args['canWithdraw'], 'a private draft has nothing to withdraw');
+        $this->assertSame('admin/oer-manager/withdraw-proposal', $args['withdrawUrl']);
+
+        // «Retirar propuesta»: only the owner of a Propuesto REA, not another user with the same role.
+        foreach ([3 => true, 4 => false] as $ownerId => $expected) {
+            $value = $this->createMock(\Omeka\Api\Representation\ValueRepresentation::class);
+            $value->method('value')->willReturn('Propuesto');
+            $owner = new class ($ownerId) {
+                public function __construct(private int $id)
+                {
+                }
+                public function id()
+                {
+                    return $this->id;
+                }
+            };
+            $proposed = $this->createMock(ItemRepresentation::class);
+            $proposed->method('resourceClass')->willReturn(new ResourceClassRepresentation());
+            $proposed->method('userIsAllowed')->willReturn(true);
+            $proposed->method('value')->willReturn($value);
+            $proposed->method('owner')->willReturn($owner);
+            $event->setParam('resource', $proposed);
+            ob_start();
+            $module->addWorkflowActions($event);
+            ob_end_clean();
+            $this->assertSame($expected, end($view->partials)[1]['canWithdraw'], "owner $ownerId");
+        }
+    }
+
+    /** Spec G4 (R10): an LR item that is not a governed REA (another site) gets no buttons and no badge. */
+    public function testWorkflowActionsAreNotRenderedForALearningResourceThatIsNotGoverned(): void
+    {
+        $acl = $this->createMock(\Omeka\Permissions\Acl::class);
+        $acl->method('userIsAllowed')->willReturn(true);
+        $api = $this->createMock(Manager::class);
+        $module = $this->module($this->reaStateServices([7]) + [
+            'Omeka\Acl' => $acl,
+            WorkflowService::class => new WorkflowService($api, new \OERManager\Service\Curation\CurationWriter($api)),
+        ]);
+        $item = $this->createMock(ItemRepresentation::class);
+        $item->method('id')->willReturn(8);
+        $item->method('resourceClass')->willReturn(new ResourceClassRepresentation());
+        $item->method('userIsAllowed')->willReturn(true);
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        ob_start();
+        $module->addWorkflowActions((new Event())->setTarget($view)->setParam('resource', $item));
+        $this->assertSame('', ob_get_clean());
+        $this->assertSame([], $view->partials);
     }
 
     /**
@@ -295,7 +402,7 @@ class ModuleRuntimeTest extends TestCase
     {
         $acl = $this->createMock(\Omeka\Permissions\Acl::class);
         $acl->method('userIsAllowed')->willReturn(false);
-        $module = $this->module([
+        $module = $this->module($this->reaStateServices([0]) + [
             'Omeka\Acl' => $acl,
             WorkflowService::class => new WorkflowService($api = $this->createMock(Manager::class), new \OERManager\Service\Curation\CurationWriter($api)),
         ]);
@@ -428,7 +535,7 @@ class ModuleRuntimeTest extends TestCase
      */
     public function testStatusGuardListenerRejectsHandMadeWorkflowValues(): void
     {
-        $run = function (object $entity, array $dbRows, ?string $role, ?StatusGuardAlias $guard = null, array $annRows = []): array {
+        $run = function (object $entity, array $dbRows, ?string $role, ?WorkflowScope $scope = null, array $annRows = []): array {
             $connection = new class ($dbRows, $annRows) {
                 public array $calls = [];
                 public function __construct(private array $rows, private array $annRows)
@@ -468,7 +575,8 @@ class ModuleRuntimeTest extends TestCase
             $module = $this->module([
                 'Omeka\Connection' => $connection,
                 'Omeka\AuthenticationService' => $auth,
-                StatusGuardAlias::class => $guard ?? new StatusGuardAlias(),
+                StatusGuardAlias::class => new StatusGuardAlias(),
+                WorkflowScope::class => $scope ?? new WorkflowScope(),
             ]);
             $module->guardWorkflowValues(
                 (new Event())->setParam('entity', $entity)->setParam('errorStore', $errors)
@@ -515,9 +623,13 @@ class ModuleRuntimeTest extends TestCase
             'editor'
         ));
         // WorkflowService's own write passes.
-        $guard = new StatusGuardAlias();
-        $errors = $guard->run(fn () => $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_curador', $guard));
+        $scope = new WorkflowScope();
+        $errors = $scope->run(5, fn () => $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_curador', $scope));
         $this->assertSame([], $errors);
+        // The scope of another item gives no bypass.
+        $other = new WorkflowScope();
+        $errors = $other->run(6, fn () => $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_curador', $other));
+        $this->assertNotSame([], $errors);
     }
 
     /** TASK-076: the hydrated entity goes to the writer; a non-entity is ignored. */
@@ -615,5 +727,206 @@ class ModuleRuntimeTest extends TestCase
             $this->assertSame($label, $page->label, $role . ($admin ? ' admin' : '') . ($ajax ? ' ajax' : ''));
         }
         $this->assertSame(['id', 'oer-queue'], $nav->asked[0]);
+    }
+
+    /**
+     * Services the three governed-REA listeners read. $governed lists the item
+     * ids the reader reports as governed REA (the REA site id is 5).
+     *
+     * @param list<int> $governed
+     */
+    private function governedModule(?string $role, array $governed, array $extra = []): Module
+    {
+        $reader = $this->createMock(\OERManager\Service\Workflow\ReaStateReader::class);
+        $reader->method('item')->willReturnCallback(
+            static fn (int $id) => new \OERManager\Service\Workflow\ReaState(
+                $id,
+                in_array($id, $governed, true) ? 'lrmi:LearningResource' : 'schema:Book',
+                in_array($id, $governed, true) ? [5] : [],
+                null,
+                false,
+                null
+            )
+        );
+        $reaSite = $this->createMock(\OERManager\Service\ReaSite::class);
+        $reaSite->method('governingSiteId')->willReturn(5);
+        $settings = $this->createMock(\Omeka\Settings\Settings::class);
+        $settings->method('get')->willReturnCallback(
+            static fn ($name) => 'oermanager_rea_template_id' === $name ? '9' : null
+        );
+        $query = new class {
+            public array $params = [];
+            public function get($name = null)
+            {
+                return $this->params[$name] ?? null;
+            }
+        };
+        $request = new class ($query) {
+            public function __construct(private $query)
+            {
+            }
+            public function getQuery($name = null)
+            {
+                return $name === null ? $this->query : $this->query->get($name);
+            }
+        };
+        $role ??= '';
+        return $this->module($extra + [
+            \OERManager\Service\Workflow\ReaStateReader::class => $reader,
+            \OERManager\Service\ReaSite::class => $reaSite,
+            'Omeka\Settings' => $settings,
+            'Request' => $request,
+            'Omeka\AuthenticationService' => new class ($role) {
+                public function __construct(private string $role)
+                {
+                }
+                public function getIdentity()
+                {
+                    return '' === $this->role ? null : new class ($this->role) {
+                        public function __construct(private string $role)
+                        {
+                        }
+                        public function getRole()
+                        {
+                            return $this->role;
+                        }
+                        public function getId()
+                        {
+                            return 3;
+                        }
+                    };
+                }
+            },
+        ]);
+    }
+
+    private function itemRep(int $id): ItemRepresentation
+    {
+        $item = $this->createMock(ItemRepresentation::class);
+        $item->method('id')->willReturn($id);
+        return $item;
+    }
+
+    public function testGovernedNoticeIsForRolesWithoutAWorkflowPlace(): void
+    {
+        $expected = '<p class="oer-governed-note">'
+            . htmlspecialchars(\OERManager\Service\Workflow\ReaWritePolicy::message('role'), ENT_QUOTES, 'UTF-8') . '</p>';
+        foreach (['editor' => true, 'rea_curador' => false, 'rea_proponente' => false] as $role => $shown) {
+            $module = $this->governedModule($role, [7]);
+            $event = (new Event())->setTarget(new \Laminas\View\Renderer\PhpRenderer())->setParam('resource', $this->itemRep(7));
+            ob_start();
+            $module->addGovernedNotice($event);
+            $this->assertSame($shown ? $expected : '', ob_get_clean(), $role);
+        }
+        // Not a governed REA: nothing.
+        $event = (new Event())->setTarget(new \Laminas\View\Renderer\PhpRenderer())->setParam('resource', $this->itemRep(8));
+        ob_start();
+        $this->governedModule('editor', [7])->addGovernedNotice($event);
+        $this->assertSame('', ob_get_clean());
+    }
+
+    public function testLockScriptIsAppendedOnEditOfAGovernedReaForEveryoneButAdmin(): void
+    {
+        foreach (['rea_proponente' => true, 'editor' => true, 'rea_curador' => true, 'global_admin' => false] as $role => $locked) {
+            $view = new \Laminas\View\Renderer\PhpRenderer();
+            $view->vars['item'] = $this->itemRep(7);
+            ob_start();
+            $this->governedModule($role, [7])->lockGovernedVisibility((new Event())->setTarget($view));
+            $out = ob_get_clean();
+            $this->assertSame($locked ? ['OERManager/js/governed-lock.js'] : [], $view->scripts, $role);
+            $this->assertSame($locked ? ['module'] : [], $view->scriptTypes, $role);
+            $this->assertSame('', $out, 'edit forms print nothing');
+        }
+        // An ungoverned item is not locked.
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->vars['item'] = $this->itemRep(8);
+        $this->governedModule('rea_proponente', [7])->lockGovernedVisibility((new Event())->setTarget($view));
+        $this->assertSame([], $view->scripts);
+    }
+
+    public function testLockScriptIsAppendedOnMediaEditOfAGovernedReaItem(): void
+    {
+        $media = new class ($this->itemRep(7)) {
+            public function __construct(private $item)
+            {
+            }
+            public function item()
+            {
+                return $this->item;
+            }
+        };
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        $view->vars['media'] = $media;
+        $this->governedModule('rea_proponente', [7])->lockGovernedVisibility((new Event())->setTarget($view));
+        $this->assertSame(['OERManager/js/governed-lock.js'], $view->scripts);
+    }
+
+    public function testAddFormLocksAndExplainsForReaTemplateOnly(): void
+    {
+        $note = 'Los REA se crean privados; se publican al curarlos.';
+        // The REA template in the query: non-admin actors get the lock and the notice.
+        foreach (['rea_proponente' => true, 'editor' => true, 'global_admin' => false] as $role => $locked) {
+            $module = $this->governedModule($role, []);
+            $module->getServiceLocator()->get('Request')->getQuery()->params['resource_template_id'] = '9';
+            $view = new \Laminas\View\Renderer\PhpRenderer();
+            ob_start();
+            $module->lockGovernedVisibility((new Event())->setTarget($view));
+            $out = ob_get_clean();
+            $this->assertSame($locked ? ['OERManager/js/governed-lock.js'] : [], $view->scripts, $role);
+            $this->assertSame($locked ? '<p class="oer-governed-note">' . $note . '</p>' : '', $out, $role);
+        }
+        // Nothing identifies a REA form: the server still normalises, the form stays untouched.
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        ob_start();
+        $this->governedModule('rea_proponente', [])->lockGovernedVisibility((new Event())->setTarget($view));
+        $this->assertSame('', ob_get_clean());
+        $this->assertSame([], $view->scripts);
+    }
+
+    public function testBatchNoticeAppearsWhenASelectedItemIsGoverned(): void
+    {
+        $note = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        $cases = [
+            'one governed' => [[$this->itemRep(1), $this->itemRep(7)], true],
+            'none governed' => [[$this->itemRep(1), $this->itemRep(2)], false],
+        ];
+        foreach ($cases as $label => [$resources, $shown]) {
+            $view = new \Laminas\View\Renderer\PhpRenderer();
+            $view->vars['resources'] = $resources;
+            $view->vars['query'] = [];
+            ob_start();
+            $this->governedModule('editor', [7])->addBatchNotice((new Event())->setTarget($view));
+            $this->assertSame($shown ? '<p class="oer-governed-note">' . $note . '</p>' : '', ob_get_clean(), $label);
+        }
+    }
+
+    /** R10: no notice for global_admin; curators are told only visibility and owner changes are dropped. */
+    public function testBatchNoticeIsWordedPerRole(): void
+    {
+        $curator = 'Los cambios de visibilidad o propietario de los REA de la selección se omitirán.';
+        $other = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        foreach (['global_admin' => '', 'rea_curador' => $curator, 'rea_proponente' => $other, 'editor' => $other] as $role => $note) {
+            $view = new \Laminas\View\Renderer\PhpRenderer();
+            $view->vars['resources'] = [$this->itemRep(7)];
+            $view->vars['query'] = [];
+            ob_start();
+            $this->governedModule($role, [7])->addBatchNotice((new Event())->setTarget($view));
+            $this->assertSame('' === $note ? '' : '<p class="oer-governed-note">' . $note . '</p>', ob_get_clean(), $role);
+        }
+    }
+
+    public function testBatchNoticeOnAllShowsUnlessTheQueryExcludesReaClass(): void
+    {
+        $note = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        $api = $this->createMock(Manager::class);
+        $api->method('search')->willReturn(new Response([$this->itemRep(42)]));
+        foreach ([[[], true], [['resource_class_id' => ['42']], true], [['resource_class_id' => ['5']], false]] as [$query, $shown]) {
+            $view = new \Laminas\View\Renderer\PhpRenderer();
+            $view->vars['resources'] = [];
+            $view->vars['query'] = $query;
+            ob_start();
+            $this->governedModule('editor', [], ['Omeka\ApiManager' => $api])->addBatchNotice((new Event())->setTarget($view));
+            $this->assertSame($shown ? '<p class="oer-governed-note">' . $note . '</p>' : '', ob_get_clean(), json_encode($query));
+        }
     }
 }

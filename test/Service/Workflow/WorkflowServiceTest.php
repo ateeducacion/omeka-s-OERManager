@@ -35,17 +35,17 @@ final class WorkflowServiceTest extends TestCase
             $id = $propertyIds[$query['term']] ?? null;
             return $this->response(null === $id ? [] : [$this->item($id)]);
         });
-        $api->method('update')->willReturnCallback(function ($resource, $id, $data, $files, $options) use (&$guard) {
+        $api->method('update')->willReturnCallback(function ($resource, $id, $data, $files, $options) use (&$scope) {
             // The write runs inside the guard's flag, so the status guard lets it through.
-            $this->assertFalse($guard->rejects([], ['curation:status' => ['x']], true, 'rea_curador'));
+            $this->assertFalse((new \OERManager\Service\Workflow\StatusGuard())->rejects([], ['curation:status' => ['x']], true, 'rea_curador', $scope->covers(1)));
             $this->assertSame('items', $resource);
             $this->assertSame(1, $id);
             // WorkflowService's isPartial trap: targeted clear + append, never a bare isPartial.
             $this->assertSame(['isPartial' => true, 'collectionAction' => 'append'], $options);
             $this->writes[] = $data;
         });
-        $guard = new \OERManager\Service\Workflow\StatusGuard();
-        return new WorkflowService($api, new CurationWriter($api), $guard);
+        $scope = new \OERManager\Service\Workflow\WorkflowScope();
+        return new WorkflowService($api, new CurationWriter($api), $scope);
     }
 
     private function rea(?string $status, bool $isPublic = false)
@@ -175,6 +175,32 @@ final class WorkflowServiceTest extends TestCase
         $this->assertSame('missing_property', $bare->propose($this->rea(null), 'Cu')['error']);
         $this->assertSame('missing_property', $bare->publish($this->rea('Propuesto'), 'Cu')['error']);
         $this->assertSame([], $this->writes);
+    }
+
+    public function testWithdrawClearsTheStatusAndRecordsWhoWithdrew(): void
+    {
+        $result = $this->service()->withdraw($this->rea('Propuesto'), 'Ana');
+        $this->assertSame(['updated' => true, 'status' => null], $result);
+        $data = $this->writes[0];
+        $this->assertSame([], $data['curation:status']);
+        $this->assertSame(WorkflowService::WITHDRAWN_NOTE, $data['curation:note'][0]['@value']);
+        $this->assertArrayHasKey('@annotation', $data['curation:note'][0]);
+        $this->assertSame('Ana', $data['curation:note'][0]['@annotation']['dcterms:contributor'][0]['@value']);
+        $this->assertSame(
+            'OERManager flujo: retirada',
+            $data['curation:note'][0]['@annotation']['dcterms:provenance'][0]['@value']
+        );
+        $this->assertArrayNotHasKey('o:is_public', $data);
+    }
+
+    public function testWithdrawRefusesAnyOtherState(): void
+    {
+        $service = $this->service();
+        foreach ([null, 'Rechazado', 'Descartado', 'Publicado'] as $status) {
+            $this->assertSame('invalid_transition', $service->withdraw($this->rea($status), 'Ana')['error']);
+        }
+        $this->assertSame([], $this->writes);
+        $this->assertSame('missing_property', $this->service([])->withdraw($this->rea('Propuesto'), 'Ana')['error']);
     }
 
     public function testStatusIsReadNormalised(): void

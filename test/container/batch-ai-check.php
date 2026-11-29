@@ -93,11 +93,11 @@ $created = [];
 $jobEntity = null;
 try {
     $status = static fn (string $text): array => curLiteral($api, WorkflowStatus::STATUS_TERM, $text);
-    // The workflow status changes only through StatusGuard::run(), as the workflow actions do.
-    $guard = $services->get(\OERManager\Service\Workflow\StatusGuard::class);
-    $make = static function (string $label, string $state, bool $public) use ($services, $api, $marker, $status, $guard, &$created): int {
+    // The workflow status changes only through WorkflowScope::run(), as the workflow actions do.
+    $scope = $services->get(\OERManager\Service\Workflow\WorkflowScope::class);
+    $make = static function (string $label, string $state, bool $public) use ($services, $api, $marker, $status, $scope, &$created): int {
         $id = curCreateRea($services, $marker . ' ' . $label, [], 'batch-ai-check', $created);
-        $guard->run(static fn () => $api->update(
+        $scope->run($id, static fn () => $api->update(
             'items',
             $id,
             $status($state) + ['o:is_public' => $public],
@@ -210,7 +210,10 @@ try {
 } finally {
     // A failed write leaves the unit of work dirty: start the cleanup clean.
     $em->clear();
-    curAuthenticate($services, $email);
+    // Cleanup runs as global_admin: since ADR-0026 a curator can no longer
+    // delete REA (they are discarded), not even the disposable ones.
+    $cleanupAdmin = $em->getRepository(\Omeka\Entity\User::class)->findOneBy(['role' => 'global_admin', 'isActive' => true]);
+    curAuthenticate($services, $cleanupAdmin ? $cleanupAdmin->getEmail() : $email);
     curDeleteAll($services, $created, $marker);
     if (null !== $jobEntity && null !== $jobEntity->getId()) {
         $services->get('Omeka\Connection')->delete('job', ['id' => $jobEntity->getId()]);

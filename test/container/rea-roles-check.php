@@ -541,8 +541,12 @@ try {
         $j['dcterms:alternative'] = [['type' => 'literal', 'property_id' => $altProperty, '@value' => 'alt ' . $suffix]];
     });
     $item = $read($r1);
-    check('proposer: resubmitting the status unchanged passes (native form case)', 200 === $patch
-        && 'alt ' . $suffix === (string) $item->value('dcterms:alternative'), "HTTP $patch");
+    // ADR-0026 (spec §6, D1): a Propuesto REA is read-only for its proposer,
+    // so even the native-form resubmission is refused by the ACL (layer 1).
+    // The accepted case, an unchanged status on a writable REA, is row 4 of
+    // rea-write-check.php («A updates own Rechazado»).
+    check('proposer: editing their Propuesto REA is refused (ADR-0026)', 403 === $patch
+        && null === $item->value('dcterms:alternative'), "HTTP $patch");
     $statusValue = $item->value('curation:status');
     $statusPropertyId = $statusValue->property()->id();
     $as('rea_proponente');
@@ -550,7 +554,8 @@ try {
         $api->batchUpdate('items', [$r1], ['curation:status' => [['type' => 'literal',
             'property_id' => $statusPropertyId, '@value' => 'Publicado']]]);
         $batchRefused = false;
-    } catch (\Omeka\Api\Exception\ValidationException $e) {
+    } catch (\Omeka\Api\Exception\ValidationException | \Omeka\Api\Exception\PermissionDeniedException $e) {
+        // ADR-0026: the ACL refuses first (Propuesto is read-only for its proposer).
         $batchRefused = true;
     }
     check('proposer: batch update writing a status is refused', $batchRefused
@@ -562,7 +567,7 @@ try {
     $checker = new IntegrityChecker(
         $services->get('OERManager\Service\Governance\VocabEntries\Licence'),
         $services->get(\OERManager\Service\Curriculum\CurriculumTerms::class),
-        new ReaSite($api, $settings)
+        new ReaSite($api, $settings, $services->get('Omeka\Connection'))
     );
     $codes = static function (int $id) use (&$checker, $api): array {
         return array_column($checker->check($api->read('items', $id)->getContent(), false)->getIssues(), 'code');
@@ -574,7 +579,7 @@ try {
     $checker = new IntegrityChecker(
         $services->get('OERManager\Service\Governance\VocabEntries\Licence'),
         null,
-        new ReaSite($api, $settings)
+        new ReaSite($api, $settings, $services->get('Omeka\Connection'))
     );
     check('without a REA site the rule is not evaluated', !in_array('missing_rea_site', $codes($r4), true));
     $settings->set(ReaSite::SETTING, $reaSiteId);
@@ -605,10 +610,12 @@ try {
         'denied' === ($denied[$other] ?? null) && '' === $rights($other), json_encode($state));
     check('Job by rea_curador: the item in the REA site is written', 'T067 ' . $suffix === $rights($r1), json_encode($state));
     // A real background Job (PhpCli) launched over HTTP by the curator: the REA roles exist in the Job process.
+    // On R3 (out of the flow, writable by the curator): R2 is Descartado here,
+    // which ADR-0026 makes read-only until reopened.
     [, $batchForm] = $c->request('GET', '/admin/oer-manager/batch');
     preg_match('/data-csrf="([^"]+)"/', $batchForm, $bm);
     $batchCsrf = $bm[1] ?? '';
-    $preview = $c->request('POST', '/admin/oer-manager/batch/preview', ['ids' => [$r2], 'mode' => 'fill',
+    $preview = $c->request('POST', '/admin/oer-manager/batch/preview', ['ids' => [$r3], 'mode' => 'fill',
         'governance' => ['dcterms:rightsHolder' => 'T067 bg ' . $suffix], 'csrf' => $batchCsrf], true);
     $token = json_decode($preview[1], true)['token'] ?? '';
     $applied = json_decode($c->request('POST', '/admin/oer-manager/batch/apply', ['token' => $token,
@@ -626,7 +633,7 @@ try {
     }
     $as(null);
     check('a background Job launched by rea_curador completes and writes (roles exist in the Job process)',
-        $done && 'T067 bg ' . $suffix === $rights($r2), 'job ' . $jobId . ' ' . substr($preview[1], 0, 120));
+        $done && 'T067 bg ' . $suffix === $rights($r3), 'job ' . $jobId . ' ' . substr($preview[1], 0, 120));
 } catch (\Throwable $e) {
     check('harness ran to the end', false, get_class($e) . ': ' . $e->getMessage() . ' @' . $e->getLine());
 } finally {

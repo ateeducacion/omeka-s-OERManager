@@ -38,6 +38,9 @@ final class ReaAcl
     /** Added by IsolatedSites (parent `editor`); the parent of both REA roles when present. */
     public const SITE_EDITOR = 'site_editor';
 
+    /** Resources of the layer 1 write assertion (ADR-0026). */
+    public const WRITE_RESOURCES = ['Omeka\Entity\Item', 'Omeka\Entity\Media'];
+
     /** @var array<string, string> role => label */
     public const LABELS = [
         self::PROPOSER => 'Proponente REA', // @translate
@@ -59,6 +62,8 @@ final class ReaAcl
         IndexController::class => [
             self::PROPOSER => [
                 'propose',
+                // ADR-0026 §8: the owner withdraws their own proposal.
+                'withdraw-proposal',
                 // ADR-0023 §1: their own REA, without the master view.
                 'my-proposals',
                 // TASK-035 §3 (owner decision 2026-11-18): the detail panel,
@@ -110,6 +115,8 @@ final class ReaAcl
                 'discard',
                 'unpublish',
                 'reopen',
+                // ADR-0026 §8: the owner withdraws their own proposal.
+                'withdraw-proposal',
                 // TASK-077: curators also add REA with the wizard, from «Mis propuestas».
                 'my-proposals',
             ],
@@ -162,7 +169,7 @@ final class ReaAcl
      *
      * @param \Omeka\Permissions\Acl $acl
      */
-    public static function register(object $acl): void
+    public static function register(object $acl, ?ReaWriteAssertion $assertion = null): void
     {
         $hasSiteEditor = $acl->hasRole(self::SITE_EDITOR);
         foreach (self::LABELS as $role => $label) {
@@ -177,6 +184,12 @@ final class ReaAcl
             }
         }
         $acl->deny(self::DENIED_ALLOW_ALL_ROLES, array_keys(self::GRANTS));
+        // ADR-0026 layer 1: only on the module's roles, which hold no rule of
+        // their own on these resources; a rule on site_editor or editor would
+        // replace IsolatedSites' or the core's (one rule per triple, spec F12).
+        if (null !== $assertion) {
+            $acl->deny([self::PROPOSER, self::CURATOR], self::WRITE_RESOURCES, ['update', 'delete'], $assertion);
+        }
     }
 
     public static function parentFor(string $role, bool $hasSiteEditor): string

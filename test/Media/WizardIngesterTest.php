@@ -70,7 +70,7 @@ final class WizardIngesterTest extends TestCase
         $token = $this->stored('package-bytes');
         $media = new Media();
         $errors = new ErrorStore();
-        $this->ingester()->ingest($media, new Request(['wizard_token' => $token]), $errors);
+        $this->ingester()->ingest($media, new Request(Request::CREATE, 'media', ['wizard_token' => $token]), $errors);
         $this->assertFalse($errors->hasErrors());
         $this->assertTrue($this->temp->ingested);
         $this->assertSame('package-bytes', file_get_contents($this->temp->getTempPath()));
@@ -83,7 +83,7 @@ final class WizardIngesterTest extends TestCase
     public function testAnExplicitSourceIsKept(): void
     {
         $media = new Media();
-        $this->ingester()->ingest($media, new Request(['wizard_token' => $this->stored('x'), 'o:source' => 'mine']), new ErrorStore());
+        $this->ingester()->ingest($media, new Request(Request::CREATE, 'media', ['wizard_token' => $this->stored('x'), 'o:source' => 'mine']), new ErrorStore());
         $this->assertNull($media->source);
     }
 
@@ -93,13 +93,13 @@ final class WizardIngesterTest extends TestCase
         $this->user = 8;
         foreach ([['wizard_token' => $token], ['wizard_token' => 'bad'], []] as $data) {
             $errors = new ErrorStore();
-            $this->ingester()->ingest(new Media(), new Request($data), $errors);
+            $this->ingester()->ingest(new Media(), new Request(Request::CREATE, 'media', $data), $errors);
             $this->assertArrayHasKey('wizard_token', $errors->getErrors());
             $this->assertNull($this->temp);
         }
         $this->user = null;
         $errors = new ErrorStore();
-        $this->ingester()->ingest(new Media(), new Request(['wizard_token' => $token]), $errors);
+        $this->ingester()->ingest(new Media(), new Request(Request::CREATE, 'media', ['wizard_token' => $token]), $errors);
         $this->assertTrue($errors->hasErrors());
     }
 

@@ -39,6 +39,7 @@ class ResyncDerivedSubjects extends AbstractJob
         }
         $writer = $services->get(DerivedSubjectWriter::class);
         $result = self::run(
+            // No governed key on purpose: derivation is catalogue-wide (ADR-0026 ruling R7).
             static fn (): array => array_map('intval', array_values($api->search('items', [
                 'resource_class_id' => $classId,
                 'return_scalar' => 'id',

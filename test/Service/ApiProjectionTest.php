@@ -95,7 +95,7 @@ final class ApiProjectionTest extends TestCase
         $this->assertCount(4, $query->buildSearchParams(['alignment' => 'complete'])['property']);
         $partial = $query->buildSearchParams(['alignment' => 'partial']);
         $this->assertSame('or', $partial['property'][1]['joiner']);
-        $this->assertSame(['resource_class_id' => 7], $query->buildSearchParams([]));
+        $this->assertSame(['resource_class_id' => 7, 'oermanager_governed' => 1], $query->buildSearchParams([]));
     }
 
     public function testFactsSkipBrokenLinksAndNormalizeLicense(): void

@@ -68,7 +68,11 @@ class Module extends AbstractModule implements InitProviderInterface
     public function onBootstrap(MvcEvent $event): void
     {
         parent::onBootstrap($event);
-        Permissions\ReaAcl::register($this->getServiceLocator()->get('Omeka\Acl'));
+        $services = $this->getServiceLocator();
+        Permissions\ReaAcl::register(
+            $services->get('Omeka\Acl'),
+            $services->get(Permissions\ReaWriteAssertion::class)
+        );
         // «Cola (N)» (TASK-067): labelled just before rendering, once the
         // route is known. Jobs and the host tests have no application here.
         $application = method_exists($event, 'getApplication') ? $event->getApplication() : null;
@@ -153,6 +157,24 @@ class Module extends AbstractModule implements InitProviderInterface
             'api.update.post',
             [$this, 'handleItemPostSave']
         );
+        // ADR-0026 layer 3: visibility, media, class, site and owner of a REA,
+        // on the hydrated entity. Before guardWorkflowValues.
+        $sharedEventManager->attach(
+            'Omeka\Api\Adapter\ItemAdapter',
+            'api.hydrate.post',
+            fn ($event) => $this->getServiceLocator()->get(Listener\ReaWriteGuard::class)->afterHydrateItem($event)
+        );
+        // `oermanager_governed=1`: the governed-REA definition in item searches (spec §10).
+        $sharedEventManager->attach(
+            'Omeka\Api\Adapter\ItemAdapter',
+            'api.search.query',
+            fn ($event) => $this->getServiceLocator()->get(Listener\GovernedSearch::class)->onSearchQuery($event)
+        );
+        $sharedEventManager->attach(
+            'Omeka\Api\Adapter\MediaAdapter',
+            'api.hydrate.post',
+            fn ($event) => $this->getServiceLocator()->get(Listener\ReaWriteGuard::class)->afterHydrateMedia($event)
+        );
         // Security review of TASK-067: curation:status/curation:note of a REA
         // change only through WorkflowService or by global_admin. hydrate.post
         // sees the hydrated values; the database still holds the old ones, and
@@ -171,6 +193,14 @@ class Module extends AbstractModule implements InitProviderInterface
             'api.hydrate.post',
             [$this, 'deriveSubject']
         );
+        // ADR-0026 layer 2: the write policy for every role, before hydration
+        // (original state) and before deletion.
+        foreach (['Omeka\Api\Adapter\ItemAdapter', 'Omeka\Api\Adapter\MediaAdapter'] as $adapter) {
+            $sharedEventManager->attach($adapter, 'api.hydrate.pre', fn ($event) => $this->getServiceLocator()
+                ->get(Listener\ReaWriteGate::class)->beforeHydrate($event));
+            $sharedEventManager->attach($adapter, 'api.delete.pre', fn ($event) => $this->getServiceLocator()
+                ->get(Listener\ReaWriteGate::class)->beforeDelete($event));
+        }
         // Columnas y orden por defecto de la vista maestra, configurables por
         // cada curador desde su perfil (TASK-028). Se usa la clave propia
         // `oer_items`: compartir la de `items` haría que configurar esta tabla
@@ -197,6 +227,147 @@ class Module extends AbstractModule implements InitProviderInterface
             'view.show.page_actions',
             [$this, 'addWorkflowActions']
         );
+        // Task 10 (ADR-0026 §6.4): the native admin explains why a REA cannot
+        // be edited or made public by hand. Events verified in spec §17.
+        $sharedEventManager->attach(
+            'Omeka\Controller\Admin\Item',
+            'view.show.page_actions',
+            [$this, 'addGovernedNotice'],
+            -10
+        );
+        foreach (['view.add.before', 'view.edit.before'] as $eventName) {
+            $sharedEventManager->attach('Omeka\Controller\Admin\Item', $eventName, [$this, 'lockGovernedVisibility']);
+        }
+        $sharedEventManager->attach(
+            'Omeka\Controller\Admin\Media',
+            'view.edit.before',
+            [$this, 'lockGovernedVisibility']
+        );
+        $sharedEventManager->attach('Omeka\Controller\Admin\Item', 'view.batch_edit.before', [$this, 'addBatchNotice']);
+    }
+
+    private function governedActor(): Service\Workflow\Actor
+    {
+        return Service\Workflow\Actor::resolver($this->getServiceLocator()->get('Omeka\AuthenticationService'))();
+    }
+
+    private function isGovernedItem(int $itemId): bool
+    {
+        $services = $this->getServiceLocator();
+        return $services->get(Service\Workflow\ReaStateReader::class)->item($itemId)
+            ->governed($services->get(Service\ReaSite::class)->governingSiteId());
+    }
+
+    private function governedNote(string $text): string
+    {
+        return '<p class="oer-governed-note">' . $text . '</p>';
+    }
+
+    /**
+     * Item show page: a role with no place in the workflow learns why the
+     * edit button does nothing for a governed REA.
+     */
+    public function addGovernedNotice(Event $event): void
+    {
+        $item = $event->getParam('resource');
+        if (!$item instanceof ItemRepresentation || !$this->isGovernedItem((int) $item->id())) {
+            return;
+        }
+        if (Service\Workflow\Actor::OTHER !== $this->governedActor()->kind) {
+            return;
+        }
+        $view = $event->getTarget();
+        echo $this->governedNote($view->escapeHtml(
+            $view->translate(Service\Workflow\ReaWritePolicy::message(Service\Workflow\ReaWritePolicy::ROLE))
+        ));
+    }
+
+    /**
+     * Item add/edit and media edit forms: the visibility toggle of a governed
+     * REA is locked for everyone but global_admin. On add, only when the
+     * request names the REA template (the server normalises the rest).
+     */
+    public function lockGovernedVisibility(Event $event): void
+    {
+        if (Service\Workflow\Actor::ADMIN === $this->governedActor()->kind) {
+            return;
+        }
+        $view = $event->getTarget();
+        $item = $view->item;
+        $media = $view->media;
+        if (null === $item && null !== $media) {
+            $item = $media->item();
+        }
+        $isAdd = null === $item;
+        if ($isAdd) {
+            $services = $this->getServiceLocator();
+            $templateId = Service\GovernanceSettings::parseId(
+                $services->get('Omeka\Settings')->get(Service\GovernanceSettings::REA_TEMPLATE_ID)
+            );
+            $asked = Service\GovernanceSettings::parseId(
+                $services->get('Request')->getQuery('resource_template_id')
+            );
+            if (null === $templateId || $asked !== $templateId) {
+                return;
+            }
+        } elseif (!$this->isGovernedItem((int) $item->id())) {
+            return;
+        }
+        $view->headScript()->appendFile($view->assetUrl('js/governed-lock.js', 'OERManager'), 'module');
+        if ($isAdd) {
+            // Spec §6.1: every new REA is born private.
+            echo $this->governedNote($view->escapeHtml(
+                $view->translate('Los REA se crean privados; se publican al curarlos.') // @translate
+            ));
+        }
+    }
+
+    /** Batch edit form: governed REA of the selection are skipped and logged. */
+    public function addBatchNotice(Event $event): void
+    {
+        $view = $event->getTarget();
+        $resources = (array) $view->resources;
+        if ([] !== $resources) {
+            $governed = false;
+            foreach ($resources as $resource) {
+                if ($this->isGovernedItem((int) $resource->id())) {
+                    $governed = true;
+                    break;
+                }
+            }
+        } else {
+            // «All»: the selection is a query; it may still include REA unless it filters them out.
+            $governed = $this->queryMayIncludeLearningResources((array) $view->query);
+        }
+        if (!$governed) {
+            return;
+        }
+        // R10: the admin is never refused; a curator loses only the visibility
+        // and owner changes of the REA; everyone else loses the REA.
+        $kind = $this->governedActor()->kind;
+        if (Service\Workflow\Actor::ADMIN === $kind) {
+            return;
+        }
+        if (Service\Workflow\Actor::CURATOR === $kind) {
+            $note = 'Los cambios de visibilidad o propietario de los REA de la selección se omitirán.'; // @translate
+        } else {
+            // @translate
+            $note = 'Los REA de la selección siguen el flujo de curación: '
+                . 'se omitirán y quedarán en el registro del trabajo.';
+        }
+        echo $this->governedNote($view->escapeHtml($view->translate($note)));
+    }
+
+    private function queryMayIncludeLearningResources(array $query): bool
+    {
+        $classIds = array_filter((array) ($query['resource_class_id'] ?? []), static fn ($id) => '' !== (string) $id);
+        if ([] === $classIds) {
+            return true;
+        }
+        $found = $this->getServiceLocator()->get('Omeka\ApiManager')
+            ->search('resource_classes', ['term' => Service\MasterViewQuery::LEARNING_RESOURCE_CLASS_TERM])
+            ->getContent();
+        return $found && in_array((string) $found[0]->id(), array_map('strval', $classIds), true);
     }
 
     /**
@@ -350,7 +521,7 @@ class Module extends AbstractModule implements InitProviderInterface
 
     /**
      * Insignia de estado (RF-017) y botón de propuesta/rechazo/publicación
-     * (RF-016). Solo se pinta para items `lrmi:LearningResource` — el flujo
+     * (RF-016). Solo se pinta para REA gobernados (spec G4) — el flujo
      * no aplica a nada más.
      * `view.show.page_actions` no captura el retorno del listener (ver la
      * nota de Task 5 del plan): hay que hacer `echo` directamente.
@@ -361,8 +532,9 @@ class Module extends AbstractModule implements InitProviderInterface
         if (!$item instanceof ItemRepresentation) {
             return;
         }
-        $resourceClass = $item->resourceClass();
-        if (!$resourceClass || Service\MasterViewQuery::LEARNING_RESOURCE_CLASS_TERM !== $resourceClass->term()) {
+        // Spec G4 (R10): only a governed REA has a workflow; an LR item of
+        // another site of the shared mediateca keeps the native page.
+        if (!$this->isGovernedItem((int) $item->id())) {
             return;
         }
 
@@ -386,6 +558,12 @@ class Module extends AbstractModule implements InitProviderInterface
             static fn (string $privilege): bool => (bool) $acl->userIsAllowed($index, $privilege)
         );
         $buttons['canPropose'] = $buttons['canPropose'] && $item->userIsAllowed('update');
+        if ($buttons['canWithdraw']) {
+            // ADR-0026 §8: only the owner takes their proposal back.
+            $identity = $services->get('Omeka\AuthenticationService')->getIdentity();
+            $buttons['canWithdraw'] = null !== $identity && $item->owner()
+                && (int) $item->owner()->id() === (int) $identity->getId();
+        }
 
         /** @var \Laminas\View\Renderer\PhpRenderer $view */
         $view = $event->getTarget();
@@ -428,6 +606,7 @@ class Module extends AbstractModule implements InitProviderInterface
             'discardUrl' => $view->url('admin/oer-manager', ['action' => 'discard']),
             'unpublishUrl' => $view->url('admin/oer-manager', ['action' => 'unpublish']),
             'reopenUrl' => $view->url('admin/oer-manager', ['action' => 'reopen']),
+            'withdrawUrl' => $view->url('admin/oer-manager', ['action' => 'withdraw-proposal']),
         ]);
     }
 
@@ -506,7 +685,10 @@ class Module extends AbstractModule implements InitProviderInterface
         $identity = $services->get('Omeka\AuthenticationService')->getIdentity();
         /** @var Service\Workflow\StatusGuard $guard */
         $guard = $services->get(Service\Workflow\StatusGuard::class);
-        if ($guard->rejects($before, $after, $isLearningResource || $wasLearningResource, $identity?->getRole())) {
+        $scope = $services->get(Service\Workflow\WorkflowScope::class);
+        $entityId = null === $entity->getId() ? null : (int) $entity->getId();
+        $isRea = $isLearningResource || $wasLearningResource;
+        if ($guard->rejects($before, $after, $isRea, $identity?->getRole(), $scope->covers($entityId))) {
             $message = 'El estado y el motivo del flujo de curación de un REA solo cambian con '
                 . 'sus acciones (proponer, rechazar, publicar…), no a mano.'; // @translate
             $event->getParam('errorStore')->addError(Service\Workflow\WorkflowStatus::STATUS_TERM, $message);

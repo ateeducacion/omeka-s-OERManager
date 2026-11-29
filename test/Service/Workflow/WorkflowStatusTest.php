@@ -94,6 +94,18 @@ final class WorkflowStatusTest extends TestCase
         $this->assertNull(WorkflowStatus::pageBadge(null, false));
     }
 
+    public function testOnlyAProposedReaCanBeWithdrawn(): void
+    {
+        $this->assertTrue(WorkflowStatus::canWithdraw('Propuesto'));
+        foreach ([null, 'Rechazado', 'Descartado', 'Publicado'] as $status) {
+            $this->assertFalse(WorkflowStatus::canWithdraw($status), (string) $status);
+        }
+        $this->assertTrue(WorkflowStatus::available('Propuesto', false, fn () => true)['canWithdraw']);
+        $this->assertFalse(
+            WorkflowStatus::available('Propuesto', false, fn ($p) => 'withdraw-proposal' !== $p)['canWithdraw']
+        );
+    }
+
     public function testSoloSePuedeRechazarUnPropuesto(): void
     {
         $this->assertTrue(WorkflowStatus::canReject(WorkflowStatus::PROPOSED));

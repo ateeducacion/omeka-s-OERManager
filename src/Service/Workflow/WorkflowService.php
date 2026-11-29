@@ -33,7 +33,7 @@ final class WorkflowService
     public function __construct(
         private readonly ApiManager $api,
         private readonly CurationWriter $writer,
-        private readonly StatusGuard $guard = new StatusGuard()
+        private readonly WorkflowScope $scope = new WorkflowScope()
     ) {
     }
 
@@ -56,6 +56,41 @@ final class WorkflowService
             return self::invalid();
         }
         return $this->transition($item, WorkflowStatus::PROPOSED, null, null, $contributor);
+    }
+
+    public const WITHDRAWN_NOTE = 'Propuesta retirada por quien la propuso.'; // @translate
+
+    /**
+     * «Retirar propuesta» (ADR-0026 §8): Propuesto → Borrador, still private.
+     * Borrador carries no status, so who withdrew and when are annotated on
+     * a `curation:note`, which «Proponer» clears again.
+     *
+     * @return array{updated:bool, status?:?string, error?:string}
+     */
+    public function withdraw(ItemRepresentation $item, string $contributor): array
+    {
+        if (!WorkflowStatus::canWithdraw($this->statusOf($item))) {
+            return self::invalid();
+        }
+        $statusPropertyId = $this->writer->propertyId(WorkflowStatus::STATUS_TERM);
+        $notePropertyId = $this->writer->propertyId(WorkflowStatus::NOTE_TERM);
+        if (null === $statusPropertyId || null === $notePropertyId) {
+            return ['updated' => false, 'error' => 'missing_property'];
+        }
+        $note = $this->literal($notePropertyId, self::WITHDRAWN_NOTE);
+        $note['@annotation'] = $this->writer->annotation(
+            $contributor,
+            $this->writer->stamp(),
+            sprintf(self::PROVENANCE, 'retirada'),
+            '',
+            false
+        );
+        $data = [WorkflowStatus::STATUS_TERM => [], WorkflowStatus::NOTE_TERM => [$note]];
+        $this->scope->run(
+            (int) $item->id(),
+            fn () => $this->writer->commit((int) $item->id(), [$statusPropertyId, $notePropertyId], $data)
+        );
+        return ['updated' => true, 'status' => null];
     }
 
     /** @return array{updated:bool, status?:string, error?:string} */
@@ -171,7 +206,7 @@ final class WorkflowService
         if (null !== $isPublic) {
             $data['o:is_public'] = $isPublic;
         }
-        $this->guard->run(fn () => $this->writer->commit((int) $item->id(), $clear, $data));
+        $this->scope->run((int) $item->id(), fn () => $this->writer->commit((int) $item->id(), $clear, $data));
         return ['updated' => true, 'status' => $status];
     }
 

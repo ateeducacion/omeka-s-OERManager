@@ -59,7 +59,9 @@ return [
                     // TASK-070: «En cola» and «Sin campo obligatorio» as id sets.
                     $container->get(Service\IdConstraintResolver::class),
                     // TASK-011: the stored AI proposal (panel, removal hooks).
-                    $container->get(Service\Ai\StoredProposals::class)
+                    $container->get(Service\Ai\StoredProposals::class),
+                    // TASK-078: set-visibility skips governed REA.
+                    $container->get(Service\Workflow\ReaStateReader::class)
                 );
             },
             Controller\Admin\StatsController::class => function ($container) {
@@ -149,8 +151,9 @@ return [
     'service_manager' => [
         'invokables' => [
             Service\ItemPanelData::class => Service\ItemPanelData::class,
-            // TASK-067 security review: one shared flag per request.
+            // Stateless guard (TASK-067); WorkflowScope holds the per-item scope of a transition.
             Service\Workflow\StatusGuard::class => Service\Workflow\StatusGuard::class,
+            Service\Workflow\WorkflowScope::class => Service\Workflow\WorkflowScope::class,
             // Patrón de filtros computados (ADR-0013, D4).
             Service\ComputedFilter::class => Service\ComputedFilter::class,
             // Catalogación IA (TASK-010): núcleo puro sin dependencias.
@@ -196,8 +199,46 @@ return [
                     $container->get(Service\ReaSite::class)
                 );
             },
+            Service\Workflow\ReaStateReader::class => fn ($container) => new Service\Workflow\ReaStateReader(
+                $container->get('Omeka\Connection')
+            ),
+            // ADR-0026 layer 1. The actor is resolved on every call, not now:
+            // the ACL is built at bootstrap, before login.
+            Permissions\ReaWriteAssertion::class => fn ($container) => new Permissions\ReaWriteAssertion(
+                $container->get(Service\Workflow\ReaStateReader::class),
+                $container->get(Service\ReaSite::class),
+                $container->get(Service\Workflow\WorkflowScope::class),
+                Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService'))
+            ),
+            // ADR-0026 layer 2, for every role.
+            Listener\ReaWriteGate::class => fn ($container) => new Listener\ReaWriteGate(
+                $container->get(Service\Workflow\ReaStateReader::class),
+                $container->get(Service\ReaSite::class),
+                $container->get(Service\Workflow\WorkflowScope::class),
+                Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
+                $container->get('Omeka\Logger')
+            ),
+            // ADR-0026 layer 3, on api.hydrate.post.
+            Listener\ReaWriteGuard::class => fn ($container) => new Listener\ReaWriteGuard(
+                $container->get(Service\Workflow\ReaStateReader::class),
+                $container->get(Service\ReaSite::class),
+                $container->get(Service\Workflow\WorkflowScope::class),
+                Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
+                fn (int $id) => $container->get('Omeka\EntityManager')->getReference(\Omeka\Entity\Site::class, $id),
+                $container->get('Omeka\Logger')
+            ),
+            // `oermanager_governed=1` on item searches (spec §10).
+            Listener\GovernedSearch::class => fn ($container) => new Listener\GovernedSearch(
+                $container->get(Service\ReaSite::class),
+                fn () => $container->get(Service\Curation\CurationWriter::class)->propertyId('curation:status')
+            ),
             Service\ReaSite::class => function ($container) {
-                return new Service\ReaSite($container->get('Omeka\ApiManager'), $container->get('Omeka\Settings'));
+                return new Service\ReaSite(
+                    $container->get('Omeka\ApiManager'),
+                    $container->get('Omeka\Settings'),
+                    // The governing site is read with SQL: the ACL assertion asks inside isAllowed().
+                    $container->get('Omeka\Connection')
+                );
             },
             // Estadísticas (TASK-006): catálogo completo vía ApiManager.
             Service\Stats\CatalogSnapshot::class => function ($container) {
@@ -362,7 +403,7 @@ return [
                 return new Service\Workflow\WorkflowService(
                     $container->get('Omeka\ApiManager'),
                     $container->get(Service\Curation\CurationWriter::class),
-                    $container->get(Service\Workflow\StatusGuard::class)
+                    $container->get(Service\Workflow\WorkflowScope::class)
                 );
             },
             // Gobernanza (TASK-028 slice 3b, RF-015): lee y escribe las cinco

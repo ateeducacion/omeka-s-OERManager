@@ -13,8 +13,11 @@
  * @var \Omeka\Api\Representation\ItemRepresentation[] $items
  * @var int $total
  * @var string $recatalogCsrf
+ * @var array<int, bool> $canEdit ReaWritePolicy: the proposer may change this REA
+ * @var array<int, bool> $canWithdraw the REA is a proposal still in the queue
  */
 
+use OERManager\Service\Workflow\ReaWritePolicy;
 use OERManager\Service\Workflow\WorkflowStatus;
 
 $translate = $this->plugin('translate');
@@ -25,6 +28,7 @@ $this->headLink()->appendStylesheet($this->assetUrl('css/oer-alignment-editor.cs
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-workflow-badge.css', 'OERManager'));
 $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'module');
 $drawerDetailsUrl = $this->url('admin/oer-manager', ['action' => 'drawer-details']);
+$withdrawUrl = $this->url('admin/oer-manager', ['action' => 'withdraw-proposal']);
 // TASK-077: the wizard to add a REA, and the REA it has just saved.
 $wizardUrl = $this->url(\OERManager\Controller\Admin\ReaWizardController::ROUTE);
 $canWizard = $this->userIsAllowed(\OERManager\Controller\Admin\ReaWizardController::class, 'index');
@@ -70,6 +74,9 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager my-proposals')
             $item->value(WorkflowStatus::NOTE_TERM, ['all' => true, 'default' => []])
         );
         $badge = WorkflowStatus::badge($status);
+        $itemId = (int) $item->id();
+        $mayEdit = $canEdit[$itemId] ?? false;
+        $mayWithdraw = $canWithdraw[$itemId] ?? false;
         ?>
         <?php
         // «Continuar»: the wizard resumes a private Borrador or Rechazado REA (ReaWizardController::resumable()).
@@ -89,15 +96,24 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager my-proposals')
             <td><?php echo $escape($item->isPublic() ? $translate('Público') : $translate('Privado')); ?></td>
             <td><?php echo $escape($this->i18n()->dateFormat($item->modified() ?? $item->created())); ?></td>
             <td>
+            <?php if ($mayEdit): ?>
                 <a href="#" class="oer-open-drawer sidebar-content"
-                   data-item-id="<?php echo (int) $item->id(); ?>"
+                   data-item-id="<?php echo $itemId; ?>"
                    data-sidebar-selector="#oer-detail-sidebar"
-                   data-sidebar-content-url="<?php echo $escape($drawerDetailsUrl . '?id=' . (int) $item->id()); ?>"
+                   data-sidebar-content-url="<?php echo $escape($drawerDetailsUrl . '?id=' . $itemId); ?>"
                    aria-label="<?php echo $escape(sprintf($translate('Catalogar «%s»'), $item->displayTitle())); ?>"><?php echo $escape($translate('Catalogar')); ?></a>
                 <?php if ($canContinue): ?>
                 · <a class="oer-wizard-continue" href="<?php echo $escape($wizardUrl . '?id=' . (int) $item->id()); ?>"
                    aria-label="<?php echo $escape(sprintf($translate('Continuar «%s» en el asistente'), $item->displayTitle())); ?>"><?php echo $escape($translate('Continuar')); ?></a>
                 <?php endif; ?>
+            <?php elseif ($mayWithdraw): ?>
+                <p class="oer-workflow-reason-help"><?php echo $escape($translate(ReaWritePolicy::message(ReaWritePolicy::PROPOSED))); ?></p>
+                <form method="post" action="<?php echo $escape($withdrawUrl); ?>" class="oer-workflow-form">
+                    <input type="hidden" name="csrf" value="<?php echo $escape($recatalogCsrf ?? ''); ?>">
+                    <input type="hidden" name="id" value="<?php echo $itemId; ?>">
+                    <button type="submit" class="button"><?php echo $translate('Retirar propuesta'); ?></button>
+                </form>
+            <?php endif; ?>
             </td>
         </tr>
     <?php endforeach; ?>

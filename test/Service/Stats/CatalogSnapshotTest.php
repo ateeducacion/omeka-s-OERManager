@@ -21,6 +21,7 @@ final class CatalogSnapshotTest extends TestCase
             if ('resource_classes' === $resource) {
                 return $this->response([$this->item(9)]);
             }
+            $this->assertSame(1, $query['oermanager_governed']);
             $this->assertSame(
                 [['property' => 'curation:status', 'type' => 'neq', 'text' => 'Descartado']],
                 $query['property']

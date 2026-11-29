@@ -107,6 +107,9 @@ site); **a dedicated, unpublished «Currículo» site (chosen)**.
 Publicado is an integrity warning, «Publicado fuera del flujo», and appears in the queue to be
 regularised: publishing through the native form is detected, not blocked (closes TASK-038).
 
+> **Amended by ADR-0026 (2026-11-28):** the visibility of a governed REA now changes only through the
+> workflow, so publishing through the native form is prevented, not only detected.
+
 ### 3. Flows
 
 - **Initial import.** Rehearsed on a copy of production first. Each REA lands private, Propuesto,
@@ -133,6 +136,8 @@ regularised: publishing through the native form is detected, not blocked (closes
   the queue shows what each REA lacks.
 - The proposer, inheriting from `site_editor`, can edit someone else's REA in the REA site, as any
   `site_editor` can in their sites. Accepted: separation is recorded, not enforced.
+  *(Amended by ADR-0026 (2026-11-28): a proposer writes only their own REA, and other roles are
+  read-only on governed REA.)*
 - Production needs, before OERManager works: the `lrmi`, `schema` and `skos` vocabularies, the
   EducationalCurriculum module and the curriculum (`memory_limit` 512M for its jobs), the licence
   vocabularies, the REA template, the REA and «Currículo» sites, the team's roles and site
@@ -184,3 +189,6 @@ ADR-0018, which left alignment to the curator only.
   own REA (security review of the same day).
 - Design: `docs/superpowers/specs/2026-11-18-task-035-authenticated-panel-recatalog-rules-design.md`.
 
+> **Amended by ADR-0026 (2026-11-28):** the table above now binds every write path (native form, API,
+> batch edits, media pages, Jobs), not only the panel and the wizard, and adds the columns «other's
+> REA» and «other roles» (read only).

@@ -26,6 +26,14 @@ final class MasterViewQueryTest extends TestCase
         $this->assertArrayNotHasKey('item_set_id', $query->buildSearchParams(['item_set_id' => 'abc']));
     }
 
+    /** TASK-079: the master view lists the governed REA (ADR-0026, spec §10). */
+    public function testSearchParamsCarryTheGovernedKey(): void
+    {
+        $query = new MasterViewQuery($this->apiResolvingClass());
+
+        $this->assertSame(1, $query->buildSearchParams([])['oermanager_governed']);
+    }
+
     /** TASK-067: one «Estado» filter; out_of_flow = public without Publicado; proposed=1 still works. */
     public function testStatusFilter(): void
     {

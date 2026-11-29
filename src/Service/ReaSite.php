@@ -19,20 +19,31 @@ use Omeka\Settings\Settings;
  * sites: a curator without a permission on the REA site sees every REA
  * flagged, which is the configuration error the warning is for.
  *
+ * The governing site (governingSiteId) is resolved with SQL, never through
+ * the API: the ACL write assertion asks for it inside Laminas' isAllowed(),
+ * which is not re-entrant, and an API read runs its own ACL checks (controller
+ * ruling R8). The connection is Omeka's DBAL connection (`Omeka\Connection`).
+ *
  * Not final so the integrity tests can stand it in.
  */
 class ReaSite
 {
     public const SETTING = 'oermanager_rea_site_id';
 
+    private const SITE_SQL = 'SELECT 1 FROM site WHERE id = ?';
+
     /** @var array<int, true>|null */
     private ?array $members = null;
 
     private bool $resolved = false;
 
+    /** @var array<int, bool> site id => exists, resolved once per request */
+    private array $governingExists = [];
+
     public function __construct(
         private readonly ApiManager $api,
-        private readonly Settings $settings
+        private readonly Settings $settings,
+        private readonly object $connection
     ) {
     }
 
@@ -50,6 +61,22 @@ class ReaSite
         } catch (\Exception $e) {
             return false;
         }
+    }
+
+    /**
+     * The REA site the write governance anchors to (spec §4): the configured
+     * id when that site exists, null otherwise, so the class alone decides.
+     * Read once per request, with SQL only: the ACL assertion asks on every
+     * row, from inside isAllowed(), so no API call and no ACL check here.
+     */
+    public function governingSiteId(): ?int
+    {
+        $siteId = $this->siteId();
+        if (null === $siteId) {
+            return null;
+        }
+        $this->governingExists[$siteId] ??= false !== $this->connection->fetchOne(self::SITE_SQL, [$siteId]);
+        return $this->governingExists[$siteId] ? $siteId : null;
     }
 
     /** true/false, or null when the rule is not evaluated (no valid REA site). */

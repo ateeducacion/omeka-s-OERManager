@@ -28,12 +28,14 @@
  * @var bool $canDiscard
  * @var bool $canUnpublish
  * @var bool $canReopen
+ * @var bool $canWithdraw
  * @var string $proposeUrl
  * @var string $rejectUrl
  * @var string $publishUrl
  * @var string $discardUrl
  * @var string $unpublishUrl
  * @var string $reopenUrl
+ * @var string $withdrawUrl
  * @var list<string>|null $rejectReasons TASK-039; null = free text
  * @var list<string>|null $discardReasons TASK-039; null = free text
  */
@@ -100,6 +102,12 @@ $hidden = static function () use ($escape, $csrf, $itemId): string {
     <form method="post" action="<?php echo $escape($reopenUrl); ?>" class="oer-workflow-form">
         <?php echo $hidden(); ?>
         <button type="submit" class="button"><?php echo $translate('Reabrir'); ?></button>
+    </form>
+<?php endif; ?>
+<?php if ($canWithdraw): ?>
+    <form method="post" action="<?php echo $escape($withdrawUrl); ?>" class="oer-workflow-form">
+        <?php echo $hidden(); ?>
+        <button type="submit" class="button"><?php echo $translate('Retirar propuesta'); ?></button>
     </form>
 <?php endif; ?>
 <?php if ($canPropose): ?>

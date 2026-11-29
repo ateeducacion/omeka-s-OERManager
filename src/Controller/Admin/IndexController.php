@@ -37,12 +37,17 @@ use OERManager\Service\PanelAreas;
 use OERManager\Service\ReaSite;
 use OERManager\Service\RecatalogService;
 use OERManager\Service\ResourceTypeVocab;
+use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReasonVocabularies;
+use OERManager\Service\Workflow\ReaState;
+use OERManager\Service\Workflow\ReaStateReader;
+use OERManager\Service\Workflow\ReaWritePolicy;
 use OERManager\Service\Workflow\RecatalogRule;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
 use Omeka\Api\Representation\ItemRepresentation;
+use Omeka\Api\Exception\ValidationException;
 use Omeka\Job\Dispatcher;
 use Omeka\Permissions\Acl;
 use Omeka\Permissions\Exception\PermissionDeniedException;
@@ -97,6 +102,7 @@ class IndexController extends AbstractActionController
     private BatchJobLookup $jobLookup;
     private CurriculumTerms $curriculumTerms;
     private ReaSite $reaSite;
+    private ReaStateReader $reaStateReader;
     private ReasonVocabularies $reasonVocabularies;
     private IdConstraintResolver $idConstraintResolver;
     private StoredProposals $storedProposals;
@@ -126,7 +132,8 @@ class IndexController extends AbstractActionController
         ReaSite $reaSite,
         ReasonVocabularies $reasonVocabularies,
         IdConstraintResolver $idConstraintResolver,
-        StoredProposals $storedProposals
+        StoredProposals $storedProposals,
+        ReaStateReader $reaStateReader
     ) {
         $this->masterViewQuery = $masterViewQuery;
         $this->curriculumSearch = $curriculumSearch;
@@ -153,6 +160,7 @@ class IndexController extends AbstractActionController
         $this->reasonVocabularies = $reasonVocabularies;
         $this->idConstraintResolver = $idConstraintResolver;
         $this->storedProposals = $storedProposals;
+        $this->reaStateReader = $reaStateReader;
     }
 
     /** Validador CSRF compartido por la vista (genera) y el apply (valida). */
@@ -300,6 +308,8 @@ class IndexController extends AbstractActionController
         $identity = $this->identity();
         $items = [];
         $total = 0;
+        $canEdit = [];
+        $canWithdraw = [];
         $params = $this->masterViewQuery->buildSearchParams([]);
         $hasClass = !array_key_exists('resource_class_id', $params) || null !== $params['resource_class_id'];
         if ($identity && $hasClass) {
@@ -311,12 +321,29 @@ class IndexController extends AbstractActionController
             $response = $this->api()->search('items', $params);
             $items = $response->getContent();
             $total = (int) $response->getTotalResults();
+            // ADR-0026 §8: a proposal in the queue is not editable by its proposer, who withdraws it.
+            $actor = Actor::fromRole((string) $identity->getRole(), (int) $identity->getId());
+            foreach ($items as $item) {
+                $status = $this->workflowService->statusOf($item);
+                $state = new ReaState(
+                    (int) $item->id(),
+                    $item->resourceClass()?->term(),
+                    array_keys($item->sites()),
+                    $status,
+                    (bool) $item->isPublic(),
+                    $item->owner()?->id()
+                );
+                $canEdit[(int) $item->id()] = null === ReaWritePolicy::denial(ReaWritePolicy::EDIT, $state, $actor);
+                $canWithdraw[(int) $item->id()] = WorkflowStatus::canWithdraw($status);
+            }
         }
         $this->paginator($total);
 
         $view = new ViewModel();
         $view->setTemplate('oer-manager/admin/index/my-proposals');
         $view->setVariable('items', $items);
+        $view->setVariable('canEdit', $canEdit);
+        $view->setVariable('canWithdraw', $canWithdraw);
         $view->setVariable('total', $total);
         $view->setVariable('recatalogCsrf', $this->csrfValidator()->getHash());
         return $view;
@@ -386,11 +413,17 @@ class IndexController extends AbstractActionController
 
         $updated = [];
         $denied = [];
+        $skipped = [];
         foreach ($ids as $resourceId) {
+            // A governed REA changes visibility only through the workflow.
+            if ($this->reaStateReader->item($resourceId)->governed($this->reaSite->governingSiteId())) {
+                $skipped[] = $resourceId;
+                continue;
+            }
             try {
                 $this->api()->update('items', $resourceId, ['o:is_public' => $isPublic], [], ['isPartial' => true]);
                 $updated[] = $resourceId;
-            } catch (PermissionDeniedException $e) {
+            } catch (PermissionDeniedException | ValidationException $e) {
                 $denied[] = $resourceId;
             }
         }
@@ -399,6 +432,8 @@ class IndexController extends AbstractActionController
             'is_public' => $isPublic,
             'updated' => $updated,
             'denied' => $denied,
+            'skipped' => $skipped,
+            'message' => $skipped ? ReaWritePolicy::message(ReaWritePolicy::VISIBILITY_CODE) : '',
         ]);
     }
 
@@ -1503,6 +1538,11 @@ class IndexController extends AbstractActionController
             'invalid' => 'No se pudo despublicar el REA: su estado actual no lo permite.', // @translate
             'denied' => 'No tienes permiso para despublicar este REA.', // @translate
         ],
+        'withdraw' => [
+            'ok' => 'Propuesta retirada: el REA vuelve a borrador.', // @translate
+            'invalid' => 'No se pudo retirar la propuesta: el REA ya no está propuesto.', // @translate
+            'denied' => 'No tienes permiso para retirar esta propuesta.', // @translate
+        ],
         'reopen' => [
             'ok' => 'REA reabierto: vuelve a la cola como propuesto.', // @translate
             'invalid' => 'No se pudo reabrir el REA: su estado actual no lo permite.', // @translate
@@ -1513,8 +1553,8 @@ class IndexController extends AbstractActionController
     /**
      * Un autor propone un REA (o lo re-propone tras un rechazo) para revisión
      * (RF-016). Quién puede pedirlo lo decide el ACL (`propose`: proponente y
-     * curador, TASK-067); sobre qué item, el permiso nativo de edición —
-     * `$api->update()` deniega por sí mismo a quien no pueda editarlo.
+     * curador, TASK-067); sobre qué item, el permiso nativo de edición, que
+     * se comprueba antes de abrir el ámbito del flujo (R10).
      *
      * Las transiciones se llegan desde dos sitios con dos contratos (revisión
      * final RF-016, hallazgo 1, y extensión post-PR#38): un `<form>` HTML
@@ -1527,8 +1567,29 @@ class IndexController extends AbstractActionController
         return $this->workflowTransition(
             'propose',
             false,
-            fn (ItemRepresentation $item, WorkflowReason $reason, string $who) => $this->workflowService
-                ->propose($item, $who)
+            function (ItemRepresentation $item, WorkflowReason $reason, string $who) {
+                // R10: the native write permission (layer 1, IsolatedSites, core),
+                // as the button asks it, before WorkflowService opens its scope.
+                if (!$item->userIsAllowed('update')) {
+                    return ['updated' => false, 'error' => ReaWritePolicy::NOT_OWNER];
+                }
+                return $this->workflowService->propose($item, $who);
+            }
+        );
+    }
+
+    /** «Retirar propuesta» (ADR-0026 §8): only the REA's owner. */
+    public function withdrawProposalAction()
+    {
+        return $this->workflowTransition(
+            'withdraw',
+            false,
+            function (ItemRepresentation $item, WorkflowReason $reason, string $who) {
+                if (!$this->isOwner($item)) {
+                    return ['updated' => false, 'error' => ReaWritePolicy::NOT_OWNER];
+                }
+                return $this->workflowService->withdraw($item, $who);
+            }
         );
     }
 
@@ -1624,6 +1685,9 @@ class IndexController extends AbstractActionController
             return $guard;
         }
         ['id' => $id, 'ajax' => $ajax] = $guard['request'];
+        if (!$this->isGovernedRea($id)) {
+            return $this->workflowNotFound($ajax);
+        }
         $alignment = $this->collectAlignment();
         if ([] !== $alignment) {
             $refusal = $this->recatalogRefusal($id);
@@ -1706,7 +1770,9 @@ class IndexController extends AbstractActionController
                 : 'Debes indicar un motivo.'; // @translate
             return $this->workflowFailure($ajax, $id, $resolved['error'], $message);
         }
-        $item = $this->workflowItem($id);
+        // Spec G4 (R10): a transition acts only on a governed REA; anything
+        // else is answered as a missing item and never enters the workflow.
+        $item = $this->isGovernedRea($id) ? $this->workflowItem($id) : null;
         if (null === $item) {
             return $this->workflowNotFound($ajax);
         }
@@ -1761,6 +1827,11 @@ class IndexController extends AbstractActionController
         ]];
     }
 
+    private function isGovernedRea(int $id): bool
+    {
+        return $this->reaStateReader->item($id)->governed($this->reaSite->governingSiteId());
+    }
+
     private function workflowItem(int $id): ?ItemRepresentation
     {
         try {
@@ -1796,6 +1867,15 @@ class IndexController extends AbstractActionController
             return $this->workflowFailure($ajax, $id, 'denied', $messages['denied']);
         }
         $ok = (bool) ($result['updated'] ?? false);
+        if (ReaWritePolicy::NOT_OWNER === ($result['error'] ?? null)) {
+            $this->getResponse()->setStatusCode(403);
+            return $this->workflowFailure(
+                $ajax,
+                $id,
+                ReaWritePolicy::NOT_OWNER,
+                ReaWritePolicy::message(ReaWritePolicy::NOT_OWNER)
+            );
+        }
         if ($ajax) {
             if ($ok) {
                 // TASK-070: «Cola (N)» follows what really happened. It drops

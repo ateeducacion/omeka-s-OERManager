@@ -52,8 +52,8 @@ final class IdConstraintResolverTest extends TestCase
         $this->assertSame([2, 4, 7], $ids);
         $this->assertCount(2, $this->searches);
         [$proposed, $outOfFlow] = IdConstraints::queueBranches();
-        $this->assertSame(['resource_class_id' => 9, 'return_scalar' => 'id'] + $proposed, $this->searches[0]);
-        $this->assertSame(['resource_class_id' => 9, 'return_scalar' => 'id'] + $outOfFlow, $this->searches[1]);
+        $this->assertSame(['resource_class_id' => 9, 'oermanager_governed' => 1, 'return_scalar' => 'id'] + $proposed, $this->searches[0]);
+        $this->assertSame(['resource_class_id' => 9, 'oermanager_governed' => 1, 'return_scalar' => 'id'] + $outOfFlow, $this->searches[1]);
     }
 
     public function testGroupsIntersect(): void

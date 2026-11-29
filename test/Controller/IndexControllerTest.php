@@ -51,6 +51,7 @@ class IndexControllerTest extends TestCase
     private bool $missingItem = false;
     private array $issues = [];
     private int $updates = 0;
+    private bool $validationRefusal = false;
     private bool $canUpdate = true;
     private bool $isPublic = false;
     /** @var list<array<string,string>> */
@@ -65,6 +66,8 @@ class IndexControllerTest extends TestCase
     private bool $applyWrites = false;
     /** TASK-011: texts of the item's `curation:data` values. */
     private array $dataValues = [];
+    /** Ids the ReaStateReader double answers as governed REA of the REA site (9). */
+    private array $governedIds = [7, 8];
 
     protected function setUp(): void
     {
@@ -89,6 +92,7 @@ class IndexControllerTest extends TestCase
             return $options['default'] ?? null;
         });
         $this->item->method('values')->willReturn([]);
+        $this->item->method('sites')->willReturn([]);
         $this->item->method('userIsAllowed')->willReturnCallback(fn ($privilege) => 'update' === $privilege
             && $this->canUpdate);
         $this->item->method('isPublic')->willReturnCallback(fn () => $this->isPublic);
@@ -110,6 +114,9 @@ class IndexControllerTest extends TestCase
         $this->api->method('update')->willReturnCallback(function ($resource = null, $id = null, $data = []) {
             if ($this->denyWrite) {
                 throw new PermissionDeniedException('private');
+            }
+            if ($this->validationRefusal) {
+                throw new \Omeka\Api\Exception\ValidationException('refused');
             }
             $this->updates++;
             $this->lastUpdate = $data;
@@ -152,6 +159,12 @@ class IndexControllerTest extends TestCase
                 ? new UndoRouter($this->dependencies['recatalogService'], $this->dependencies['governanceService'])
                 : $this->createMock($type));
         }
+        $this->dependencies['reaSite']->method('governingSiteId')->willReturn(9);
+        $this->dependencies['reaStateReader']->method('item')->willReturnCallback(
+            fn (int $id): \OERManager\Service\Workflow\ReaState => in_array($id, $this->governedIds, true)
+                ? new \OERManager\Service\Workflow\ReaState($id, 'lrmi:LearningResource', [9], null, false, 3)
+                : \OERManager\Service\Workflow\ReaState::none()
+        );
         $this->dependencies['jobLookup']->method('find')->willReturnCallback(fn () => $this->jobInfo);
         $this->dependencies['integrityChecker']->method('check')
             ->willReturnCallback(fn () => new IntegrityResult($this->issues));
@@ -264,6 +277,100 @@ class IndexControllerTest extends TestCase
             $this->assertSame('csrf', $this->data($action)['error']);
         }
         $this->assertSame('Invalid CSRF token', $this->data('setVisibility')['error']);
+    }
+
+    public function testTheOwnerWithdrawsAProposalAndAnyoneElseGetsForbidden(): void
+    {
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = new class {
+            public function id()
+            {
+                return 3;
+            }
+        };
+        $result = $this->controller->withdrawProposalAction();
+        $this->assertTrue($result->getVariable('updated'));
+        $this->assertSame(1, $this->updates);
+
+        $this->owner = new class {
+            public function id()
+            {
+                return 4;
+            }
+        };
+        $this->updates = 0;
+        $result = $this->controller->withdrawProposalAction();
+        $this->assertFalse($result->getVariable('updated'));
+        $this->assertSame('not_owner', $result->getVariable('error'));
+        $this->assertSame(
+            \OERManager\Service\Workflow\ReaWritePolicy::message(\OERManager\Service\Workflow\ReaWritePolicy::NOT_OWNER),
+            $result->getVariable('message')
+        );
+        $this->assertSame(403, $this->controller->plugins['response']->getStatusCode());
+        $this->assertSame(0, $this->updates);
+    }
+
+    /** Spec G4 (R10): a transition never pulls an item that is not a governed REA into the workflow. */
+    public function testWorkflowTransitionsAnswerNotFoundForAnItemThatIsNotAGovernedRea(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(1, 'rea_curador', 'Curadora');
+        $this->owner = $this->ownedBy(1);
+        $this->governedIds = [];
+        $statuses = [
+            'propose' => '', 'withdrawProposal' => WorkflowStatus::PROPOSED,
+            'rejectProposal' => WorkflowStatus::PROPOSED, 'publishProposal' => WorkflowStatus::PROPOSED,
+            'discard' => WorkflowStatus::PROPOSED, 'unpublish' => WorkflowStatus::PUBLISHED,
+            'reopen' => WorkflowStatus::DISCARDED,
+        ];
+        foreach ([true, false] as $ajax) {
+            $this->request->ajax = $ajax;
+            foreach ($statuses as $action => $status) {
+                $this->workflowStatus = $status;
+                $this->params->post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise'];
+                $result = $this->controller->{$action . 'Action'}();
+                $this->assertSame(
+                    $ajax ? 'not_found' : 'admin',
+                    $ajax ? $result->getVariable('error') : $result[0],
+                    $action
+                );
+                $this->assertSame(0, $this->updates, $action . ' writes nothing');
+            }
+        }
+        // The same item, governed, goes through.
+        $this->governedIds = [7];
+        $this->request->ajax = true;
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $this->assertTrue($this->data('discard')['updated']);
+    }
+
+    /** R10: «Proponer» checks the native write permission on the server, before the workflow scope opens. */
+    public function testAProposerWhoMayNotUpdateTheItemIsRefusedOnPropose(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = $this->ownedBy(4);
+        $this->canUpdate = false;
+        foreach ([true, false] as $ajax) {
+            $this->request->ajax = $ajax;
+            $this->controller->plugins['response'] = new \Laminas\Http\Response();
+            $result = $this->controller->proposeAction();
+            if ($ajax) {
+                $this->assertFalse($result->getVariable('updated'));
+                $this->assertSame('not_owner', $result->getVariable('error'));
+                $this->assertSame(
+                    \OERManager\Service\Workflow\ReaWritePolicy::message(
+                        \OERManager\Service\Workflow\ReaWritePolicy::NOT_OWNER
+                    ),
+                    $result->getVariable('message')
+                );
+            }
+            $this->assertSame(403, $this->controller->plugins['response']->getStatusCode());
+            $this->assertSame(0, $this->updates);
+        }
+        $this->canUpdate = true;
+        $this->request->ajax = true;
+        $this->assertTrue($this->controller->proposeAction()->getVariable('updated'));
+        $this->assertSame(1, $this->updates);
     }
 
     public function testWorkflowActionsReturnAjaxAndHtmlOutcomes(): void
@@ -399,14 +506,29 @@ class IndexControllerTest extends TestCase
 
     public function testVisibilityAndTermSearch(): void
     {
+        $this->governedIds = [8];
         $session = new \Laminas\Session\Container('OERManager');
         $session->visibilityCsrfToken = 'visibility';
         $this->params->post = [
             'resource_ids' => [7, 7, '0'], 'oer_visibility_csrf' => 'visibility', 'is_public' => '1',
         ];
         $this->assertSame([7], $this->data('setVisibility')['updated']);
+        $this->assertSame('', $this->data('setVisibility')['message']);
         $this->denyWrite = true;
         $this->assertSame([7], $this->data('setVisibility')['denied']);
+        $this->denyWrite = false;
+        $this->updates = 0;
+        $this->params->post = [
+            'resource_ids' => [7, 8], 'oer_visibility_csrf' => 'visibility', 'is_public' => '1',
+        ];
+        $data = $this->data('setVisibility');
+        $this->assertSame([7], $data['updated']);
+        $this->assertSame([8], $data['skipped']);
+        $this->assertStringContainsString('flujo de curación', $data['message']);
+        $this->assertSame(1, $this->updates, 'the governed REA never reaches the API');
+        $this->validationRefusal = true;
+        $this->assertSame([7], $this->data('setVisibility')['denied'], 'a layer-3 refusal is not a 500');
+        $this->validationRefusal = false;
         foreach (
             [
             'etapa' => 'searchEtapas',
@@ -783,12 +905,22 @@ class IndexControllerTest extends TestCase
         $view = $this->controller->myProposalsAction();
         $this->assertSame([], $view->getVariable('items'));
 
-        $this->controller->plugins['identity'] = new class {
-            public function getId()
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = new class {
+            public function id()
             {
                 return 3;
             }
         };
+        $this->workflowStatus = WorkflowStatus::REJECTED;
+        $view = $this->controller->myProposalsAction();
+        $this->assertSame([7 => true], $view->getVariable('canEdit'));
+        $this->assertSame([7 => false], $view->getVariable('canWithdraw'));
+        // A proposal still in the queue is not editable by its proposer: they withdraw it.
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $view = $this->controller->myProposalsAction();
+        $this->assertSame([7 => false], $view->getVariable('canEdit'));
+        $this->assertSame([7 => true], $view->getVariable('canWithdraw'));
         $this->workflowStatus = WorkflowStatus::REJECTED;
         $view = $this->controller->myProposalsAction();
         $this->assertSame('oer-manager/admin/index/my-proposals', $view->getTemplate());

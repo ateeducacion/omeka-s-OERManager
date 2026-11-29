@@ -147,6 +147,9 @@ export function initVisibility(config) {
                         .replace('%1$s', response.denied.length)
                 );
             }
+            if (response.skipped && response.skipped.length) {
+                window.alert(response.message);
+            }
         });
     });
 
