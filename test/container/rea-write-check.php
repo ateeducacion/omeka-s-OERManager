@@ -456,6 +456,48 @@ try {
         expectOk($o) && TAG . ' lote' === $plainDesc && null === $reaDesc,
         'plain item updated, REA unchanged', describe($o) . '; plain "' . $plainDesc . '", REA ' . ($reaDesc ? 'changed' : 'unchanged'));
 
+    // 29-33: the status guard on a REA the proposer IS allowed to write (layer 1 lets
+    // these through, so only StatusGuard / ReaWriteGuard stand in the way).
+    $statusProperty = (int) $conn->fetchOne(
+        "SELECT p.id FROM property p JOIN vocabulary v ON v.id = p.vocabulary_id WHERE v.prefix = 'curation' AND p.local_name = 'status'"
+    );
+    $storedStatus = static fn (int $id): string => json_encode($conn->fetchAllAssociative(
+        'SELECT value, is_public FROM value WHERE resource_id = ? AND property_id = ? ORDER BY id',
+        [$id, $statusProperty]
+    ));
+    $storedPublic = static fn (int $id): int => (int) $conn->fetchOne('SELECT is_public FROM resource WHERE id = ?', [$id]);
+    $rejectedStatus = $storedStatus($rejectedA);
+    $o = $edit('A', $rejectedA, static function (array &$json): void {
+        $json['curation:status'][0]['@value'] = 'Publicado';
+    });
+    $row(29, 'A writes status «Publicado» by hand on own Rechazado', expectValidation($o, 'curation:status')
+        && $rejectedStatus === $storedStatus($rejectedA), 'ValidationException(curation:status), status unchanged', describe($o));
+    $o = $edit('A', $rejectedA, static function (array &$json): void {
+        $json['curation:status'][0]['is_public'] = true;
+    });
+    $row(30, 'A makes the status value public on own Rechazado', expectValidation($o, 'curation:status')
+        && $rejectedStatus === $storedStatus($rejectedA), 'ValidationException(curation:status), unchanged', describe($o));
+    $o = $edit('A', $rejectedA, static function (array &$json): void {
+        $json['curation:status'][] = $json['curation:status'][0];
+    });
+    $row(31, 'A adds a second status value on own Rechazado', expectValidation($o, 'curation:status')
+        && $rejectedStatus === $storedStatus($rejectedA), 'ValidationException(curation:status), unchanged', describe($o));
+    $o = $edit('A', $rejectedA, static function (array &$json): void {
+        $json['curation:status'][0]['@value'] = 'Publicado';
+        $json['o:is_public'] = true;
+    });
+    $row(32, 'A sets o:is_public together with a status change on own Rechazado', !expectOk($o)
+        && $rejectedStatus === $storedStatus($rejectedA) && 0 === $storedPublic($rejectedA),
+        'refused, status unchanged, item still private', describe($o));
+    $draftStatus = $rea('Borrador');
+    $o = $edit('A', $draftStatus, static function (array &$json) use ($statusProperty): void {
+        $json['curation:status'] = [['type' => 'literal', 'property_id' => $statusProperty, '@value' => 'Publicado']];
+        $json['o:is_public'] = true;
+    });
+    $row(33, 'A writes status «Publicado» and o:is_public on own Borrador', !expectOk($o)
+        && '[]' === $storedStatus($draftStatus) && 0 === $storedPublic($draftStatus),
+        'refused, no status, item still private', describe($o));
+
     // 25-26: ACL layer 1
     $ownProposed = $rea('Propuesto');
     $ownDraft = $rea('Borrador');
