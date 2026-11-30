@@ -500,3 +500,36 @@ export function axisList(axes, query = '') {
   }
   return [...letters.values()];
 }
+
+/**
+ * TASK-080: the anchoring a `.elpx` declares (DeclaredAnchoring), one group per
+ * subject as step ③ shows them (a subject joins its course subjects across the
+ * declared courses), each with only the knowledge and criteria that hang from
+ * it. A leaf of no declared subject is never applied.
+ */
+export function declaredGroups(suggestion) {
+  const groups = subjectGroups(suggestion?.subjects || []);
+  const pick = (leaves, ids) => (leaves || [])
+    .filter((leaf) => leaf.subject !== null && ids.includes(Number(leaf.subject)))
+    .map((leaf) => ({ id: leaf.id, title: leaf.title }));
+  return groups.map((group) => ({
+    ...group,
+    teaches: pick(suggestion.teaches, group.ids),
+    assesses: pick(suggestion.assesses, group.ids),
+  }));
+}
+
+/** Fills step ③ with a declared anchoring: stage, courses and, given one, a subject with its leaves. */
+export function applyDeclared(state, suggestion, group) {
+  state.stage = suggestion.stage ? { id: suggestion.stage.id, title: suggestion.stage.title } : null;
+  state.courses = (suggestion.courses || []).map((c) => ({ id: c.id, title: c.title }));
+  state.subject = group ? { name: group.name, ids: [...group.ids] } : null;
+  state.teaches = group ? group.teaches.map((x) => ({ ...x })) : [];
+  state.assesses = group ? group.assesses.map((x) => ({ ...x })) : [];
+  return state;
+}
+
+/** The declared anchoring is offered only while step ③ is untouched. */
+export function anchoringEmpty(state) {
+  return !state.stage && !state.courses.length && !state.subject && !state.teaches.length && !state.assesses.length;
+}

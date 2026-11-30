@@ -131,7 +131,13 @@ return [
                     static function (int $id) use ($api): array {
                         $vocab = $api->read('custom_vocabs', $id)->getContent();
                         return Service\Wizard\ReaWizardSchema::vocabOptions($vocab->type(), $vocab->listValues());
-                    }
+                    },
+                    null,
+                    // TASK-080: the anchoring a `.elpx` declares, resolved as the user against `cur:`.
+                    Service\Wizard\DeclaredAnchoring::forApi(
+                        $api,
+                        $container->get(Service\Curriculum\CurriculumTerms::class)
+                    )
                 );
             },
             // TASK-011: batch AI proposal.

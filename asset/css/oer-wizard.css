@@ -456,6 +456,23 @@
     font-weight: 700;
 }
 
+/* TASK-080: the declared anchoring; its body takes the line, the buttons wrap below. */
+.oer-wizard .oer-wz-declared-body {
+    display: flex;
+    flex: 1 1 260px;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.oer-wizard .oer-wz-declared-body p {
+    flex: none;
+}
+
+.oer-wizard .oer-wz-declared .oer-wz-help,
+.oer-wizard .oer-wz-declared .oer-wz-declared-where {
+    font-weight: 400;
+}
+
 .oer-wizard .oer-wz-type-group-name {
     color: var(--wz-muted);
     font-weight: 400;
