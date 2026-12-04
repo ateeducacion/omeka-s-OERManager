@@ -249,6 +249,37 @@ final class GovernanceServiceTest extends TestCase
         $this->assertSame($licence['type'], $payload['terms'][GovernanceFields::LICENCE]['after'][0]['type']);
     }
 
+    public function testEveryAnnotationAGovernanceEditWritesIsPrivate(): void
+    {
+        $this->items[1] = $this->item(1, '', []);
+        $this->makeService()->apply(1, [GovernanceFields::CREATOR => ['Ana']], 'Curator');
+
+        $this->assertGreaterThan(3, self::assertEveryAnnotationValueIsPrivate($this->writes[0]));
+    }
+
+    /**
+     * TASK-074: every value annotation written must be private, so a published
+     * REA does not tell an anonymous visitor who catalogued each value.
+     *
+     * @param array<string,mixed> $data an API write payload
+     * @return int how many annotation values were checked
+     */
+    private static function assertEveryAnnotationValueIsPrivate(array $data): int
+    {
+        $checked = 0;
+        foreach ($data as $values) {
+            foreach (is_array($values) ? $values : [] as $value) {
+                foreach ((array) ($value['@annotation'] ?? []) as $term => $annotationValues) {
+                    foreach ($annotationValues as $annotationValue) {
+                        self::assertFalse($annotationValue['is_public'] ?? true, "$term annotation value is public");
+                        $checked++;
+                    }
+                }
+            }
+        }
+        return $checked;
+    }
+
     public function testMatchedVocabularyEntryWithoutALabelWritesNoLabel(): void
     {
         $service = $this->makeService(

@@ -48,11 +48,15 @@ class CurationWriter
      * Literales de una value annotation, en el formato que espera ValueHydrator.
      * Las properties que la instalación no tenga se omiten en silencio.
      *
+     * Always private (TASK-074, ADR-0023 addendum, ADR-0002 note): an
+     * annotation says who catalogued a value and why, which a published REA
+     * must not show to anonymous visitors. Curators and proposers still read
+     * them: Omeka's value filter shows private values to `view-all` roles.
+     *
      * @param array<string,string> $map term => literal
-     * @param bool $isPublic false = private annotation values (workflow, TASK-067)
      * @return array<string,array<int,array<string,mixed>>>
      */
-    public function annotationValues(array $map, bool $isPublic = true): array
+    public function annotationValues(array $map): array
     {
         $annotation = [];
         foreach ($map as $annTerm => $literal) {
@@ -60,15 +64,12 @@ class CurationWriter
             if (null === $annPropertyId) {
                 continue;
             }
-            $value = [
+            $annotation[$annTerm] = [[
                 'type' => 'literal',
                 'property_id' => $annPropertyId,
                 '@value' => $literal,
-            ];
-            if (!$isPublic) {
-                $value['is_public'] = false;
-            }
-            $annotation[$annTerm] = [$value];
+                'is_public' => false,
+            ]];
         }
         return $annotation;
     }
@@ -90,8 +91,7 @@ class CurationWriter
         string $contributor,
         string $when,
         string $provenance,
-        string $description = '',
-        bool $isPublic = true
+        string $description = ''
     ): array {
         $map = [
             'dcterms:contributor' => $contributor,
@@ -101,7 +101,7 @@ class CurationWriter
         if ('' !== $description) {
             $map['dcterms:description'] = mb_substr($description, 0, self::MAX_REASON_CHARS);
         }
-        return $this->annotationValues($map, $isPublic);
+        return $this->annotationValues($map);
     }
 
     /**
