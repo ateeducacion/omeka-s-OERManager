@@ -62,12 +62,10 @@ class ReaWizardController extends AbstractActionController
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
         'upload_expired' => 'El fichero subido ya no está disponible. Vuelve a subirlo en el paso «Tu recurso».', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        'url_invalid' => 'El enlace no es válido: revisa que esté completo y empiece por http:// o https://.', // @translate
+        'link_refused' => 'El asistente solo admite ficheros: quita el enlace y sube el fichero del recurso en el paso «Tu recurso».', // @translate
         'invalid' => 'El catálogo no ha aceptado el REA.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        'url_private' => 'Ese enlace apunta a una dirección interna y no se puede descargar. Usa un enlace público.', // @translate
-        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        'media' => 'El REA se ha guardado como borrador, pero el catálogo no ha aceptado algún fichero o enlace. Lo verás marcado en el paso «Tu recurso».', // @translate
+        'media' => 'El REA se ha guardado como borrador, pero el catálogo no ha aceptado algún fichero. Lo verás marcado en el paso «Tu recurso».', // @translate
         'denied' => 'No tienes permiso para guardar este REA.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
         'governance' => 'El REA se ha guardado como borrador, pero la licencia o la autoría no son válidas.', // @translate

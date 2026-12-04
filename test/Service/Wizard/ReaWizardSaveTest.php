@@ -114,9 +114,6 @@ final class ReaWizardSaveTest extends TestCase
             $this->template,
             $site,
             $this->settings,
-            [],
-            // No DNS in the tests: one internal host, every other one public.
-            static fn (string $host): array => 'intranet.local' === $host ? ['10.0.0.8'] : ['93.184.216.34'],
             function (int $itemId, int $mediaId): void {
                 $this->attached[] = [$itemId, $mediaId];
             }
@@ -239,50 +236,30 @@ final class ReaWizardSaveTest extends TestCase
         $this->assertSame([], $this->creates);
     }
 
-    /** Owner's review of PR #100: a link is a media, with the ingester that fits it; never a schema:url value. */
-    public function testALinkBecomesAMediaWithTheIngesterThatFitsIt(): void
+    /** ADR-0025 addendum 2 (TASK-081): the wizard takes files only; a link, even from a cached page, saves nothing. */
+    public function testALinkIsRefusedBeforeAnythingIsWritten(): void
     {
-        $this->governance->method('apply')->willReturn(['updated' => true]);
-        $this->recatalog->method('apply')->willReturn(['updated' => true]);
-        $this->save()->save($this->state(['resources' => [
-            ['key' => 'l1', 'kind' => 'url', 'url' => 'https://ejemplo.es/recursos/guía.pdf'],
-            ['key' => 'l2', 'kind' => 'url', 'url' => 'https://youtu.be/abc123'],
-        ]]), self::schema(), null, 7, 'Ana P');
-        $this->assertArrayNotHasKey('schema:url', $this->creates[0][1]);
-        $this->assertSame(['o:item' => ['o:id' => 100], 'o:ingester' => 'url', 'ingest_url' => 'https://ejemplo.es/recursos/guía.pdf'],
-            $this->creates[1][1]);
-        $this->assertSame(['o:item' => ['o:id' => 100], 'o:ingester' => 'youtube', 'o:source' => 'https://youtu.be/abc123'],
-            $this->creates[2][1]);
-        foreach (['javascript:alert(1)', 'https://', 'https://x y', 'ftp://example.org/a'] as $bad) {
+        foreach (['https://ejemplo.es/recursos/guía.pdf', 'https://youtu.be/abc123', 'http://127.0.0.1/x'] as $url) {
+            $state = $this->state();
+            $state['resources'][] = ['key' => 'l1', 'kind' => 'url', 'url' => $url];
             $this->assertSame(
-                ['ok' => false, 'error' => 'url_invalid', 'key' => 'l1'],
-                $this->save()->save($this->state(['resources' => [['key' => 'l1', 'kind' => 'url', 'url' => $bad]]]), self::schema(), null, 7, 'Ana P'),
-                $bad
-            );
-        }
-    }
-
-    /** Security review (SSRF): the server never downloads a link to an internal address. */
-    public function testALinkToAnInternalAddressIsRefusedBeforeAnythingIsWritten(): void
-    {
-        foreach (['http://127.0.0.1/x', 'http://169.254.169.254/latest/', 'http://intranet.local/doc.pdf'] as $url) {
-            $this->assertSame(
-                ['ok' => false, 'error' => 'url_private', 'key' => 'l1'],
-                $this->save()->save($this->state(['resources' => [['key' => 'l1', 'kind' => 'url', 'url' => $url]]]),
-                    self::schema(), null, 7, 'Ana P'),
+                ['ok' => false, 'error' => 'link_refused', 'key' => 'l1'],
+                $this->save()->save($state, self::schema(), null, 7, 'Ana P'),
                 $url
             );
         }
         $this->assertSame([], $this->creates);
+        $this->assertSame([], $this->updates);
     }
 
     public function testAMediaOmekaRefusesLeavesADraftWithTheOthersAndNamesIt(): void
     {
         $this->governance->method('apply')->willReturn(['updated' => true]);
         $this->recatalog->method('apply')->willReturn(['updated' => true]);
-        $this->failMedia = ['https://ejemplo.es/pagina'];
+        $refused = $this->token();
+        $this->failMedia = [$refused];
         $state = $this->state(['propose' => true]);
-        $state['resources'][] = ['key' => 'l1', 'kind' => 'url', 'url' => 'https://ejemplo.es/pagina'];
+        $state['resources'][] = ['key' => 'l1', 'kind' => 'upload', 'token' => $refused];
         $result = $this->save()->save($state, self::schema(), null, 7, 'Ana P');
         $this->assertSame([
             'ok' => false, 'id' => 100, 'step' => 'media', 'error' => 'media',
@@ -495,11 +472,9 @@ final class ReaWizardSaveTest extends TestCase
         $this->governance->method('apply')->willReturn(['updated' => true]);
         $this->recatalog->method('apply')->willReturn(['updated' => true]);
         $linked = $this->item(101, 'Fracciones', ['schema:url' => [$this->value('', null, 'uri', 'https://example.org/r')]]);
-        $this->save()->save($this->state(['resources' => [['key' => 'l', 'kind' => 'url', 'url' => 'https://example.org/r']]]),
-            self::schema(), $linked, 7, 'Ana P');
+        $this->save()->save($this->state(), self::schema(), $linked, 7, 'Ana P');
         $this->assertNotContains(60, $this->updates[0][2]['clear_property_values']);
         $this->assertArrayNotHasKey('schema:url', $this->updates[0][2]);
-        $this->assertSame('url', $this->creates[0][1]['o:ingester']);
     }
 
     public function testAResumeDropsTheTemplateUntilTheStoredReaMeetsItAndSetsItAtTheEnd(): void

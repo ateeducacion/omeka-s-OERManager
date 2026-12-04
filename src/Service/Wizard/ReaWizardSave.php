@@ -24,7 +24,7 @@ use Omeka\Settings\Settings;
  * 1. the item, created or updated through the API: class
  *    `lrmi:LearningResource`, private, in the REA site, with its data values.
  *    A resume clears only the data terms the wizard manages and appends;
- *    then its media, in the order of step ①: each new file or link created on
+ *    then its media, in the order of step ①: each new file created on
  *    its own (so a refusal names its entry), then one partial update that
  *    keeps the listed media in that order and removes the rest. The first is
  *    the main one (owner's review of PR #100);
@@ -60,10 +60,6 @@ class ReaWizardSave
         private readonly ReaTemplateFields $templateFields,
         private readonly ReaSite $reaSite,
         private readonly Settings $settings,
-        /** Omeka's `oembed.whitelist`, to pick a link's ingester (LinkMedia). */
-        private readonly array $oembedPatterns = [],
-        /** host => addresses, for LinkMedia::isPublicHost (DNS when null; a fake in the tests). */
-        private readonly ?\Closure $resolve = null,
         /**
          * (itemId, mediaId): puts a media created on its own into its item's media in memory.
          * Omeka does not (MediaAdapter sets only the media's item), so without it the item read
@@ -75,8 +71,8 @@ class ReaWizardSave
 
     /**
      * @param array<string,mixed> $state `values` (term => strings), `resources`
-     *   (in order, each with a `key`: `{kind:upload,token}`, `{kind:url,url}` or
-     *   `{kind:media,id}`, a media the REA already has),
+     *   (in order, each with a `key`: `{kind:upload,token}` or `{kind:media,id}`,
+     *   a media the REA already has; a `{kind:url}` is refused, ADR-0025 addendum 2),
      *   `alignment` (term => ids), `propose` (bool)
      * @param array{data:list<array<string,mixed>>} $schema ReaWizardSchema data fields with their `options`
      * @return array<string,mixed>
@@ -255,9 +251,11 @@ class ReaWizardSave
 
     /**
      * The REA's media as step ① lists them, in order: a stored upload (the
-     * module's ingester), a link (LinkMedia) or a media the REA already has.
-     * A media of another item is ignored; an expired upload or a bad link
-     * stops the save before anything is written, naming its entry.
+     * module's ingester) or a media the REA already has, whichever ingester
+     * made it. A media of another item is ignored. An expired upload, or a
+     * link (the wizard takes files only, ADR-0025 addendum 2, TASK-081: a
+     * page cached before the change may still send one), stops the save
+     * before anything is written, naming its entry.
      *
      * @return array{entries:list<array<string,mixed>>}|array{error:string,key:string}
      */
@@ -282,16 +280,7 @@ class ReaWizardSave
                 $entries[] = ['key' => $key, 'token' => $token,
                     'new' => ['o:ingester' => 'oermanager_wizard', 'wizard_token' => $token]];
             } elseif ('url' === $kind) {
-                $url = trim((string) ($resource['url'] ?? ''));
-                if (!self::isWebLink($url)) {
-                    return ['error' => 'url_invalid', 'key' => $key];
-                }
-                $spec = LinkMedia::spec($url, $this->oembedPatterns);
-                // Security review (SSRF): the `url` ingester makes the server download the link.
-                if ('url' === $spec['o:ingester'] && !LinkMedia::isPublicHost($url, $this->resolve)) {
-                    return ['error' => 'url_private', 'key' => $key];
-                }
-                $entries[] = ['key' => $key, 'token' => null, 'new' => $spec];
+                return ['error' => 'link_refused', 'key' => $key];
             } elseif ('media' === $kind && isset($owned[(int) ($resource['id'] ?? 0)])) {
                 $entries[] = ['key' => $key, 'id' => (int) $resource['id']];
             }
@@ -345,17 +334,6 @@ class ReaWizardSave
         }
     }
 
-    /**
-     * An http(s) link of at most 2000 characters, IRIs included (accented paths), without spaces.
-     * Its authority is unambiguous (security review, parser differential): no credentials (`@`),
-     * no backslash anywhere and no percent-encoding in the host, so PHP's `parse_url` (the SSRF
-     * check) and Omeka's HTTP client read the same host.
-     */
-    public static function isWebLink(string $url): bool
-    {
-        return mb_strlen($url) <= 2000 && 1 === preg_match('#^https?://[^\s/?\#@\\\\%]+(?:[/?\#][^\s\\\\]*)?$#iu', $url)
-            && 1 !== preg_match('/[\x00-\x1F\x7F<>"]/u', $url);
-    }
 
     /**
      * @param array<string,list<string>> $values

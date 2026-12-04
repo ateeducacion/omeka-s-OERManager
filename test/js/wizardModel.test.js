@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   missing, missingItems, firstIncomplete, summary, savePayload, recoverable, storageKey,
-  subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, isWebLink, withFirstValue, typeGroups, blockOpen, axisList, suggestedType, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
+  subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, withFirstValue, typeGroups, blockOpen, axisList, suggestedType, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty,
 } from '../../asset/js/core/wizardModel.js';
 
@@ -42,7 +42,7 @@ test('missing mirrors MinimumRule codes and order', () => {
 test('«Le falta» items name the field and point at its step', () => {
   const items = missingItems(['resource', 'field:dcterms:title', 'licence', 'course', 'subject', 'field:lrmi:assesses'], schema);
   assert.deepEqual(items.map((i) => [i.label, i.step, i.sub]), [
-    ['El recurso: un fichero o un enlace', 1, null],
+    ['El recurso: un fichero', 1, null],
     ['Título', 2, null],
     ['La licencia', 2, null],
     ['El curso', 3, 2],
@@ -209,14 +209,6 @@ test('a resumed REA without data or media keeps a usable state', () => {
   assert.deepEqual(missing(state, []).slice(0, 1), ['resource']);
 });
 
-test('links are checked as the server checks them', () => {
-  assert.equal(isWebLink('https://ejemplo.es/recursos/matemáticas/'), true);
-  assert.equal(isWebLink('http://example.org'), true);
-  for (const bad of ['https://', 'javascript:alert(1)', 'https://a b', 'ftp://x.org', 'https://x.org/<b>']) {
-    assert.equal(isWebLink(bad), false, bad);
-  }
-});
-
 test('editing the first value keeps the others', () => {
   assert.deepEqual(withFirstValue(['Ana', 'Luis', 'Eva'], 'Ana María'), ['Ana María', 'Luis', 'Eva']);
   assert.deepEqual(withFirstValue(['Ana', 'Luis'], ''), ['Luis']);
@@ -363,16 +355,6 @@ test('suggestedType reads a link kept as a media like a link', () => {
 
 // Security review (parser differential): an ambiguous authority could name one host to the
 // check and another to Omeka's HTTP client, so it is refused on both sides.
-test('a link whose host could be read two ways is refused', () => {
-  for (const bad of ['http://ejemplo.es@127.0.0.1/', 'http://user:pw@ejemplo.es/', 'http://ejemplo.es\\@127.0.0.1/',
-    'http://127.0.0.1\\.ejemplo.es/', 'http://%31%32%37.0.0.1/', 'https://ejemplo.es:8443\\x']) {
-    assert.equal(isWebLink(bad), false, bad);
-  }
-  // An @ after the host (a path, a query) is fine.
-  assert.equal(isWebLink('https://ejemplo.es/perfil/@ana?mail=a@b.es'), true);
-  assert.equal(isWebLink('https://[2001:4860::8888]/x'), true);
-});
-
 // Owner's report on PR #100: «listo para proponer» must agree with the server, which never saves without a title.
 test('the title is always required to propose, even if the template does not require it', () => {
   const s = complete();
