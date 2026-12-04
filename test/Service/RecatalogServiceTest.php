@@ -135,6 +135,37 @@ final class RecatalogServiceTest extends TestCase
         $this->assertSame([2], $payload['terms']['lrmi:teaches']['after']);
     }
 
+    public function testEveryAnnotationTheReCataloguerWritesIsPrivate(): void
+    {
+        $this->service->apply(1, ['lrmi:teaches' => [2, 3]], 'Curator', ['lrmi:teaches' => [2 => 'Why']]);
+
+        // 2 values × contributor, modified, provenance (+ description on one) + the event's 4.
+        $this->assertSame(11, self::assertEveryAnnotationValueIsPrivate($this->writes[0]));
+    }
+
+    /**
+     * TASK-074: every value annotation written must be private, so a published
+     * REA does not tell an anonymous visitor who catalogued each value.
+     *
+     * @param array<string,mixed> $data an API write payload
+     * @return int how many annotation values were checked
+     */
+    private static function assertEveryAnnotationValueIsPrivate(array $data): int
+    {
+        $checked = 0;
+        foreach ($data as $values) {
+            foreach (is_array($values) ? $values : [] as $value) {
+                foreach ((array) ($value['@annotation'] ?? []) as $term => $annotationValues) {
+                    foreach ($annotationValues as $annotationValue) {
+                        self::assertFalse($annotationValue['is_public'] ?? true, "$term annotation value is public");
+                        $checked++;
+                    }
+                }
+            }
+        }
+        return $checked;
+    }
+
     public function testTheEventStoresTheLabelsOfAddedAndRemovedValues(): void
     {
         $this->items[1] = $this->item(1, '', ['lrmi:teaches' => [$this->value('', $this->items[3], 'resource:item')]]);

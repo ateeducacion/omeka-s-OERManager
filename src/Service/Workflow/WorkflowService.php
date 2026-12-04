@@ -81,9 +81,7 @@ final class WorkflowService
         $note['@annotation'] = $this->writer->annotation(
             $contributor,
             $this->writer->stamp(),
-            sprintf(self::PROVENANCE, 'retirada'),
-            '',
-            false
+            sprintf(self::PROVENANCE, 'retirada')
         );
         $data = [WorkflowStatus::STATUS_TERM => [], WorkflowStatus::NOTE_TERM => [$note]];
         $this->scope->run(
@@ -193,9 +191,7 @@ final class WorkflowService
         $statusValue['@annotation'] = $this->writer->annotation(
             $contributor,
             $this->writer->stamp(),
-            sprintf(self::PROVENANCE, $status),
-            '',
-            false
+            sprintf(self::PROVENANCE, $status)
         );
         $data = [WorkflowStatus::STATUS_TERM => [$statusValue]];
         $notePropertyId = $this->writer->propertyId(WorkflowStatus::NOTE_TERM);
