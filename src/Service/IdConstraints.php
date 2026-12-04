@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Service;
 
+use OERManager\Service\Governance\AlignmentStatusValue;
 use OERManager\Service\Workflow\WorkflowStatus;
 
 /**
@@ -14,8 +15,9 @@ use OERManager\Service\Workflow\WorkflowStatus;
  * `IdConstraintResolver` runs the searches.
  *
  * The core joins property rows with AND/OR without parentheses and
- * `is_public` is not a property, so «Propuesto OR public outside the flow»
- * and «lacks any required field» cannot be one search (spec «Why id sets»).
+ * `is_public` is not a property, so «Propuesto OR public outside the flow»,
+ * «lacks any required field» and «has criteria OR knowledge» (the start of
+ * «Anclaje: parcial», TASK-075) cannot be one search (spec «Why id sets»).
  */
 final class IdConstraints
 {
@@ -56,6 +58,15 @@ final class IdConstraints
         $groups = [];
         if (self::STATUS_QUEUE === ($query['status'] ?? null)) {
             $groups[] = self::queueBranches();
+        }
+        if (AlignmentStatusValue::PARTIAL === ($query['alignment'] ?? null)) {
+            // TASK-075: as OR rows the core read «title X and partial» as
+            // «(title X and criteria) or knowledge». The rest of «partial»
+            // (not complete) stays a computed predicate.
+            $groups[] = [
+                ['property' => [['property' => 'lrmi:assesses', 'type' => 'ex']]],
+                ['property' => [['property' => 'lrmi:teaches', 'type' => 'ex']]],
+            ];
         }
         $missing = (array) ($query['missing'] ?? []);
         $terms = array_values(array_unique($requiredTerms));

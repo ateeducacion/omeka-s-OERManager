@@ -93,8 +93,8 @@ final class ApiProjectionTest extends TestCase
         $this->assertSame('eq', $result['property'][5]['type']);
         $this->assertSame('nex', $result['property'][8]['type']);
         $this->assertCount(4, $query->buildSearchParams(['alignment' => 'complete'])['property']);
-        $partial = $query->buildSearchParams(['alignment' => 'partial']);
-        $this->assertSame('or', $partial['property'][1]['joiner']);
+        // TASK-075: partial is an id union (IdConstraints), never an OR row.
+        $this->assertArrayNotHasKey('property', $query->buildSearchParams(['alignment' => 'partial']));
         $this->assertSame(['resource_class_id' => 7, 'oermanager_governed' => 1], $query->buildSearchParams([]));
     }
 

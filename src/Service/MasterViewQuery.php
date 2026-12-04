@@ -279,12 +279,9 @@ class MasterViewQuery
             $params['property'][] = ['property' => 'lrmi:teaches', 'type' => 'ex', 'joiner' => 'and'];
             return;
         }
-        if (AlignmentStatus::PARTIAL === $alignment) {
-            // Acota a "no sin alinear" (tiene criterio o saber); el resto del
-            // cálculo lo hace filterPartialAlignment() sobre la página.
-            $params['property'][] = ['property' => 'lrmi:assesses', 'type' => 'ex'];
-            $params['property'][] = ['property' => 'lrmi:teaches', 'type' => 'ex', 'joiner' => 'or'];
-        }
+        // PARTIAL adds no row here (TASK-075): «has criteria OR knowledge» is
+        // an id union in IdConstraints, because an OR row appended after the
+        // other filters undid them; «not complete» is a computed predicate.
     }
 
     private function resolveLearningResourceClassId(): ?int
