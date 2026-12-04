@@ -32,9 +32,9 @@ final class ReaWizardSchema
     public const MACHINE_TERMS = ['curation:status', 'curation:note', 'curation:data', 'dcterms:provenance'];
 
     /**
-     * Never a data field. A link added in step ① is a media of the REA
-     * (LinkMedia, owner's review of PR #100); the wizard neither writes nor
-     * clears this property, which an imported REA may already carry.
+     * Never a data field. The wizard takes files only (ADR-0025 addendum 2);
+     * it neither writes nor clears this property, which an imported REA or a
+     * draft of the wizard's first version may already carry.
      */
     public const LINK_TERM = 'schema:url';
 

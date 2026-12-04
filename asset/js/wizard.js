@@ -9,7 +9,7 @@
  */
 import {
   emptyState, fromItem, missing, missingItems, firstIncomplete, summary, savePayload,
-  storageKey, recoverable, subjectGroups, treeGroups, licenceFor, formatBytes, isWebLink, withFirstValue,
+  storageKey, recoverable, subjectGroups, treeGroups, licenceFor, formatBytes, withFirstValue,
   typeGroups, blockOpen, axisList, suggestedType, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty,
   TITLE_TERM, LICENCE_TERM, TEACHES_TERM, ASSESSES_TERM,
@@ -383,7 +383,7 @@ function removeEntry(index) {
 function resourceRow(entry, index, count) {
   const isLink = entry.kind === 'url' || Boolean(entry.link);
   const name = entry.kind === 'url' ? entry.url : entry.name;
-  const meta = entry.kind === 'url' ? t('Enlace · se añadirá al guardar')
+  const meta = entry.kind === 'url' ? t('Enlace · ya no se admite: quítalo y sube el fichero')
     : entry.kind === 'upload' ? [formatBytes(entry.size), t('subido')].filter(Boolean).join(' · ')
       : isLink ? t('Enlace del REA') : [formatBytes(entry.size), t('guardado en el REA')].filter(Boolean).join(' · ');
   return h('li', { class: 'oer-wz-res' + (index === 0 ? ' is-main' : '') + (entry.error ? ' is-error' : ''), 'data-wz-res': '' },
@@ -402,14 +402,14 @@ function resourceRow(entry, index, count) {
 
 function stepResource() {
   const list = state.resources;
-  const parts = [heading(t('Tu recurso'), t('Sube los ficheros de tu recurso o pega enlaces. Puedes añadir varios: el primero de la lista es el principal.'))];
+  const parts = [heading(t('Tu recurso'), t('Sube los ficheros de tu recurso. Puedes añadir varios: el primero de la lista es el principal.'))];
   if (ui.uploadError) {
     parts.push(h('div', { role: 'alert' }, notice('error', 'error',
       h('p', { class: 'oer-wz-notice-title' }, t('No podemos usar «%s»', ui.uploadError.name)),
       h('p', {}, ui.uploadError.message))));
   }
   if (list.length) {
-    parts.push(h('ol', { class: 'oer-wz-reslist', 'aria-label': t('Ficheros y enlaces del REA') },
+    parts.push(h('ol', { class: 'oer-wz-reslist', 'aria-label': t('Ficheros del REA') },
       list.map((entry, i) => resourceRow(entry, i, list.length))));
   }
   if (ui.prefilled) {
@@ -430,31 +430,8 @@ function stepResource() {
   drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('is-over'));
   drop.addEventListener('drop', (e) => { e.preventDefault(); drop.classList.remove('is-over'); uploadFiles(e.dataTransfer.files); });
-  const urlId = nextId('wz-url');
-  const urlHelp = nextId('wz-url-help');
-  const urlInput = h('input', { id: urlId, class: 'oer-wz-input', type: 'url', placeholder: 'https://', 'aria-describedby': urlHelp });
-  const urlError = h('p', { class: 'oer-wz-help', role: 'alert' });
-  const useUrl = () => {
-    const value = urlInput.value.trim();
-    if (!isWebLink(value)) {
-      urlError.textContent = t('Escribe un enlace que empiece por http:// o https://.');
-      return;
-    }
-    addResource({ kind: 'url', url: value });
-    ui.prefilled = false;
-    changed();
-    ui.focus = false;
-    render();
-    root.querySelector('#' + CSS.escape(urlId))?.focus();
-  };
-  urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); useUrl(); } });
-  const link = h('div', { class: 'oer-wz-source' + (list.length ? ' is-compact' : '') },
-    h('span', { class: 'oer-wz-badge is-soft' }, icon('link')),
-    h('label', { for: urlId, class: 'oer-wz-source-title' }, t('O pega un enlace')),
-    h('p', { id: urlHelp, class: 'oer-wz-choice-hint' }, t('Un vídeo de YouTube o Vimeo se enlaza; cualquier otro enlace se descarga al guardar y el catálogo comprueba que se admite.')),
-    urlInput, urlError,
-    h('button', { type: 'button', class: 'oer-wz-btn', onclick: useUrl }, t('Añadir enlace')));
-  parts.push(h('div', { class: 'oer-wz-sources' }, drop, link));
+  // ADR-0025 addendum 2 (TASK-081): files only, the link option is gone.
+  parts.push(h('div', { class: 'oer-wz-sources' }, drop));
   return parts;
 }
 
@@ -943,7 +920,7 @@ function stepReview() {
     ? h('ol', { class: 'oer-wz-review-res' }, state.resources.map((r, i) => h('li', {},
       r.kind === 'url' ? r.url : [r.name, formatBytes(r.size)].filter(Boolean).join(' · '),
       i === 0 && state.resources.length > 1 ? h('span', { class: 'oer-wz-main-tag' }, t('Principal')) : null)))
-    : h('p', { class: 'oer-wz-file-name' }, t('Todavía no has añadido ningún fichero ni enlace.'));
+    : h('p', { class: 'oer-wz-file-name' }, t('Todavía no has añadido ningún fichero.'));
   const section = (title, body, step) => h('section', {},
     h('div', { class: 'oer-wz-record-body' }, h('h3', {}, title), ...body),
     h('button', { type: 'button', class: 'oer-wz-link', style: 'align-self: flex-start', onclick: () => go(step, 1) }, t('Cambiar')));
@@ -984,7 +961,7 @@ async function save(propose) {
   // The media the save created are the REA's now: a retry keeps them instead of adding them again.
   const created = new Map((result.created || []).map((c) => [c.key, c.id]));
   const failed = new Map((result.failed || []).map((f) => [f.key, (f.messages || []).join(' ') || t('El catálogo no lo ha aceptado.')]));
-  if (result.key && ['upload_expired', 'url_invalid', 'url_private'].includes(result.error)) {
+  if (result.key && ['upload_expired', 'link_refused'].includes(result.error)) {
     failed.set(result.key, t(result.message || 'No se pudo guardar'));
   }
   state.resources = state.resources.map((r) => {

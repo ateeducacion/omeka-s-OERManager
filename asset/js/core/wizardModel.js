@@ -5,8 +5,11 @@
  * The state is what the teacher has chosen so far:
  * - `resources`: the REA's files and links in order, the first one the main
  *   one (owner's review of PR #100). Each has a `key` and is
- *   `{kind:'upload', token, name, size, mediaType}`, `{kind:'url', url}` or
- *   `{kind:'media', id, name, size, mediaType, link}` (a media the REA has);
+ *   `{kind:'upload', token, name, size, mediaType}` or
+ *   `{kind:'media', id, name, size, mediaType, link}` (a media the REA has,
+ *   which may come from a link). A `{kind:'url', url}` only survives in a
+ *   draft kept on this computer before the wizard took files only
+ *   (ADR-0025 addendum 2): it is still sent, so the server's refusal names it;
  * - `values`: term => list of strings (step ②);
  * - `stage`, `courses`, `subject` ({name, ids}: one course subject per
  *   course), `teaches`, `assesses`, `axes` (step ③). The stage is navigation
@@ -101,7 +104,7 @@ export function missingItems(codes, schema) {
   const labels = Object.fromEntries((schema?.data || []).map((field) => [field.term, field.label]));
   return codes.map((code) => {
     if (code === 'resource') {
-      return { code, label: 'El recurso: un fichero o un enlace', step: 1, sub: null };
+      return { code, label: 'El recurso: un fichero', step: 1, sub: null };
     }
     if (code === 'licence') {
       return { code, label: 'La licencia', step: 2, sub: null };
@@ -358,14 +361,6 @@ export function fromItem(item) {
   state.assesses = (align[ASSESSES_TERM] || []).map((t) => ({ id: t.id, title: t.title }));
   state.axes = (align[AXES_TERM] || []).map((t) => ({ id: t.id, title: t.title }));
   return state;
-}
-
-/** An http(s) link as ReaWizardSave::isWebLink() accepts it (IRIs included). */
-export function isWebLink(url) {
-  const text = String(url || '').trim();
-  // Unambiguous authority, as the server requires: no credentials, backslash or percent-encoded host.
-  return text.length <= 2000 && /^https?:\/\/[^\s/?#@\\%]+(?:[/?#][^\s\\]*)?$/iu.test(text)
-    && !/[\u0000-\u001f\u007f<>"]/u.test(text);
 }
 
 /** The field shows one value: editing it replaces the first and keeps the others. */

@@ -679,9 +679,6 @@ return [
                     $container->get(Service\ReaTemplateFields::class),
                     $container->get(Service\ReaSite::class),
                     $container->get('Omeka\Settings'),
-                    // Omeka's oEmbed providers, to pick a link's ingester (owner's review of PR #100).
-                    array_values((array) ($container->get('Config')['oembed']['whitelist'] ?? [])),
-                    null,
                     // A media created on its own joins its item's media in memory (indexed by id,
                     // as Item::$media is): Omeka's MediaAdapter only sets the media's item.
                     static function (int $itemId, int $mediaId) use ($container): void {

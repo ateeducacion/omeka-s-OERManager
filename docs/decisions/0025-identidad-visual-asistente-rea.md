@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Aceptado (2026-11-26)**, points 1–3 amended by addendum 1 (inside the admin), by the owner, with the review of the wizard's prototype
+**Aceptado (2026-11-26)**, points 1–3 amended by addendum 1 (inside the admin); addendum 2 (files only, TASK-081) accepted 2026-12-04, by the owner, with the review of the wizard's prototype
 (<https://claude.ai/artifact/3jbXMMP3wbu66gG8TYqTLz>) for TASK-077. The first prototype used the alignment
 editor's palette (ADR-0024); the owner asked for «la apariencia del tema que está haciendo Fran para el canal
 de mediateca de ATE, con los azules y amarillos, más atractivo y menos IA», reviewed the second version and
@@ -99,6 +99,37 @@ point 4 still holds.
 This also removes the risk the decision accepted: there is no longer a jump from the admin's look to the
 Mediateca's look. The wizard keeps the rest of its design for teachers with B1 digital competence: one
 decision per screen, plain-language copy and large targets.
+
+## Addendum 2 (2026-12-04, accepted by the owner): step ① takes files only
+
+Requested at the channel launch meeting of 2026-11-30, item 5
+([requests](../superpowers/specs/2026-11-30-channel-launch-meeting-requests.md)): the resource must live in
+the mediateca, so the wizard stops accepting a link as the resource (TASK-081). Point 4 and addendum 1 still
+hold; this addendum changes only what step ① accepts. The owner approved it on 2026-12-04: «esto es solo
+para la ui para crear REAs, no se aceptarán enlaces». It applies to the wizard only, and no link is
+accepted, YouTube included.
+
+1. **Files only.** Step ① offers the drop zone and the file chooser. «O pega un enlace» goes, with its field,
+   its help and its messages.
+2. **The server refuses a new link.** The save no longer accepts a resource of kind `url`. A request that
+   still sends one, from a page cached before the change, is refused with a clear message and saves
+   nothing. The wizard's link code (`LinkMedia`, `ReaWizardSave::isWebLink()`, the oEmbed patterns and the
+   DNS check) is removed.
+3. **What a REA already has is kept.** On resume the wizard keeps every media the REA already has,
+   whichever ingester created it. Today the development catalogue holds 47 REA media created from a link,
+   none of them from the wizard. A `schema:url` value written by the first version of the wizard still
+   counts as the resource, so an old draft can be completed. The development catalogue has none.
+4. **The import does not depend on it.** The initial import (TASK-072) has its own mapping and never goes
+   through the wizard.
+
+**Consequences.**
+
+- **TASK-077's residual SSRF risk is closed.** The wizard no longer makes the server download a link
+  typed by a user, so the risk of a redirect or DNS rebinding through Omeka's `url` ingester leaves the
+  wizard. Omeka's own item form keeps its ingesters, as in any Omeka.
+- **A resource published elsewhere must be uploaded.** That includes an eXeLearning site or a video. The
+  upload size limit (`upload_max_filesize`, `post_max_size`) therefore becomes part of the deployment
+  runbook (TASK-071).
 
 ---
 
