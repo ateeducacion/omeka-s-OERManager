@@ -45,6 +45,22 @@ or an addendum) before writing code.
 The meeting also agreed to relicense the images of Tonga (separate software, unrelated to
 this module); that stays in `memoria-rea-ate` (T-608).
 
+## Owner rulings (2026-12-04)
+
+- **Item 8, curricular anchoring:** nothing anchors to key competences. The anchoring model
+  stays as it is (stage, course, subject, knowledge, criteria, ADR-0022); only which of its
+  elements the public view shows changes, and that belongs to the theme
+  (`omeka-s-theme-rea-ate`), not to this module. No OERManager task is opened, and the
+  conflict with ADR-0022 below does not arise.
+- **Item 5, required fields:** not module work. They are set when the content team refines
+  and finalises the REA template (configuration, PEND-012 «seed, not own»); the deployment
+  runbook (TASK-071) applies the final template. TASK-084 still checks the effect of the
+  gate on those fields, but does not define them.
+- **Overlaps:** TASK-058 (over-inclusive AI axes) is closed and absorbed by TASK-086.
+  TASK-081 also removes TASK-077's residual SSRF risk.
+- **Questions Q1 to Q4** are now tracked in [open-questions.md](../../open-questions.md).
+- **Release placement:** addendum 2 of the [1.0 plan](2026-11-17-v1-production-plan.md).
+
 ## Open questions for the owner
 
 - Q1. Are «Área / materia / ámbito» and «Temática» one vocabulary or two?
@@ -61,4 +77,4 @@ this module); that stays in `memoria-rea-ate` (T-608).
 | 1 (non-open resources in the site) | RF-001, ADR-0023, ADR-0026 | «REA gobernado» is class plus site; non-open resources in the site become governed. The logic still holds; the names do not. |
 | 5 (files only) | TASK-077 (4), ADR-0025 | The wizard was built to take a file or a URL. |
 | 6 (axes redefined) | RF-005, ADR-0004, RF-009, NFR-011 | Axes are a configurable `schema:DefinedTermSet` in `dcterms:relation`; the AI baseline (TASK-068) was measured on the current 72 axes. |
-| 8 (key competences) | ADR-0022 | The `cur:` model has no key-competence class. |
+| ~~8 (key competences)~~ | ADR-0022 | Withdrawn on 2026-12-04: no anchoring to key competences (see the owner rulings). |

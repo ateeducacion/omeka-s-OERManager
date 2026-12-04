@@ -58,3 +58,40 @@ curators, driven by the configured REA template and centred on the curricular an
 milestone 2 (panel and queue): the single additions of ADR-0023 §3 start there. It depends on TASK-069
 (isolated users must reach the curriculum) and on PEND-012 (the template's required fields). Its exit
 check: a `rea_proponente` who is not an administrator adds and proposes a REA through it in the container.
+
+## Addendum 2 (2026-12-04): the channel launch meeting (TASK-081 to TASK-089)
+
+The channel launch meeting of 2026-11-30 ([note](2026-11-30-channel-launch-meeting-requests.md))
+turned the REA site into the channel of all the Consejería's educational resources, open or not, and
+opened TASK-081 to TASK-089. The rule for placing them: a task enters 1.0 when it changes what is
+published, imported or accepted, because the import of about 3 000 REA (TASK-072) and the acceptance
+with real users (TASK-030) must run on the final rules and labels.
+
+| Milestone | Joins | Why there |
+| --- | --- | --- |
+| **0. Owner decisions** | Q1 to Q4 ([open questions](../../open-questions.md)); the ADR that revises ADR-0016 on the publish gate (TASK-084); the addendum to ADR-0025 that removes the wizard's link (TASK-081) | every new task starts with that gate |
+| **1. Security and base workflow** | TASK-083 (technical rejection reasons), TASK-084 (publish gate), TASK-085 (licences that only allow publication, REA seal), TASK-088 (responsible declaration, after TASK-074) | they change who may publish what, before the queue receives the import |
+| **2. Panel and queue** | TASK-081 (files only), TASK-082 (resource type from the extension), TASK-089 (labels) | the wizard and the visible names that TASK-030 accepts |
+| **3. Volume** | TASK-086 (axes redefined; absorbs TASK-058) | before the AI baseline of the axes (TASK-068 (a)) and the batch proposal on the import (TASK-011), so 3 000 REA do not get the old axes |
+
+**After 1.0:** TASK-087 (subject grouping). Where the grouping lives is decided outside this module
+first, and Q1 may make it unnecessary. TASK-058 leaves the after-1.0 list: TASK-086 absorbs it.
+
+**Not module work** (owner rulings of 2026-12-04): anchoring to key competences is dropped, and which
+anchoring elements the public view shows is the theme's; the template's required fields are set when the
+content team finalises the REA template, and TASK-071 applies it.
+
+**New inputs** (content team, through the owner):
+
+| Input | Unblocks | When |
+| --- | --- | --- |
+| Simplified resource-type vocabulary | TASK-082 | milestone 2 |
+| List of technical rejection reasons | TASK-083 | milestone 1 |
+| Axes vocabulary with a definition per term | TASK-086 | before milestone 3 |
+| Text of the responsible declaration | TASK-088 | milestone 1 |
+| The final REA template | TASK-071, TASK-084 | before milestone 4 |
+
+**Critical path, revised:** owner decisions (now with Q1 to Q4 and the content team's inputs) →
+TASK-069, TASK-083 to TASK-085 → TASK-086 → TASK-011 on the import → TASK-072 rehearsal → TASK-030 →
+TASK-073. **New risk:** the content team's inputs are now on the critical path; the axes vocabulary is
+the latest one needed (milestone 3) and the most work to produce.
