@@ -12,6 +12,7 @@ use Laminas\View\Model\ViewModel;
 use OERManager\Service\Curriculum\CurModel;
 use OERManager\Service\GovernanceService;
 use OERManager\Service\GovernanceSettings;
+use OERManager\Service\Wizard\DeclaredAnchoring;
 use OERManager\Service\Wizard\DuplicateFinder;
 use OERManager\Service\Wizard\MediaMetadataReader;
 use OERManager\Service\Wizard\ReaWizardSave;
@@ -109,7 +110,8 @@ class ReaWizardController extends AbstractActionController
         private readonly LoggerInterface $logger,
         callable $templateProperties,
         callable $vocabEntries,
-        ?callable $isUploadedFile = null
+        ?callable $isUploadedFile = null,
+        private readonly ?DeclaredAnchoring $anchoring = null
     ) {
         $this->templateProperties = \Closure::fromCallable($templateProperties);
         $this->vocabEntries = \Closure::fromCallable($vocabEntries);
@@ -192,6 +194,8 @@ class ReaWizardController extends AbstractActionController
             'size' => (int) ($stored['size'] ?? 0),
             'mediaType' => $mediaType,
             'metadata' => $this->metadata->read((string) ($stored['path'] ?? ''), $name),
+            // TASK-080: the anchoring a `.elpx` declares, offered in step ③; null without one.
+            'anchoring' => $this->anchoring?->fromFile((string) ($stored['path'] ?? '')),
         ]);
     }
 

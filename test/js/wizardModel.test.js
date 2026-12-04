@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   missing, missingItems, firstIncomplete, summary, savePayload, recoverable, storageKey,
   subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, isWebLink, withFirstValue, typeGroups, blockOpen, axisList, suggestedType, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
+  declaredGroups, applyDeclared, anchoringEmpty,
 } from '../../asset/js/core/wizardModel.js';
 
 const schema = { data: [
@@ -379,4 +380,59 @@ test('the title is always required to propose, even if the template does not req
   assert.deepEqual(missing(s, ['lrmi:learningResourceType']), ['field:dcterms:title']);
   assert.deepEqual(missing(s, ['dcterms:title']), ['field:dcterms:title']);
   assert.deepEqual(missingItems(['field:dcterms:title'], schema)[0], { code: 'field:dcterms:title', label: 'Título', step: 2, sub: null });
+});
+
+// TASK-080: the anchoring a `.elpx` declares, offered in step ③.
+const declared = {
+  stage: { id: 1, title: 'Educación Primaria' },
+  courses: [{ id: 10, title: '3º Primaria' }, { id: 11, title: '4º Primaria' }],
+  subjects: [
+    { id: 20, title: 'Matemáticas · 3º Primaria', parentTitle: '3º Primaria' },
+    { id: 21, title: 'Matemáticas · 4º Primaria', parentTitle: '4º Primaria' },
+    { id: 22, title: 'Ciencias de la Naturaleza · 4º Primaria', parentTitle: '4º Primaria' },
+  ],
+  teaches: [{ id: 30, title: 'Números', subject: 21 }, { id: 31, title: 'Seres vivos', subject: 22 }, { id: 32, title: 'Suelto', subject: null }],
+  assesses: [{ id: 40, title: 'Resolver problemas', subject: 20 }],
+  unresolved: 2,
+};
+
+test('declaredGroups joins a subject across the declared courses and keeps its own leaves', () => {
+  const groups = declaredGroups(declared);
+  assert.deepEqual(groups.map((g) => g.name), ['Ciencias de la Naturaleza', 'Matemáticas']);
+  const maths = groups[1];
+  assert.deepEqual(maths.ids, [20, 21]);
+  assert.deepEqual(maths.teaches, [{ id: 30, title: 'Números' }]);
+  assert.deepEqual(maths.assesses, [{ id: 40, title: 'Resolver problemas' }]);
+  assert.deepEqual(groups[0].teaches, [{ id: 31, title: 'Seres vivos' }]);
+});
+
+test('declaredGroups is empty without a resolved subject', () => {
+  assert.deepEqual(declaredGroups({ ...declared, subjects: [] }), []);
+  assert.deepEqual(declaredGroups(null), []);
+});
+
+test('applyDeclared fills stage, courses, one subject and only its leaves', () => {
+  const state = emptyState();
+  applyDeclared(state, declared, declaredGroups(declared)[1]);
+  assert.deepEqual(state.stage, { id: 1, title: 'Educación Primaria' });
+  assert.deepEqual(state.courses, [{ id: 10, title: '3º Primaria' }, { id: 11, title: '4º Primaria' }]);
+  assert.deepEqual(state.subject, { name: 'Matemáticas', ids: [20, 21] });
+  assert.deepEqual(state.teaches, [{ id: 30, title: 'Números' }]);
+  assert.deepEqual(state.assesses, [{ id: 40, title: 'Resolver problemas' }]);
+});
+
+test('applyDeclared without a subject fills stage and courses and leaves the subject to choose', () => {
+  const state = emptyState();
+  applyDeclared(state, { ...declared, subjects: [] }, null);
+  assert.equal(state.stage.id, 1);
+  assert.equal(state.courses.length, 2);
+  assert.equal(state.subject, null);
+  assert.deepEqual(state.teaches, []);
+});
+
+test('anchoringEmpty: the suggestion is offered only before the teacher anchors anything', () => {
+  const state = emptyState();
+  assert.equal(anchoringEmpty(state), true);
+  state.stage = { id: 1, title: 'Educación Primaria' };
+  assert.equal(anchoringEmpty(state), false);
 });

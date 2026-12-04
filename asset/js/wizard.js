@@ -11,6 +11,7 @@ import {
   emptyState, fromItem, missing, missingItems, firstIncomplete, summary, savePayload,
   storageKey, recoverable, subjectGroups, treeGroups, licenceFor, formatBytes, isWebLink, withFirstValue,
   typeGroups, blockOpen, axisList, suggestedType, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
+  declaredGroups, applyDeclared, anchoringEmpty,
   TITLE_TERM, LICENCE_TERM, TEACHES_TERM, ASSESSES_TERM,
 } from './core/wizardModel.js';
 
@@ -114,6 +115,8 @@ const ui = {
   step: 1, sub: 1, maxStep: 1, busy: false, error: null, uploadError: null, uploading: null,
   prefilled: false, recover: null, lists: {}, loading: {}, failed: {}, q: '', axisQ: '', userBlocks: {}, typeOpen: false, typeCat: null, typeQ: '',
   duplicates: null, focus: true,
+  // TASK-080: the anchoring each uploaded `.elpx` declares, by resource key (never saved).
+  declared: {},
 };
 
 const storage = {
@@ -291,7 +294,9 @@ let resourceSeq = 0;
 
 /** A new entry of step ①'s list, with a key the server's answer names it by. */
 function addResource(entry) {
-  state.resources = [...state.resources, { key: 'n' + Date.now().toString(36) + (++resourceSeq), ...entry }];
+  const key = 'n' + Date.now().toString(36) + (++resourceSeq);
+  state.resources = [...state.resources, { key, ...entry }];
+  return key;
 }
 
 /** Several files, one after another (each goes to the private upload store). */
@@ -325,7 +330,10 @@ async function uploadFile(file) {
     ui.uploadError = { name: file.name, message: t(result.message || 'No se pudo subir el fichero. Vuelve a intentarlo.') };
     return render();
   }
-  addResource({ kind: 'upload', token: result.token, name: result.name, size: result.size, mediaType: result.mediaType });
+  const key = addResource({ kind: 'upload', token: result.token, name: result.name, size: result.size, mediaType: result.mediaType });
+  if (result.anchoring) {
+    ui.declared[key] = result.anchoring;
+  }
   suggest(result.metadata || {});
   changed();
   render();
@@ -813,11 +821,76 @@ function subAxes() {
     chips, listBox);
 }
 
+/** TASK-080: the first file of the list that declares an anchoring. */
+function declaredSuggestion() {
+  const entry = state.resources.find((r) => ui.declared[r.key]);
+  return entry ? ui.declared[entry.key] : null;
+}
+
+/**
+ * The anchoring the teacher's package declares, offered while step ③ is
+ * untouched: one button, or one per subject when it declares several. Codes of
+ * another curriculum are only counted, never applied.
+ */
+function declaredNotice() {
+  const suggestion = declaredSuggestion();
+  if (!suggestion || !anchoringEmpty(state)) {
+    return null;
+  }
+  const groups = declaredGroups(suggestion);
+  const usable = Boolean(suggestion.stage || (suggestion.courses || []).length);
+  if (!usable) {
+    // Nothing resolved: say the codes are of another curriculum only when this user reads
+    // the curriculum at all; without it (TASK-069) step ③ already says there is none.
+    const stages = loaders.stages();
+    if (!stages || !stages.length) {
+      return null;
+    }
+  }
+  const lines = [];
+  if (usable) {
+    const where = [(suggestion.courses || []).map((c) => c.title).join(', '), groups.map((g) => g.name).join(', ')]
+      .filter(Boolean).join(' · ');
+    if (where) {
+      lines.push(h('p', { class: 'oer-wz-declared-where' }, where));
+    }
+    const teaches = groups.reduce((n, g) => n + g.teaches.length, 0);
+    const assesses = groups.reduce((n, g) => n + g.assesses.length, 0);
+    if (teaches || assesses) {
+      lines.push(h('p', { class: 'oer-wz-help' }, [
+        t(teaches === 1 ? '%d saber' : '%d saberes', teaches),
+        t(assesses === 1 ? '%d criterio' : '%d criterios', assesses),
+      ].join(' · ')));
+    }
+  }
+  const missingCodes = Number(suggestion.unresolved || 0);
+  if (missingCodes) {
+    lines.push(h('p', { class: 'oer-wz-help' }, t(missingCodes === 1
+      ? '%d código del paquete no es del currículo de Canarias y no se usará.'
+      : '%d códigos del paquete no son del currículo de Canarias y no se usarán.', missingCodes)));
+  }
+  const use = (group) => {
+    applyDeclared(state, suggestion, group);
+    changed();
+    go(3, group ? 4 : 3);
+  };
+  const buttons = !usable ? [] : groups.length > 1
+    ? groups.map((g) => h('button', { type: 'button', class: 'oer-wz-btn is-primary', onclick: () => use(g) }, t('Usar con «%s»', g.name)))
+    : [h('button', { type: 'button', class: 'oer-wz-btn is-primary', onclick: () => use(groups[0] || null) }, t('Usar este anclaje'))];
+  return h('div', { class: 'oer-wz-suggest oer-wz-declared', role: 'region', 'aria-label': t('Anclaje declarado en tu paquete') },
+    icon('bulb'),
+    h('div', { class: 'oer-wz-declared-body' },
+      h('p', {}, usable ? t('Tu paquete declara un anclaje curricular.')
+        : t('Tu paquete declara un anclaje curricular, pero ninguno de sus códigos es del currículo de Canarias.')),
+      ...lines),
+    ...buttons);
+}
+
 function stepAnchoring() {
   const subs = [subStage, () => (state.stage ? subCourse() : subStage()), () => (state.courses.length ? subSubject() : subCourse()),
     () => (state.subject ? subTerms(TEACHES_TERM) : subSubject()), () => (state.subject ? subTerms(ASSESSES_TERM) : subSubject()), subAxes];
   return [heading(t('¿Para qué curso y materia?'), t('Así lo encontrará el profesorado que busca recursos para su clase.')),
-    subTabs(), subs[ui.sub - 1](),
+    declaredNotice(), subTabs(), subs[ui.sub - 1](),
     h('div', { class: 'oer-wz-summary' }, h('span', { class: 'oer-wz-cap' }, t('Hasta ahora')), h('span', { 'data-wz-summary': '' }, summary(state)))];
 }
 

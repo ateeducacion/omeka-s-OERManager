@@ -8,6 +8,7 @@ use Laminas\Log\LoggerInterface;
 use OERManager\Controller\Admin\ReaWizardController;
 use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\GovernanceService;
+use OERManager\Service\Wizard\DeclaredAnchoring;
 use OERManager\Service\Wizard\DuplicateFinder;
 use OERManager\Service\Wizard\MediaMetadataReader;
 use OERManager\Service\Wizard\ReaWizardSave;
@@ -27,6 +28,8 @@ final class ReaWizardControllerTest extends TestCase
     use RepresentationFactory;
 
     private ReaWizardController $controller;
+    /** What the uploaded package declares (TASK-080), null for none. */
+    private ?array $declared = null;
     private $save;
     private $duplicates;
     private $api;
@@ -82,7 +85,12 @@ final class ReaWizardControllerTest extends TestCase
             $this->logger,
             fn () => $this->template,
             static fn (int $id) => 7 === $id ? [['value' => 'Vídeo'], ['value' => 'Juego']] : [],
-            fn (string $path) => $this->uploaded
+            fn (string $path) => $this->uploaded,
+            new DeclaredAnchoring(
+                fn (string $path): ?array => $this->declared,
+                static fn (array $declared): array => ['lrmi:educationalLevel' => [10], 'unresolved' => []],
+                static fn (int $id): ?array => 10 === $id ? ['title' => '4º Primaria', 'cur:etapa' => 0] : null
+            )
         );
         $this->params = new class {
             public array $post = ['csrf' => 'valid'];
@@ -380,7 +388,23 @@ final class ReaWizardControllerTest extends TestCase
         $this->assertSame('clase.elpx', $data['name']);
         $this->assertSame('application/zip', $data['mediaType']);
         $this->assertSame(['title' => 'Fracciones'], $data['metadata']);
+        $this->assertNull($data['anchoring'], 'a package without a lomloe iDevice suggests no anchoring');
         $this->assertNotNull($this->uploads->get(7, $data['token']));
+    }
+
+    public function testAnUploadedElpxSuggestsTheAnchoringItDeclares(): void
+    {
+        $this->declared = ['courses' => ['4º Primaria']];
+        $tmp = (string) tempnam(sys_get_temp_dir(), 'zip');
+        $zip = new \ZipArchive();
+        $zip->open($tmp, \ZipArchive::OVERWRITE);
+        $zip->addFromString('content.xml', '<ode/>');
+        $zip->close();
+        $data = $this->upload((string) file_get_contents($tmp), 'clase.elpx');
+        @unlink($tmp);
+        $this->assertTrue($data['ok']);
+        $this->assertSame([['id' => 10, 'title' => '4º Primaria']], $data['anchoring']['courses']);
+        $this->assertSame(0, $data['anchoring']['unresolved']);
     }
 
     public function testUploadRefusals(): void

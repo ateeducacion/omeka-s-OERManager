@@ -273,6 +273,64 @@ try {
     $noCsrf = (new WizardBrowser())->json('POST', 'upload', ['file' => new \CURLFile($zip, 'application/zip', 'x.zip')]);
     $check(!($noCsrf['ok'] ?? false), 'an upload without a session and CSRF is refused');
 
+    $section('Step ③: the anchoring a package declares (TASK-080)');
+    $lomloe = (string) json_encode([
+        'lomloeSelectedEtapa' => 'Educación Primaria',
+        'lomloeSelectedNivel' => '4º Primaria',
+        'lomloeSelections' => [
+            ['type' => 'saber', 'nivel' => '4º Primaria', 'codArea' => 'MAT', 'denominacion' => 'Matemáticas',
+                'nombre' => 'PMAT04SBI.1'],
+            ['type' => 'criterio', 'nivel' => '4º Primaria', 'codArea' => 'MAT', 'denominacion' => 'Matemáticas',
+                'codigoCriterio' => 'PMAT04CE1.1', 'codigoComp' => 'PMAT04C1'],
+            // A code of another curriculum: counted, never applied.
+            ['type' => 'saber', 'nivel' => '4º Primaria', 'codArea' => 'MAT', 'denominacion' => 'Matemáticas',
+                'nombre' => 'ZZ99SBI.1'],
+        ],
+    ], JSON_UNESCAPED_UNICODE);
+    $declaredZip = (string) tempnam(sys_get_temp_dir(), 't080zip');
+    $tmpFiles[] = $declaredZip;
+    $za = new \ZipArchive();
+    $za->open($declaredZip, \ZipArchive::OVERWRITE);
+    $za->addFromString('content.xml', '<?xml version="1.0"?><ode><odeNavStructures><odeNavStructure><odePagStructures>'
+        . '<odePagStructure><odeComponents><odeComponent><odeIdeviceTypeName>lomloe</odeIdeviceTypeName>'
+        . '<jsonProperties><![CDATA[' . $lomloe . ']]></jsonProperties></odeComponent></odeComponents>'
+        . '</odePagStructure></odePagStructures></odeNavStructure></odeNavStructures></ode>');
+    $za->close();
+    $anchoring = null;
+    foreach (['proposer' => $a, 'curator' => $c] as $who => $browser) {
+        $browser->page();
+        $declared = $browser->json('POST', 'upload', ['file' => new \CURLFile($declaredZip, 'application/zip', 'medidas.elpx')]);
+        $check(is_array($declared['anchoring'] ?? null), "the $who's upload carries the declared anchoring", json_encode($declared));
+        if ([] !== ($declared['anchoring']['courses'] ?? [])) {
+            $anchoring = $declared['anchoring'];
+            break;
+        }
+    }
+    $plain = $a->json('POST', 'upload', ['file' => new \CURLFile($zip, 'application/zip', 'fracciones.zip')]);
+    $check(array_key_exists('anchoring', $plain) && null === $plain['anchoring'], 'a package without the iDevice suggests none');
+    if (null === $anchoring) {
+        // Neither disposable user reads the curriculum here (TASK-069): the same chain the
+        // controller builds, as the administrator, still checks the resolution itself.
+        $asAdmin();
+        $anchoring = \OERManager\Service\Wizard\DeclaredAnchoring::forApi(
+            $api,
+            $services->get(\OERManager\Service\Curriculum\CurriculumTerms::class)
+        )->fromFile($declaredZip);
+        echo "  (resolved as the administrator: the disposable users cannot read the curriculum here, TASK-069)\n";
+    }
+    if (null === $anchoring || [] === $anchoring['courses']) {
+        $pending[] = 'Declared anchoring resolved end to end: no curriculum readable here.';
+    } else {
+        $check(['4º Primaria'] === array_column($anchoring['courses'], 'title'), 'the declared course resolves');
+        $check(['Matemáticas · 4º Primaria'] === array_column($anchoring['subjects'], 'title'), 'the declared subject resolves');
+        $subjectId = (int) ($anchoring['subjects'][0]['id'] ?? 0);
+        $check(1 === count($anchoring['teaches']) && $subjectId === (int) ($anchoring['teaches'][0]['subject'] ?? 0),
+            'the declared knowledge resolves, under its subject', json_encode($anchoring['teaches']));
+        $check(1 === count($anchoring['assesses']), 'the declared criterion resolves', json_encode($anchoring['assesses']));
+        $check(1 === (int) $anchoring['unresolved'], 'the code of another curriculum is counted, not applied');
+        $check(null !== $anchoring['stage'], 'the stage comes with it');
+    }
+
     $section('Save a draft with only a title');
     $title = $marker . ' Fracciones';
     $draft = $a->save([
