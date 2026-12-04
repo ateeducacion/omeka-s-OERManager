@@ -62,6 +62,22 @@ final class IdConstraintsTest extends TestCase
         $this->assertSame(IdConstraints::queueBranches(), $groups[0]);
     }
 
+    /**
+     * TASK-075: «Anclaje: parcial» starts from «has criteria OR knowledge». As
+     * property rows the core read it without parentheses, so title X plus
+     * partial listed every REA with knowledge; as an id union every other
+     * filter still applies.
+     */
+    public function testPartialAlignmentIsAnIdUnionOfCriteriaOrKnowledge(): void
+    {
+        $this->assertSame([[
+            ['property' => [['property' => 'lrmi:assesses', 'type' => 'ex']]],
+            ['property' => [['property' => 'lrmi:teaches', 'type' => 'ex']]],
+        ]], IdConstraints::groups(['alignment' => 'partial'], []));
+        $this->assertSame([], IdConstraints::groups(['alignment' => 'complete'], []));
+        $this->assertSame([], IdConstraints::groups(['alignment' => 'none'], []));
+    }
+
     public function testCombineUnionsInsideAndIntersectsAcross(): void
     {
         $this->assertSame([3, 5, 9], IdConstraints::combine([[[9, 3], [5, 3]]]));

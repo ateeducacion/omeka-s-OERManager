@@ -203,6 +203,18 @@ final class MasterViewQueryTest extends TestCase
      * as an array (`title[]=x`, `status[]=queue`) is dropped, so neither the
      * search nor the views cast or escape an array.
      */
+    /** TASK-075: partial alignment is an id set (IdConstraints), never an OR row that would undo the other filters. */
+    public function testPartialAlignmentAddsNoPropertyRows(): void
+    {
+        $query = new MasterViewQuery($this->apiResolvingClass());
+
+        $this->assertSame(
+            [['property' => 'dcterms:title', 'type' => 'in', 'text' => 'agua']],
+            $query->buildSearchParams(['title' => 'agua', 'alignment' => 'partial'])['property']
+        );
+        $this->assertArrayNotHasKey('property', $query->buildSearchParams(['alignment' => 'partial']));
+    }
+
     public function testNormalizeQueryKeepsOnlyScalarsAndTheMissingList(): void
     {
         $this->assertSame(
