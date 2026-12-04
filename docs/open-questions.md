@@ -70,3 +70,19 @@ Desglose y resolución de cada punto:
 
 1. TASK-003 (vista maestra v1) **hecha** (2026-06-16, ADR-0005).
 2. ~~PEND-007 puntos 2-6~~ **resueltos** (ver sección PEND-007 arriba): reglas del re-catalogador, matriz rol×acción, integridad, estadísticas y NFR fijados en `requirements.md` y ADR-0006. TASK-004/005/006 desbloqueadas.
+
+## Channel launch questions (2026-11-30) — open
+
+> Raised at the channel launch meeting of 2026-11-30 ([note](superpowers/specs/2026-11-30-channel-launch-meeting-requests.md)).
+> Each answer is recorded as an ADR or an addendum before the tasks it unblocks start. Tracked here on 2026-12-04.
+
+| ID | Question | Blocks |
+| --- | --- | --- |
+| Q1 | Are «Área / materia / ámbito» and «Temática» one vocabulary or two? | TASK-086, TASK-087 |
+| Q2 | Is the REA seal derived from the licence or set by hand? Does CC BY-NC count as REA? | TASK-085 |
+| Q3 | Are the site, the roles and the term «REA gobernado» renamed, or does «REA» stay as the internal name? | TASK-085, TASK-089 |
+| Q4 | Is accessibility a rejection reason or a warning? | TASK-083 |
+
+Also pending from the owner, as decisions rather than questions: the ADR that revises ADR-0016 on what
+blocks «Confirmar y publicar» (TASK-084), and the addendum to ADR-0025 that removes the wizard's link
+option (TASK-081).
