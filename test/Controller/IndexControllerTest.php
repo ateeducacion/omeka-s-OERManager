@@ -66,12 +66,16 @@ class IndexControllerTest extends TestCase
     private bool $applyWrites = false;
     /** TASK-011: texts of the item's `curation:data` values. */
     private array $dataValues = [];
+    /** @var \Closure(string,array):int counts for the «Currículo» site check (TASK-069) */
+    private \Closure $siteCounts;
+
     /** Ids the ReaStateReader double answers as governed REA of the REA site (9). */
     private array $governedIds = [7, 8];
 
     protected function setUp(): void
     {
         $this->dir = sys_get_temp_dir() . '/oer_controller_' . bin2hex(random_bytes(6));
+        $this->siteCounts = static fn (string $resource, array $query): int => 0;
         $this->api = $this->createMock(Manager::class);
         $this->item = $this->createMock(ItemRepresentation::class);
         $this->item->method('id')->willReturn(7);
@@ -144,6 +148,10 @@ class IndexControllerTest extends TestCase
             'proposalStore' => new ProposalStore($this->dir),
             'workflowService' => new WorkflowService($this->api, new CurationWriter($this->api)),
             'computedFilter' => new \OERManager\Service\ComputedFilter(),
+            // TASK-069 (c): final, so a real instance over $this->siteCounts.
+            'curriculumSite' => new \OERManager\Service\Curriculum\CurriculumSite(
+                fn (string $resource, array $query): int => ($this->siteCounts)($resource, $query)
+            ),
             'reasonVocabularies' => new ReasonVocabularies(
                 new VocabEntries(41, fn (int $id): array => $this->rejectTerms),
                 new VocabEntries(42, fn (int $id): array => $this->discardTerms)
@@ -986,6 +994,48 @@ class IndexControllerTest extends TestCase
         $this->controller->configAction();
         $this->assertSame(1, $settings->get(\OERManager\Service\ReaSite::SETTING));
         $this->assertContains('El sitio 99 no existe: no se guarda como sitio REA.', array_map('strval', $this->messages->messages));
+    }
+
+    /**
+     * TASK-069 (c): under IsolatedSites the «Currículo» site is validated on
+     * save, and the page warns when it is missing or the curriculum is outside.
+     */
+    public function testConfigValidatesTheCurriculumSiteAndWarnsWhatIsOutside(): void
+    {
+        $site = \OERManager\Service\Curriculum\CurriculumSite::SETTING;
+        $form = $this->getMockBuilder(\OERManager\Form\ConfigForm::class)->onlyMethods(['isValid'])->getMock();
+        $form->init();
+        $form->method('isValid')->willReturn(true);
+        $this->dependencies['formElementManager']->method('get')->willReturn($form);
+        $this->dependencies['acl']->method('hasRole')->willReturnCallback(static fn ($role): bool => 'site_editor' === $role);
+        $this->dependencies['reaSite']->method('exists')->willReturnCallback(static fn (int $id): bool => 4 === $id);
+        $this->dependencies['curriculumTerms']->method('schemeId')->willReturn(100);
+        $this->siteCounts = static fn (string $resource, array $query): int => match (true) {
+            'item_sets' === $resource => 1,
+            isset($query['site_id']) => 8,
+            default => 10,
+        };
+        $settings = $this->dependencies['settings'];
+        $messages = fn (): array => array_map('strval', $this->messages->messages);
+
+        $this->request->post = false;
+        $this->controller->configAction();
+        $this->assertContains(\OERManager\Service\Curriculum\CurriculumSite::NO_SITE, $messages());
+
+        $this->request->post = true;
+        $this->params->post = [$site => '99'];
+        $this->controller->configAction();
+        $this->assertNull($settings->get($site));
+        $this->assertContains('El sitio 99 no existe: no se guarda como sitio Currículo.', $messages());
+
+        $this->params->post = [$site => '4'];
+        $this->controller->configAction();
+        $this->assertSame(4, $settings->get($site));
+
+        $this->request->post = false;
+        $this->controller->configAction();
+        $this->assertContains('Hay 2 de 10 términos del currículo fuera del sitio Currículo (4): los curadores y '
+            . 'proponentes no los verán. Los asigna la sincronización de EducationalCurriculum.', $messages());
     }
 
     public function testConfigValidatesOrDetectsTheCurriculumItemSet(): void

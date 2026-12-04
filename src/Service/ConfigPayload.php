@@ -2,6 +2,7 @@
 
 namespace OERManager\Service;
 
+use OERManager\Service\Curriculum\CurriculumSite;
 use OERManager\Service\Curriculum\CurriculumTerms;
 use OERManager\Service\Llm\LlmSettings;
 
@@ -65,6 +66,8 @@ class ConfigPayload
         $data[GovernanceSettings::DEFAULT_LICENCE] = $get(GovernanceSettings::DEFAULT_LICENCE);
         // TASK-067: the REA site (ADR-0023 §1.4).
         $data[ReaSite::SETTING] = $get(ReaSite::SETTING);
+        // TASK-069: the «Currículo» site (ADR-0023 §1.5).
+        $data[CurriculumSite::SETTING] = $get(CurriculumSite::SETTING);
 
         // Conexión LLM (TASK-010, ADR-0008). La clave API NO se devuelve en
         // claro: el campo se pinta vacío y solo se actualiza si el admin escribe.
@@ -141,6 +144,8 @@ class ConfigPayload
         // TASK-067: null = not configured, «REA sin sitio REA» not evaluated.
         // The controller checks that the site exists before saving it.
         $settings[ReaSite::SETTING] = GovernanceSettings::parseId($post[ReaSite::SETTING] ?? null);
+        // TASK-069: null = not configured; the controller checks the site exists.
+        $settings[CurriculumSite::SETTING] = GovernanceSettings::parseId($post[CurriculumSite::SETTING] ?? null);
 
         // Conexión LLM (TASK-010, ADR-0008).
         $settings[LlmSettings::ENABLED] = !empty($post[LlmSettings::ENABLED]);

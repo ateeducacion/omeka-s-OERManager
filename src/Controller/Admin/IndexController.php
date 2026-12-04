@@ -24,7 +24,9 @@ use OERManager\Service\Curation\UndoRouter;
 use OERManager\Service\Governance\BatchJobLookup;
 use OERManager\Service\CurriculumSearch;
 use OERManager\Service\Curriculum\CurModel;
+use OERManager\Service\Curriculum\CurriculumSite;
 use OERManager\Service\Curriculum\CurriculumTerms;
+use OERManager\Service\GovernanceSettings;
 use OERManager\Service\Governance\GovernanceFields;
 use OERManager\Service\Governance\IntegrityPolicy;
 use OERManager\Service\GovernanceService;
@@ -133,7 +135,9 @@ class IndexController extends AbstractActionController
         ReasonVocabularies $reasonVocabularies,
         IdConstraintResolver $idConstraintResolver,
         StoredProposals $storedProposals,
-        ReaStateReader $reaStateReader
+        ReaStateReader $reaStateReader,
+        // TASK-069 (c): warnings about the «Currículo» site on the configuration page.
+        private readonly ?CurriculumSite $curriculumSite = null
     ) {
         $this->masterViewQuery = $masterViewQuery;
         $this->curriculumSearch = $curriculumSearch;
@@ -690,7 +694,9 @@ class IndexController extends AbstractActionController
             $post = $this->params()->fromPost();
             $form->setData($post);
             if ($form->isValid()) {
-                $toSave = $this->withReaSite($this->withCurriculumScheme(ConfigPayload::write($post)));
+                $toSave = $this->withCurriculumSite(
+                    $this->withReaSite($this->withCurriculumScheme(ConfigPayload::write($post)))
+                );
                 foreach ($toSave as $key => $value) {
                     $settings->set($key, $value);
                 }
@@ -706,6 +712,9 @@ class IndexController extends AbstractActionController
             $this->messenger()->addWarning(
                 'Sin sitio REA configurado: el aviso «REA sin sitio REA» no se evalúa.' // @translate
             );
+        }
+        foreach ($this->curriculumSiteWarnings() as [$template, $args]) {
+            $this->messenger()->addWarning(new Message($template, ...$args));
         }
 
         $view = new ViewModel();
@@ -761,6 +770,51 @@ class IndexController extends AbstractActionController
             ));
         }
         return $settings;
+    }
+
+    /**
+     * «Currículo» site (TASK-069): stored only if the site exists, like the
+     * REA site; otherwise the stored value stays and the admin is told.
+     *
+     * @param array<string,mixed> $settings
+     * @return array<string,mixed>
+     */
+    private function withCurriculumSite(array $settings): array
+    {
+        $id = $settings[CurriculumSite::SETTING] ?? null;
+        if (null !== $id && !$this->reaSite->exists($id)) {
+            unset($settings[CurriculumSite::SETTING]);
+            $this->messenger()->addError(new Message(
+                'El sitio %d no existe: no se guarda como sitio Currículo.', // @translate
+                $id
+            ));
+        }
+        return $settings;
+    }
+
+    /**
+     * TASK-069 (c): what is outside the «Currículo» site, only when
+     * IsolatedSites is installed (its `site_editor` role exists).
+     *
+     * @return list<array{0:string,1:list<int>}>
+     */
+    private function curriculumSiteWarnings(): array
+    {
+        if (null === $this->curriculumSite) {
+            return [];
+        }
+        $isolated = (bool) $this->acl->hasRole(\OERManager\Permissions\ReaAcl::SITE_EDITOR);
+        $siteId = GovernanceSettings::parseId($this->settings->get(CurriculumSite::SETTING));
+        if (!$isolated || null === $siteId) {
+            return $this->curriculumSite->warnings($isolated, $siteId, null, null, null);
+        }
+        return $this->curriculumSite->warnings(
+            true,
+            $siteId,
+            $this->curriculumTerms->schemeId(),
+            $this->curriculumTerms->retiredSetId(),
+            GovernanceSettings::parseId($this->settings->get(CurriculumSearch::AXIS_SETTING))
+        );
     }
 
     /**
