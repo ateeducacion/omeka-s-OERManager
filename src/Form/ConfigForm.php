@@ -215,6 +215,23 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             ],
         ]);
 
+        // TASK-069 (ADR-0023 §1.5): the unpublished site of the curriculum and the axes.
+        $this->add([
+            'name' => \OERManager\Service\Curriculum\CurriculumSite::SETTING,
+            'type' => 'Number',
+            'options' => [
+                'label' => 'Sitio Currículo (id)', // @translate
+                'info' => 'ID del sitio sin publicar al que pertenecen el currículo y los ejes temáticos, y '
+                    . 'sobre el que el equipo tiene permiso. Con IsolatedSites, sin él los curadores y '
+                    . 'proponentes no ven el currículo.', // @translate
+            ],
+            'attributes' => [
+                'id' => \OERManager\Service\Curriculum\CurriculumSite::SETTING,
+                'min' => 1,
+                'step' => 1,
+            ],
+        ]);
+
         $this->add([
             'name' => GovernanceSettings::DEFAULT_RIGHTS_HOLDER,
             'type' => 'Text',

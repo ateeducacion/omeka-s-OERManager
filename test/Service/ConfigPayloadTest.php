@@ -307,4 +307,13 @@ final class ConfigPayloadTest extends TestCase
         $read = ConfigPayload::read(static fn (string $key, $default = null) => \OERManager\Service\ReaSite::SETTING === $key ? 3 : $default);
         $this->assertSame(3, $read[\OERManager\Service\ReaSite::SETTING]);
     }
+
+    /** TASK-069: the «Currículo» site id round-trips; empty means «not configured». */
+    public function testCurriculumSiteSetting(): void
+    {
+        $key = \OERManager\Service\Curriculum\CurriculumSite::SETTING;
+        $this->assertSame(4, ConfigPayload::write([$key => '4'])[$key]);
+        $this->assertNull(ConfigPayload::write([$key => ''])[$key]);
+        $this->assertSame(4, ConfigPayload::read(static fn (string $k, $default = null) => $key === $k ? 4 : $default)[$key]);
+    }
 }

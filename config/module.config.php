@@ -61,7 +61,9 @@ return [
                     // TASK-011: the stored AI proposal (panel, removal hooks).
                     $container->get(Service\Ai\StoredProposals::class),
                     // TASK-078: set-visibility skips governed REA.
-                    $container->get(Service\Workflow\ReaStateReader::class)
+                    $container->get(Service\Workflow\ReaStateReader::class),
+                    // TASK-069 (c): what is outside the «Currículo» site.
+                    Service\Curriculum\CurriculumSite::forApi($container->get('Omeka\ApiManager'))
                 );
             },
             Controller\Admin\StatsController::class => function ($container) {
