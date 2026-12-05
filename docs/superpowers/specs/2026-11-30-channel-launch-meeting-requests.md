@@ -59,6 +59,10 @@ this module); that stays in `memoria-rea-ate` (T-608).
 - **Overlaps:** TASK-058 (over-inclusive AI axes) is closed and absorbed by TASK-086.
   TASK-081 also removes TASK-077's residual SSRF risk.
 - **Questions Q1 to Q4** are now tracked in [open-questions.md](../../open-questions.md).
+- **Q1 to Q4 answered (2026-12-05)** in [ADR-0027](../../decisions/0027-channel-launch-rulings.md): two
+  vocabularies (Temática is the grouping, Materia stays curricular); the REA seal is derived from the licence
+  (CC0/public domain, CC BY, CC BY-SA) and an author, BY-NC without seal, authorship and licensor to study;
+  «REA» stays internal and only labels change; accessibility is a warning.
 - **Release placement:** addendum 2 of the [1.0 plan](2026-11-17-v1-production-plan.md).
 
 ## Open questions for the owner
