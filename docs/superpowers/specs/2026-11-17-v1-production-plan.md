@@ -95,3 +95,7 @@ content team finalises the REA template, and TASK-071 applies it.
 TASK-069, TASK-083 to TASK-085 → TASK-086 → TASK-011 on the import → TASK-072 rehearsal → TASK-030 →
 TASK-073. **New risk:** the content team's inputs are now on the critical path; the axes vocabulary is
 the latest one needed (milestone 3) and the most work to produce.
+
+**Update (2026-12-05):** Q1 to Q4 are answered by [ADR-0027](../../decisions/0027-channel-launch-rulings.md). The owner
+decisions left in milestone 0 are the ADR on the publish gate (TASK-084) and the authorship and licensor study
+that TASK-085 needs. TASK-089 is unblocked; TASK-087 stays after 1.0, now as theme display only.
