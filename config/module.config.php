@@ -373,6 +373,26 @@ return [
                     static fn (): object => new \Omeka\Entity\Value()
                 );
             },
+            // TASK-085: the REA seal, derived like the subject above.
+            Service\Seal\ReaSealWriter::class => function ($container) {
+                $propertyId = null;
+                return new Service\Seal\ReaSealWriter(
+                    static function () use ($container, &$propertyId): ?object {
+                        if (null === $propertyId) {
+                            $found = $container->get('Omeka\ApiManager')->search('properties', [
+                                'term' => Service\Seal\ReaSeal::TERM,
+                            ])->getContent();
+                            $propertyId = $found ? (int) reset($found)->id() : 0;
+                        }
+                        if ($propertyId <= 0) {
+                            return null;
+                        }
+                        return $container->get('Omeka\EntityManager')
+                            ->getReference(\Omeka\Entity\Property::class, $propertyId);
+                    },
+                    static fn (): object => new \Omeka\Entity\Value()
+                );
+            },
             Service\Curriculum\CurriculumTerms::class => function ($container) {
                 return new Service\Curriculum\ApiCurriculumTerms(
                     $container->get('Omeka\ApiManager'),
