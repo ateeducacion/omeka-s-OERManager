@@ -83,4 +83,26 @@ final class ReaSealTest extends TestCase
             'https://creativecommons.org/licenses/by-nc/4.0/',
         ], true, true));
     }
+
+    public function testMissingSaysWhatKeepsTheSealAway(): void
+    {
+        $by = 'https://creativecommons.org/licenses/by/4.0/';
+        $byNc = 'https://creativecommons.org/licenses/by-nc/4.0/';
+        $this->assertSame([], ReaSeal::missing([$by], true, true));
+        $this->assertSame(
+            [ReaSeal::MISSING_LICENCE, ReaSeal::MISSING_CREATOR, ReaSeal::MISSING_RIGHTS_HOLDER],
+            ReaSeal::missing([], false, false)
+        );
+        $this->assertSame([ReaSeal::NOT_OPEN], ReaSeal::missing([$by, $byNc], true, true));
+        $this->assertSame([ReaSeal::NOT_OPEN], ReaSeal::missing([null], true, true), 'a licence without URI');
+        $this->assertSame([ReaSeal::MISSING_RIGHTS_HOLDER], ReaSeal::missing([$by], true, false));
+    }
+
+    public function testStatusComparesTheRuleWithWhatIsStored(): void
+    {
+        $this->assertSame(ReaSeal::GRANTED, ReaSeal::status([], true));
+        $this->assertSame(ReaSeal::NOT_GRANTED, ReaSeal::status([ReaSeal::MISSING_CREATOR], false));
+        $this->assertSame(ReaSeal::STALE, ReaSeal::status([], false), 'qualifies, not stored yet');
+        $this->assertSame(ReaSeal::STALE, ReaSeal::status([ReaSeal::NOT_OPEN], true), 'stored, no longer qualifies');
+    }
 }

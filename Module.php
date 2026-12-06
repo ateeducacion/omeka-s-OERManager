@@ -244,6 +244,8 @@ class Module extends AbstractModule implements InitProviderInterface
         );
         foreach (['view.add.before', 'view.edit.before'] as $eventName) {
             $sharedEventManager->attach('Omeka\Controller\Admin\Item', $eventName, [$this, 'lockGovernedVisibility']);
+            // TASK-085: derived values (seal, stage subject) are read only on the form.
+            $sharedEventManager->attach('Omeka\Controller\Admin\Item', $eventName, [$this, 'lockDerivedFields']);
         }
         $sharedEventManager->attach(
             'Omeka\Controller\Admin\Media',
@@ -327,6 +329,18 @@ class Module extends AbstractModule implements InitProviderInterface
                 $view->translate('Los REA se crean privados; se publican al curarlos.') // @translate
             ));
         }
+    }
+
+    /**
+     * TASK-085: item add/edit form. For everyone, global_admin included: no
+     * one may set a derived value by hand, the module rewrites it on every
+     * save. The script locks the fields only while the form's class is
+     * lrmi:LearningResource, so the class can change on the form itself.
+     */
+    public function lockDerivedFields(Event $event): void
+    {
+        $view = $event->getTarget();
+        $view->headScript()->appendFile($view->assetUrl('js/derived-lock.js', 'OERManager'), 'module');
     }
 
     /** Batch edit form: governed REA of the selection are skipped and logged. */

@@ -1,4 +1,4 @@
-import { TERMS, buildPayload, validate, rows } from '../core/governanceModel.js';
+import { TERMS, buildPayload, validate, rows, sealLine } from '../core/governanceModel.js';
 import { messageFor } from '../core/messages.js';
 import { GOVERNANCE_SLOT } from './drawerDetails.js';
 import { refreshIntegrity } from './panelIntegrity.js';
@@ -270,6 +270,23 @@ function renderReadRows(section, governanceAnswer) {
 }
 
 /**
+ * TASK-085: the seal line after a save, from the answer's `seal` (the server
+ * derived it in the same flush). Same text as the phtml, via `sealLine()`.
+ */
+function renderSeal(section, seal) {
+    const line = sealLine(seal, (text) => Omeka.jsTranslate(text));
+    const el = section.querySelector('.oer-seal');
+    if (!line || !el) {
+        return;
+    }
+    el.dataset.state = line.state;
+    const text = el.querySelector('.oer-seal-text');
+    if (text) {
+        text.textContent = line.text;
+    }
+}
+
+/**
  * The row's Licence cell in the master table (`ColumnType\Licence`, class
  * `oerLicence` — `.column-oerLicence`), same markup convention
  * `GovernanceValue::renderContent()` renders server-side and `ui/visibility.js`'s
@@ -384,6 +401,7 @@ function mountSection(section) {
                 const itemId = governance.id;
                 const csrf = governance.csrf;
                 renderReadRows(section, response);
+                renderSeal(section, response.seal);
                 updateLicenceCell(itemId, response);
                 // TASK-065 (spec A6): the server places and words the issues;
                 // only the integrity pieces of the panel are swapped.

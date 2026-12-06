@@ -604,6 +604,26 @@
     margin-right: 0.3em;
 }
 
+/* TASK-085: the derived seal, read only. Granted reads as a positive state;
+   the rest as plain explanatory text. */
+.oer-seal {
+    margin: 0.75em 0 0;
+}
+
+.oer-seal-label {
+    font-weight: 600;
+}
+
+.oer-seal[data-state="granted"] .oer-seal-text {
+    color: var(--oer-ok);
+    font-weight: 600;
+}
+
+.oer-seal[data-state="not_granted"] .oer-seal-text,
+.oer-seal[data-state="stale"] .oer-seal-text {
+    color: var(--oer-muted);
+}
+
 /* Vocabulary not configured (GovernanceService::notices()): a neutral notice,
    not an error or a warning — the field degrades to free text. */
 .oer-governance-notice {

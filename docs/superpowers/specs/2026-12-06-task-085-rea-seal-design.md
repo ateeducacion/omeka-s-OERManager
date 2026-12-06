@@ -173,3 +173,30 @@ none until rights holders are filled.
 
   It runs `ResyncDerivedValues::run` twice inside the transaction: the second run reports 0 changed.
 - `make lint`, `make test` and `make test-js` pass, and the coverage gate stays at 90 % or more.
+
+## Addendum 1 (2026-12-06, asked by the owner): the seal in the drawer, derived fields locked
+
+After trying the seal, the owner asked for two things: show it in the module's drawer, and stop the
+native item form from offering the field as editable, so that only the module sets it.
+
+- **Drawer, «Gobernanza» area.** Under the governance fields, a read-only line «Sello REA:» says
+  «Recurso educativo abierto», or «Sin sello: …» with what is missing, or «Pendiente: …» when the
+  stored seal disagrees with the rule (a REA that has not been saved or resynced since the rule
+  changed). `ReaSeal::missing()` gives the reasons in a fixed order: no public licence, a licence that
+  is not open, no public author, no public rights holder. `ReaSeal::status()` compares the rule with
+  what is stored. `ReaSealState::of()` reads them from the item representation with the writer's rule
+  (only public values count), and `GovernanceService::read()` carries it as `seal`, so the governance
+  apply answer repaints the line after a save (`sealLine()` in `core/governanceModel.js`, the same
+  text as the phtml).
+- **Native item form.** `asset/js/derived-lock.js`, loaded on the item add and edit forms for every
+  role (global_admin included: no one may set a derived value by hand), shows the seal
+  (`schema:additionalType`) and the stage subject (`lrmi:educationalAlignment`, TASK-076) read only:
+  no add, remove, visibility or picker controls, the text inputs read only, a note saying the module
+  computes the value, and the property hidden from the property selector. Only while the form's class
+  is `lrmi:LearningResource`: another item may use `schema:additionalType` by hand. Omeka builds the
+  fields client-side and rebuilds them on a template change, so the lock re-applies on every mutation
+  of `#properties` and on every class change. The server still decides: the writers overwrite the
+  values whatever the form sends.
+- **Tests.** `ReaSealTest` (missing, status), `ReaSealStateTest` (granted, missing, private values,
+  stale), `governanceModel.test.js` (`sealLine`), `derivedLock.test.js` (lock, idempotence, the click
+  guard, unlock on a class change) and `ModuleRuntimeTest` (the script for every role).

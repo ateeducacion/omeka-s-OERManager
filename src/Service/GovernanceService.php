@@ -11,6 +11,7 @@ use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\Governance\GovernanceFields;
 use OERManager\Service\Governance\LicenceStatus;
 use OERManager\Service\Governance\VocabEntries;
+use OERManager\Service\Seal\ReaSealState;
 
 /**
  * Reads and writes the five governance fields of RF-015, through the same
@@ -39,6 +40,8 @@ class GovernanceService
                     $values[GovernanceFields::LICENCE] ?? [],
                     $this->licenceVocab->uris()
                 ),
+                // TASK-085: the derived seal, read only; the apply answer carries it too.
+                'seal' => ReaSealState::of($item),
             ],
             $this->formOptions()
         );

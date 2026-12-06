@@ -1008,6 +1008,16 @@ return [
         'Rechazado', // @translate
         'Descartado', // @translate
         'Propuesto', // @translate
+        // TASK-085: the drawer's seal line, repainted after a governance save.
+        'Sin sello', // @translate
+        'Pendiente: se actualizará al guardar el REA o al recalcular los valores derivados.', // @translate
+        Service\Seal\ReaSeal::MISSING_LICENCE,
+        Service\Seal\ReaSeal::NOT_OPEN,
+        Service\Seal\ReaSeal::MISSING_CREATOR,
+        Service\Seal\ReaSeal::MISSING_RIGHTS_HOLDER,
+        // TASK-085: the notes of the derived fields on the item form (asset/js/derived-lock.js).
+        'Lo calcula el módulo a partir de la licencia, la autoría y el titular de derechos.', // @translate
+        'Lo calcula el módulo a partir de la materia (schema:about).', // @translate
     ],
     'translator' => [
         'translation_file_patterns' => [

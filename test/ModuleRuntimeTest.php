@@ -66,7 +66,7 @@ class ModuleRuntimeTest extends TestCase
         ));
         $this->assertTrue($acl->isAllowed('global_admin', $index, 'config'));
         $events = $this->createMock(\Laminas\EventManager\SharedEventManagerInterface::class);
-        $events->expects($this->exactly(20))->method("attach");
+        $events->expects($this->exactly(22))->method("attach");
         $module->attachListeners($events);
         $module->install($module->getServiceLocator());
         $this->assertIsArray($module->getConfig());
@@ -858,6 +858,18 @@ class ModuleRuntimeTest extends TestCase
         $view->vars['item'] = $this->itemRep(8);
         $this->governedModule('rea_proponente', [7])->lockGovernedVisibility((new Event())->setTarget($view));
         $this->assertSame([], $view->scripts);
+    }
+
+    public function testDerivedLockScriptIsAppendedForEveryone(): void
+    {
+        foreach (['rea_proponente', 'rea_curador', 'editor', 'global_admin'] as $role) {
+            $view = new \Laminas\View\Renderer\PhpRenderer();
+            ob_start();
+            $this->governedModule($role, [])->lockDerivedFields((new Event())->setTarget($view));
+            $this->assertSame('', ob_get_clean(), $role);
+            $this->assertSame(['OERManager/js/derived-lock.js'], $view->scripts, $role);
+            $this->assertSame(['module'], $view->scriptTypes, $role);
+        }
     }
 
     public function testLockScriptIsAppendedOnMediaEditOfAGovernedReaItem(): void

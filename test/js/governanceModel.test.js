@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPayload, validate, licenceState, rows } from '../../asset/js/core/governanceModel.js';
+import { buildPayload, validate, licenceState, rows, sealLine, SEAL_LABEL } from '../../asset/js/core/governanceModel.js';
 
 // The four tests below are verbatim from the task-10 brief: they pin the wire
 // shape the governance-apply endpoint (built in an earlier task) already
@@ -170,4 +170,22 @@ test('rows tolerates a governance payload with no values at all', () => {
     const result = rows({});
     assert.equal(result.length, 5);
     assert.ok(result.every((row) => row.missing === true));
+});
+
+test('sealLine: the seal, what is missing, or pending', () => {
+  assert.deepEqual(sealLine({ state: 'granted', reasons: [] }), { state: 'granted', text: SEAL_LABEL });
+  assert.equal(SEAL_LABEL, 'Recurso educativo abierto');
+  assert.deepEqual(
+    sealLine({ state: 'not_granted', reasons: ['falta la autoría pública', 'falta el titular de derechos público'] }),
+    { state: 'not_granted', text: 'Sin sello: falta la autoría pública; falta el titular de derechos público' },
+  );
+  assert.match(sealLine({ state: 'stale', reasons: [] }).text, /^Pendiente: /);
+  assert.equal(sealLine(null), null);
+  assert.equal(sealLine({}), null);
+});
+
+test('sealLine translates every UI piece but never the seal itself', () => {
+  const upper = (text) => text.toUpperCase();
+  assert.equal(sealLine({ state: 'granted' }, upper).text, SEAL_LABEL);
+  assert.equal(sealLine({ state: 'not_granted', reasons: ['falta x'] }, upper).text, 'SIN SELLO: FALTA X');
 });
