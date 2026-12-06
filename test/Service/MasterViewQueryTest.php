@@ -66,6 +66,21 @@ final class MasterViewQueryTest extends TestCase
         $this->assertArrayNotHasKey('property', $query->buildSearchParams(['ai_proposal' => ['ready']]));
     }
 
+    /** TASK-085: «Sello REA» con / sin sello, on the stored seal. */
+    public function testSealFilter(): void
+    {
+        $query = new MasterViewQuery($this->apiResolvingClass());
+        $row = static fn (string $type): array => [
+            'property' => 'schema:additionalType',
+            'type' => $type,
+            'text' => 'Recurso educativo abierto',
+        ];
+        $this->assertSame([$row('eq')], $query->buildSearchParams(['seal' => 'yes'])['property']);
+        $this->assertSame([$row('neq')], $query->buildSearchParams(['seal' => 'no'])['property']);
+        $this->assertArrayNotHasKey('property', $query->buildSearchParams(['seal' => 'bogus']));
+        $this->assertArrayNotHasKey('property', $query->buildSearchParams(['seal' => ['yes']]));
+    }
+
     public function testOnlyItemSetsWithLearningResourcesAreOffered(): void
     {
         $api = $this->createMock(ApiManager::class);

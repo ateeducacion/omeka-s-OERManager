@@ -80,6 +80,28 @@ class ColumnsTest extends TestCase
         }
     }
 
+    /** TASK-085: the seal icon sits in the licence cell, only when the row stores the seal. */
+    public function testLicenceCellCarriesTheSealIconWhenStored(): void
+    {
+        $seal = $this->createMock(ValueRepresentation::class);
+        $seal->method('type')->willReturn('literal');
+        $seal->method('isPublic')->willReturn(true);
+        $seal->method('value')->willReturn('Recurso educativo abierto');
+        $licence = $this->value(null, 'CC BY-SA 4.0');
+        $sealed = $this->item(['dcterms:license' => [$licence]]);
+        $sealed->method('values')->willReturn(['schema:additionalType' => ['values' => [$seal]]]);
+        $view = new PhpRenderer();
+        $html = (new Licence())->renderContent($view, $sealed, []);
+        $this->assertStringContainsString('CC BY-SA 4.0', $html);
+        $this->assertStringEndsWith('oer-manager/common/rea-seal-icon', $html);
+
+        $plain = $this->item(['dcterms:license' => [$licence]]);
+        $plain->method('values')->willReturn([]);
+        $view = new PhpRenderer();
+        $this->assertStringNotContainsString('rea-seal-icon', (string) (new Licence())->renderContent($view, $plain, []));
+        $this->assertSame([], $view->partials);
+    }
+
     public function testIntegrityCellsReportCompleteAndWarningCounts(): void
     {
         $view = new PhpRenderer();

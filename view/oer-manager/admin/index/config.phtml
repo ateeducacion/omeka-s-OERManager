@@ -26,11 +26,11 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager config');
 </div>
 <?php echo $this->form()->closeTag(); ?>
 
-<?php // TASK-076: a separate form, so it never mixes with the settings (ConfigPayload::write). ?>
-<form method="post" class="oer-resync-subjects"
-      action="<?php echo $this->escapeHtml($this->url('admin/oer-manager', ['action' => 'resync-subjects'])); ?>">
+<?php // TASK-076, TASK-085: a separate form, so it never mixes with the settings (ConfigPayload::write). ?>
+<form method="post" class="oer-resync-derived"
+      action="<?php echo $this->escapeHtml($this->url('admin/oer-manager', ['action' => 'resync-derived'])); ?>">
     <input type="hidden" name="csrf" value="<?php echo $this->escapeHtml((string) ($resyncCsrf ?? '')); ?>">
-    <h3><?php echo $translate('Materia derivada de los REA'); ?></h3>
-    <p><?php echo $translate('Recalcula la materia de etapa que se guarda en cada REA para la búsqueda pública. Hazlo tras instalar esta versión y tras cargar una versión nueva del currículo.'); ?></p>
-    <button type="submit" class="button"><?php echo $translate('Recalcular la materia derivada de los REA'); ?></button>
+    <h3><?php echo $translate('Valores derivados de los REA'); ?></h3>
+    <p><?php echo $translate('Recalcula los valores que se guardan en cada REA para la búsqueda pública: la materia de etapa y el sello «Recurso educativo abierto». Hazlo tras instalar esta versión y tras cargar una versión nueva del currículo.'); ?></p>
+    <button type="submit" class="button"><?php echo $translate('Recalcular los valores derivados de los REA (materia y sello)'); ?></button>
 </form>

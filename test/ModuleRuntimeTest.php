@@ -66,7 +66,7 @@ class ModuleRuntimeTest extends TestCase
         ));
         $this->assertTrue($acl->isAllowed('global_admin', $index, 'config'));
         $events = $this->createMock(\Laminas\EventManager\SharedEventManagerInterface::class);
-        $events->expects($this->exactly(19))->method("attach");
+        $events->expects($this->exactly(22))->method("attach");
         $module->attachListeners($events);
         $module->install($module->getServiceLocator());
         $this->assertIsArray($module->getConfig());
@@ -199,6 +199,14 @@ class ModuleRuntimeTest extends TestCase
         $this->assertSame(['Lista'], $this->chips(['ai_proposal' => 'ready'])['Propuesta IA']);
         $this->assertSame(['Sin propuesta'], $this->chips(['ai_proposal' => 'none'])['Propuesta IA']);
         $this->assertArrayNotHasKey('Propuesta IA', $this->chips(['ai_proposal' => 'bogus']));
+    }
+
+    /** TASK-085: «Sello REA» chip, only for the values the search applies. */
+    public function testSealChipShowsOnlyKnownValues(): void
+    {
+        $this->assertSame(['Con sello'], $this->chips(['seal' => 'yes'])['Sello REA']);
+        $this->assertSame(['Sin sello'], $this->chips(['seal' => 'no'])['Sello REA']);
+        $this->assertArrayNotHasKey('Sello REA', $this->chips(['seal' => 'bogus']));
     }
 
     /** TASK-070: an array where a single value is expected (`age[]=7`) makes no chip and no warning. */
@@ -647,6 +655,22 @@ class ModuleRuntimeTest extends TestCase
         $this->assertCount(1, $entity->getValues());
     }
 
+    /** TASK-085: the hydrated entity goes to the seal writer; a non-entity is ignored. */
+    public function testDeriveSealListenerHandsTheHydratedEntityToTheWriter(): void
+    {
+        $seen = [];
+        $writer = $this->createMock(\OERManager\Service\Seal\ReaSealWriter::class);
+        $writer->method('apply')->willReturnCallback(static function (object $entity) use (&$seen): bool {
+            $seen[] = $entity;
+            return false;
+        });
+        $module = $this->module([\OERManager\Service\Seal\ReaSealWriter::class => $writer]);
+        $entity = $this->entity(5, 'lrmi:LearningResource', [$this->valueEntity('dcterms:title', 'REA')]);
+        $module->deriveSeal((new Event())->setParam('entity', $entity));
+        $module->deriveSeal((new Event())->setParam('entity', 'not an entity'));
+        $this->assertSame([$entity], $seen);
+    }
+
     /**
      * «Cola (N)» (ADR-0023 §3): set on admin, non-AJAX pages for users who
      * hold the master view; nobody else pays the count.
@@ -842,6 +866,18 @@ class ModuleRuntimeTest extends TestCase
         $view->vars['item'] = $this->itemRep(8);
         $this->governedModule('rea_proponente', [7])->lockGovernedVisibility((new Event())->setTarget($view));
         $this->assertSame([], $view->scripts);
+    }
+
+    public function testDerivedLockScriptIsAppendedForEveryone(): void
+    {
+        foreach (['rea_proponente', 'rea_curador', 'editor', 'global_admin'] as $role) {
+            $view = new \Laminas\View\Renderer\PhpRenderer();
+            ob_start();
+            $this->governedModule($role, [])->lockDerivedFields((new Event())->setTarget($view));
+            $this->assertSame('', ob_get_clean(), $role);
+            $this->assertSame(['OERManager/js/derived-lock.js'], $view->scripts, $role);
+            $this->assertSame(['module'], $view->scriptTypes, $role);
+        }
     }
 
     public function testLockScriptIsAppendedOnMediaEditOfAGovernedReaItem(): void

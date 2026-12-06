@@ -21,7 +21,7 @@ if (PHP_SAPI !== 'cli') {
 
 require '/var/www/html/bootstrap.php';
 
-use OERManager\Job\ResyncDerivedSubjects;
+use OERManager\Job\ResyncDerivedValues;
 use OERManager\Service\Curriculum\CurModel;
 use OERManager\Service\Curriculum\DerivedSubjectWriter;
 use OERManager\Service\RecatalogService;
@@ -147,7 +147,7 @@ try {
     }
     $check($refused, 'the API refuses an update of a REA lacking a required field');
     curClear($services, $email);
-    $wrote = ResyncDerivedSubjects::write($services->get('Omeka\EntityManager'), $writer, $stale);
+    $wrote = ResyncDerivedValues::write($services->get('Omeka\EntityManager'), [$writer], $stale);
     $check($wrote && [$maths] === $derived($stale), 'the job write repairs it anyway');
 
     // 8. Job: run twice; the second run changes nothing; o:modified of an up-to-date REA does not move.
@@ -155,14 +155,14 @@ try {
     $before = $api->read('items', $viaApi)->getContent()->modified();
     $runJob = static function () use ($services, $api, $writer, $classId): array {
         $reaClass = $classId('lrmi:LearningResource');
-        return ResyncDerivedSubjects::run(
+        return ResyncDerivedValues::run(
             static fn (): array => array_map('intval', array_values($api->search('items', [
                 'resource_class_id' => $reaClass,
                 'return_scalar' => 'id',
             ])->getContent())),
             static fn (int $id): ?object => $services->get('Omeka\EntityManager')->find(\Omeka\Entity\Item::class, $id),
-            $writer,
-            static fn (int $id): bool => ResyncDerivedSubjects::write($services->get('Omeka\EntityManager'), $writer, $id),
+            [$writer],
+            static fn (int $id): bool => ResyncDerivedValues::write($services->get('Omeka\EntityManager'), [$writer], $id),
             static fn (): bool => false,
             static function (int $id, \Throwable $e): void {
                 printf("  job error on #%d: %s\n", $id, $e->getMessage());

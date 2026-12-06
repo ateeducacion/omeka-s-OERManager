@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Service\Curriculum;
 
+use OERManager\Service\DerivedValueWriter;
 use OERManager\Service\MasterViewQuery;
 use OERManager\Service\Workflow\StatusGuard;
 
@@ -20,7 +21,7 @@ use OERManager\Service\Workflow\StatusGuard;
  * Entities are duck-typed so the host tests can use doubles. Not final so
  * the resync job's test can stand it in.
  */
-class DerivedSubjectWriter
+class DerivedSubjectWriter implements DerivedValueWriter
 {
     public const TERM = 'lrmi:educationalAlignment';
     public const SOURCE_TERM = 'schema:about';
@@ -55,6 +56,11 @@ class DerivedSubjectWriter
             $ids[] = null === $target ? null : (int) $target->getId();
         }
         return $ids;
+    }
+
+    public function inSync(object $entity): bool
+    {
+        return SubjectDerivation::matches($this->storedIds($entity), $this->derivedIds($entity));
     }
 
     public function apply(object $entity): bool

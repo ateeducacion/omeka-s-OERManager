@@ -1,4 +1,4 @@
-import { TERMS, buildPayload, validate, rows } from '../core/governanceModel.js';
+import { TERMS, buildPayload, validate, rows, sealLine } from '../core/governanceModel.js';
 import { messageFor } from '../core/messages.js';
 import { GOVERNANCE_SLOT } from './drawerDetails.js';
 import { refreshIntegrity } from './panelIntegrity.js';
@@ -270,6 +270,29 @@ function renderReadRows(section, governanceAnswer) {
 }
 
 /**
+ * TASK-085: the seal line after a save, from the answer's `seal` (the server
+ * derived it in the same flush). Same text as the phtml, via `sealLine()`.
+ */
+function renderSeal(section, seal) {
+    const line = sealLine(seal, (text) => Omeka.jsTranslate(text));
+    // The header's icon follows what is stored, as the public site shows it.
+    const panel = section.closest('.oer-detail-panel');
+    const icon = panel ? panel.querySelector('.oer-panel-meta .oer-seal-icon') : null;
+    if (icon && seal) {
+        icon.hidden = !seal.stored;
+    }
+    const el = section.querySelector('.oer-seal');
+    if (!line || !el) {
+        return;
+    }
+    el.dataset.state = line.state;
+    const text = el.querySelector('.oer-seal-text');
+    if (text) {
+        text.textContent = line.text;
+    }
+}
+
+/**
  * The row's Licence cell in the master table (`ColumnType\Licence`, class
  * `oerLicence` — `.column-oerLicence`), same markup convention
  * `GovernanceValue::renderContent()` renders server-side and `ui/visibility.js`'s
@@ -299,6 +322,36 @@ function updateLicenceCell(itemId, governanceAnswer) {
     }
     mark.className = licenceRow.missing ? 'oer-value-missing' : 'oer-value';
     mark.textContent = licenceRow.missing ? Omeka.jsTranslate(licenceRow.missingText) : licenceRow.text;
+    updateSealIcon(cell, governanceAnswer.seal);
+}
+
+/**
+ * TASK-085: the seal icon of the row's Licence cell (`ColumnType\Licence`),
+ * after a save, from the answer's `seal.stored`. The server renders it from
+ * `common/rea-seal-icon.phtml`; a row that had none gets a copy of the
+ * drawer header's icon (same partial), without its label.
+ */
+function updateSealIcon(cell, seal) {
+    if (!seal) {
+        return;
+    }
+    let icon = cell.querySelector('.oer-seal-icon');
+    if (!icon && seal.stored) {
+        const source = document.querySelector('.oer-detail-panel .oer-panel-meta .oer-seal-icon');
+        if (!source) {
+            return;
+        }
+        icon = source.cloneNode(true);
+        icon.classList.remove('oer-seal-icon-labelled');
+        icon.querySelectorAll('.oer-seal-icon-text').forEach((text) => text.remove());
+        icon.setAttribute('role', 'img');
+        icon.setAttribute('aria-label', icon.getAttribute('title') || '');
+        cell.appendChild(document.createTextNode(' '));
+        cell.appendChild(icon);
+    }
+    if (icon) {
+        icon.hidden = !seal.stored;
+    }
 }
 
 /**
@@ -384,6 +437,7 @@ function mountSection(section) {
                 const itemId = governance.id;
                 const csrf = governance.csrf;
                 renderReadRows(section, response);
+                renderSeal(section, response.seal);
                 updateLicenceCell(itemId, response);
                 // TASK-065 (spec A6): the server places and words the issues;
                 // only the integrity pieces of the panel are swapped.

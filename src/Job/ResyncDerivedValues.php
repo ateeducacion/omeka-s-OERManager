@@ -5,26 +5,28 @@ declare(strict_types=1);
 namespace OERManager\Job;
 
 use OERManager\Service\Curriculum\DerivedSubjectWriter;
-use OERManager\Service\Curriculum\SubjectDerivation;
+use OERManager\Service\DerivedValueWriter;
 use OERManager\Service\MasterViewQuery;
+use OERManager\Service\Seal\ReaSealWriter;
 use Omeka\Job\AbstractJob;
 
 /**
- * TASK-076: recomputes the derived stage subject of every REA and writes only
- * those that differ, so a second run changes nothing. It writes the derived
- * values on the managed entity and flushes, not through the API (final
- * review): an API update would also validate the REA against its template,
- * so a REA lacking a required field could never be repaired, and a refused
- * update would still flush the derived values it had removed. The write is
- * derived-only (no curation dimension, ADR-0002/0015), by a global
- * administrator; `o:modified` does not move. Run after deploying TASK-076
- * and after each curriculum release (a MateriaCurso may change its
- * cur:materia). Launched by a global administrator from the configuration page.
+ * Recomputes every derived value of every REA and writes only the REA that
+ * differ, so a second run changes nothing: the stage subject (TASK-076) and
+ * the REA seal (TASK-085). It writes on the managed entity and flushes, not
+ * through the API (TASK-076 final review): an API update would also validate
+ * the REA against its template, so a REA lacking a required field could
+ * never be repaired, and a refused update would still flush the derived
+ * values it had removed. The write is derived-only (no curation dimension,
+ * ADR-0002/0015), by a global administrator; `o:modified` does not move.
+ * Run after deploying, after each curriculum release (a MateriaCurso may
+ * change its cur:materia) and after changing the seal's label. Launched by a
+ * global administrator from the configuration page.
  *
  * Does not clear the EntityManager, for the reason GovernanceBatchJob gives:
  * clearing detaches the job's owner; about 12 KB per item, some 35 MB for 3 000 REA.
  */
-class ResyncDerivedSubjects extends AbstractJob
+class ResyncDerivedValues extends AbstractJob
 {
     public function perform(): void
     {
@@ -34,10 +36,10 @@ class ResyncDerivedSubjects extends AbstractJob
         $logger = $services->get('Omeka\Logger');
         $classId = $services->get(MasterViewQuery::class)->buildSearchParams([])['resource_class_id'] ?? null;
         if (null === $classId) {
-            $logger->warn('OERManager resync derived subjects: no lrmi:LearningResource class, nothing to do.');
+            $logger->warn('OERManager resync derived values: no lrmi:LearningResource class, nothing to do.');
             return;
         }
-        $writer = $services->get(DerivedSubjectWriter::class);
+        $writers = [$services->get(DerivedSubjectWriter::class), $services->get(ReaSealWriter::class)];
         $result = self::run(
             // No governed key on purpose: derivation is catalogue-wide (ADR-0026 ruling R7).
             static fn (): array => array_map('intval', array_values($api->search('items', [
@@ -45,15 +47,15 @@ class ResyncDerivedSubjects extends AbstractJob
                 'return_scalar' => 'id',
             ])->getContent())),
             static fn (int $id): ?object => $entityManager->find(\Omeka\Entity\Item::class, $id),
-            $writer,
-            static fn (int $id): bool => self::write($entityManager, $writer, $id),
+            $writers,
+            static fn (int $id): bool => self::write($entityManager, $writers, $id),
             fn (): bool => $this->shouldStop(),
             static function (int $id, \Throwable $e) use ($logger): void {
-                $logger->err(sprintf('OERManager resync derived subjects: item %d: %s', $id, $e->getMessage()));
+                $logger->err(sprintf('OERManager resync derived values: item %d: %s', $id, $e->getMessage()));
             }
         );
         $logger->info(sprintf(
-            'OERManager resync derived subjects: %d REA examined, %d changed, %d failed.',
+            'OERManager resync derived values: %d REA examined, %d changed, %d failed.',
             $result['examined'],
             $result['changed'],
             $result['failed']
@@ -61,24 +63,33 @@ class ResyncDerivedSubjects extends AbstractJob
     }
 
     /**
-     * Writes the derived values of one REA on its managed entity; flushes only
-     * when the writer changed something. True when it wrote.
+     * Applies every writer to one REA's managed entity, then flushes once if
+     * any of them changed something. True when it wrote.
      *
      * @param object $entityManager the Doctrine EntityManager (find, flush)
+     * @param list<DerivedValueWriter> $writers
      */
-    public static function write(object $entityManager, DerivedSubjectWriter $writer, int $id): bool
+    public static function write(object $entityManager, array $writers, int $id): bool
     {
         $item = $entityManager->find(\Omeka\Entity\Item::class, $id);
-        if (null === $item || !$writer->apply($item)) {
+        if (null === $item) {
             return false;
         }
-        $entityManager->flush();
-        return true;
+        $changed = false;
+        foreach ($writers as $writer) {
+            // Every writer runs: no short-circuit once one has changed something.
+            $changed = $writer->apply($item) || $changed;
+        }
+        if ($changed) {
+            $entityManager->flush();
+        }
+        return $changed;
     }
 
     /**
      * @param callable():list<int> $ids
      * @param callable(int):?object $entity
+     * @param list<DerivedValueWriter> $writers
      * @param callable(int):bool $update true when it wrote
      * @param callable():bool $shouldStop
      * @param (callable(int, \Throwable):void)|null $onError
@@ -87,7 +98,7 @@ class ResyncDerivedSubjects extends AbstractJob
     public static function run(
         callable $ids,
         callable $entity,
-        DerivedSubjectWriter $writer,
+        array $writers,
         callable $update,
         callable $shouldStop,
         ?callable $onError = null
@@ -102,7 +113,7 @@ class ResyncDerivedSubjects extends AbstractJob
                 continue;
             }
             $result['examined']++;
-            if (SubjectDerivation::matches($writer->storedIds($item), $writer->derivedIds($item))) {
+            if (self::allInSync($writers, $item)) {
                 continue;
             }
             try {
@@ -117,5 +128,16 @@ class ResyncDerivedSubjects extends AbstractJob
             }
         }
         return $result;
+    }
+
+    /** @param list<DerivedValueWriter> $writers */
+    private static function allInSync(array $writers, object $item): bool
+    {
+        foreach ($writers as $writer) {
+            if (!$writer->inSync($item)) {
+                return false;
+            }
+        }
+        return true;
     }
 }

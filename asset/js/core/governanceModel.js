@@ -253,3 +253,32 @@ export function rows(governance) {
         return row;
     });
 }
+
+/** TASK-085: the seal's value, as stored (ReaSeal::LABEL). Data, not a UI string: never translated. */
+export const SEAL_LABEL = 'Recurso educativo abierto';
+
+/**
+ * The drawer's seal line, from the `seal` that GovernanceService::read()
+ * returns (`ReaSealState::of`). Mirrors `drawer-details.phtml`, so the
+ * repaint after a save shows what the server render would.
+ *
+ * @param {{state?: string, reasons?: string[]}|null|undefined} seal
+ * @param {(text: string) => string} translate
+ * @returns {{state: string, text: string}|null} null when there is no seal data
+ */
+export function sealLine(seal, translate = (text) => text) {
+    if (!seal || !seal.state) {
+        return null;
+    }
+    if (seal.state === 'granted') {
+        return { state: seal.state, text: SEAL_LABEL };
+    }
+    if (seal.state === 'stale') {
+        return {
+            state: seal.state,
+            text: translate('Pendiente: se actualizará al guardar el REA o al recalcular los valores derivados.'),
+        };
+    }
+    const reasons = (seal.reasons || []).map(translate).join('; ');
+    return { state: seal.state, text: reasons === '' ? translate('Sin sello') : `${translate('Sin sello')}: ${reasons}` };
+}

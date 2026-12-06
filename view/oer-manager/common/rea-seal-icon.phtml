@@ -1,0 +1,32 @@
+<?php
+/**
+ * TASK-085: the REA seal as an icon (a rosette with a check). The master
+ * table's row and the drawer's header paint it, so the mark lives in one
+ * place. Shape, not only colour (ADR-0014 rule 3): the rosette is the mark;
+ * the colour comes from the host's tokens (`--oer-ok`). The accessible name
+ * and the tooltip are the seal's own label (ReaSeal::LABEL), as the public
+ * site shows it.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var bool|null $withLabel also print the label next to the icon (drawer header)
+ * @var bool|null $hidden render it hidden; the drawer shows it after a governance save
+ */
+use OERManager\Service\Seal\ReaSeal;
+
+$escape = $this->plugin('escapeHtml');
+$label = ReaSeal::LABEL;
+$withLabel = !empty($withLabel);
+?>
+<span class="oer-seal-icon<?php echo $withLabel ? ' oer-seal-icon-labelled' : ''; ?>"
+      title="<?php echo $escape($label); ?>"
+      <?php echo $withLabel ? '' : 'role="img" aria-label="' . $escape($label) . '"'; ?>
+      <?php echo empty($hidden) ? '' : 'hidden'; ?>>
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" focusable="false">
+        <path d="M8.2 14.2 6.5 22l5.5-2.8 5.5 2.8-1.7-7.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+        <circle cx="12" cy="9" r="7" fill="currentColor"/>
+        <path d="m8.9 9.1 2.1 2.1 4.2-4.3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+    <?php if ($withLabel): ?>
+    <span class="oer-seal-icon-text"><?php echo $escape($label); ?></span>
+    <?php endif; ?>
+</span>

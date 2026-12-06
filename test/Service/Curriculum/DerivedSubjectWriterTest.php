@@ -213,6 +213,17 @@ final class DerivedSubjectWriterTest extends TestCase
         }
     }
 
+    /** TASK-085: the resync job asks every DerivedValueWriter whether it is in sync. */
+    public function testInSyncAgreesWithApply(): void
+    {
+        $this->assertInstanceOf(\OERManager\Service\DerivedValueWriter::class, $this->writer());
+        $maths = $this->resource(30, 'cur:Materia', 'Matemáticas (ESO)');
+        $rea = $this->rea([$this->value('schema:about', $this->materiaCurso(101, $maths))]);
+        $this->assertFalse($this->writer()->inSync($rea));
+        $this->assertTrue($this->writer()->apply($rea));
+        $this->assertTrue($this->writer()->inSync($rea));
+    }
+
     public function testApplyReplacesHandWrittenAndStaleValues(): void
     {
         $maths = $this->resource(30, 'cur:Materia', 'Matemáticas (ESO)');

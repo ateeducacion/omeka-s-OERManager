@@ -51,6 +51,7 @@ use OERManager\Service\Governance\GovernanceFields;
 use OERManager\Service\Governance\IntegrityPolicy;
 use OERManager\Service\Governance\LicenceStatus;
 use OERManager\Service\Governance\ValueText;
+use OERManager\Service\Seal\ReaSeal;
 use OERManager\Service\PanelAreas;
 use OERManager\Service\PanelIssues;
 use OERManager\Service\Workflow\WorkflowStatus;
@@ -246,6 +247,15 @@ $recatalogAttr = $escape((string) json_encode(
             <span class="oer-panel-visibility">
                 <?php echo $escape($identity['isPublic'] ? $translate('Público') : $translate('Privado')); ?>
             </span>
+            <?php
+            // TASK-085: the stored seal, what the public site shows. Always
+            // rendered (hidden when absent) so governance.js can toggle it
+            // after a save, from the apply answer's `seal.stored`.
+            echo $this->partial('oer-manager/common/rea-seal-icon', [
+                'withLabel' => true,
+                'hidden' => empty($governance['seal']['stored']),
+            ]);
+            ?>
             <?php
             // Veredicto: solo cuando NO hay banda. Dos estados con glifo propio
             // además de color (ADR-0014 §3), porque «no se pudo comprobar» y «se
@@ -600,6 +610,27 @@ $recatalogAttr = $escape((string) json_encode(
             </dd>
             <?php endforeach; ?>
         </dl>
+
+        <?php
+        // TASK-085: the derived seal, read only (no control: the module sets
+        // it on every save). Mirrors `sealLine()` in core/governanceModel.js,
+        // which repaints it after a save from the apply answer's `seal`.
+        $seal = $governance['seal'] ?? null;
+        if (null !== $seal):
+            if (ReaSeal::GRANTED === $seal['state']) {
+                $sealText = ReaSeal::LABEL;
+            } elseif (ReaSeal::STALE === $seal['state']) {
+                $sealText = $translate('Pendiente: se actualizará al guardar el REA o al recalcular los valores derivados.'); // @translate
+            } else {
+                $sealReasons = implode('; ', array_map($translate, $seal['reasons']));
+                $sealText = $translate('Sin sello') . ('' === $sealReasons ? '' : ': ' . $sealReasons); // @translate
+            }
+            ?>
+        <p class="oer-seal" data-state="<?php echo $escape($seal['state']); ?>">
+            <span class="oer-seal-label"><?php echo $escape($translate('Sello REA')); // @translate ?>:</span>
+            <span class="oer-seal-text"><?php echo $escape($sealText); ?></span>
+        </p>
+        <?php endif; ?>
 
         <?php foreach (($governance['notices'] ?? []) as $notice): ?>
         <p class="oer-governance-notice"><?php echo $escape($translate($notice)); ?></p>

@@ -193,6 +193,13 @@ class Module extends AbstractModule implements InitProviderInterface
             'api.hydrate.post',
             [$this, 'deriveSubject']
         );
+        // TASK-085: the REA seal derived from licence, creator and rights
+        // holder, on the same hydrated entity and in the same flush.
+        $sharedEventManager->attach(
+            'Omeka\Api\Adapter\ItemAdapter',
+            'api.hydrate.post',
+            [$this, 'deriveSeal']
+        );
         // ADR-0026 layer 2: the write policy for every role, before hydration
         // (original state) and before deletion.
         foreach (['Omeka\Api\Adapter\ItemAdapter', 'Omeka\Api\Adapter\MediaAdapter'] as $adapter) {
@@ -237,6 +244,8 @@ class Module extends AbstractModule implements InitProviderInterface
         );
         foreach (['view.add.before', 'view.edit.before'] as $eventName) {
             $sharedEventManager->attach('Omeka\Controller\Admin\Item', $eventName, [$this, 'lockGovernedVisibility']);
+            // TASK-085: derived values (seal, stage subject) are read only on the form.
+            $sharedEventManager->attach('Omeka\Controller\Admin\Item', $eventName, [$this, 'lockDerivedFields']);
         }
         $sharedEventManager->attach(
             'Omeka\Controller\Admin\Media',
@@ -322,6 +331,18 @@ class Module extends AbstractModule implements InitProviderInterface
         }
     }
 
+    /**
+     * TASK-085: item add/edit form. For everyone, global_admin included: no
+     * one may set a derived value by hand, the module rewrites it on every
+     * save. The script locks the fields only while the form's class is
+     * lrmi:LearningResource, so the class can change on the form itself.
+     */
+    public function lockDerivedFields(Event $event): void
+    {
+        $view = $event->getTarget();
+        $view->headScript()->appendFile($view->assetUrl('js/derived-lock.js', 'OERManager'), 'module');
+    }
+
     /** Batch edit form: governed REA of the selection are skipped and logged. */
     public function addBatchNotice(Event $event): void
     {
@@ -388,6 +409,7 @@ class Module extends AbstractModule implements InitProviderInterface
         'status' => 'Estado', // @translate
         'age' => 'Antigüedad', // @translate
         'ai_proposal' => 'Propuesta IA', // @translate
+        'seal' => 'Sello REA', // @translate
     ];
 
     /** Filtros cuyo valor es el id de un item-término: se muestra su título. */
@@ -403,6 +425,8 @@ class Module extends AbstractModule implements InitProviderInterface
         ],
         'proposed' => ['1' => 'Sí'], // @translate
         'ai_proposal' => ['ready' => 'Lista', 'none' => 'Sin propuesta'], // @translate
+        // TASK-085: MasterViewQuery::SEAL_FILTERS.
+        'seal' => ['yes' => 'Con sello', 'no' => 'Sin sello'], // @translate
         'status' => [
             'queue' => 'En cola', // @translate
             'draft' => 'Borrador', // @translate
@@ -465,8 +489,8 @@ class Module extends AbstractModule implements InitProviderInterface
             if ('' === $value) {
                 continue;
             }
-            // TASK-011: an unknown value filters nothing, so it gets no chip.
-            if ('ai_proposal' === $key && !isset(self::FILTER_VALUE_LABELS['ai_proposal'][$value])) {
+            // TASK-011, TASK-085: an unknown value filters nothing, so it gets no chip.
+            if (in_array($key, ['ai_proposal', 'seal'], true) && !isset(self::FILTER_VALUE_LABELS[$key][$value])) {
                 continue;
             }
             if ('age' === $key) {
@@ -710,6 +734,23 @@ class Module extends AbstractModule implements InitProviderInterface
             return;
         }
         $this->getServiceLocator()->get(Service\Curriculum\DerivedSubjectWriter::class)->apply($entity);
+    }
+
+    /**
+     * TASK-085: rewrites the REA seal (`schema:additionalType`) from the
+     * REA's licence, creator and rights holder (ReaSealWriter). Never an error.
+     */
+    public function deriveSeal(Event $event): void
+    {
+        $entity = $event->getParam('entity');
+        if (
+            !is_object($entity)
+            || !method_exists($entity, 'getValues')
+            || !method_exists($entity, 'getResourceClass')
+        ) {
+            return;
+        }
+        $this->getServiceLocator()->get(Service\Seal\ReaSealWriter::class)->apply($entity);
     }
 
     /**
