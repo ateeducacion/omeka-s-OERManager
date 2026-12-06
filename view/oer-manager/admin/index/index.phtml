@@ -230,10 +230,6 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
                         <?php if (\OERManager\Service\Ai\StoredProposal::anyMarked($proposalTexts)): ?>
                         <li><span class="oer-ai-badge" title="<?php echo $escape($translate('Tiene una propuesta de IA pendiente de revisar')); ?>"><?php echo $translate('IA'); ?></span></li>
                         <?php endif; ?>
-                        <?php // TASK-085: the stored seal, from the values the row already holds. ?>
-                        <?php if (\OERManager\Service\Seal\ReaSealState::stored($item)): ?>
-                        <li><?php echo $this->partial('oer-manager/common/rea-seal-icon'); ?></li>
-                        <?php endif; ?>
                         <li><?php echo $item->link('', 'edit', ['class' => 'o-icon-edit', 'title' => $translate('Editar')]); ?></li>
                     </ul>
                 </div>

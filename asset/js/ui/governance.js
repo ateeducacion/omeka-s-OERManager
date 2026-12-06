@@ -322,6 +322,36 @@ function updateLicenceCell(itemId, governanceAnswer) {
     }
     mark.className = licenceRow.missing ? 'oer-value-missing' : 'oer-value';
     mark.textContent = licenceRow.missing ? Omeka.jsTranslate(licenceRow.missingText) : licenceRow.text;
+    updateSealIcon(cell, governanceAnswer.seal);
+}
+
+/**
+ * TASK-085: the seal icon of the row's Licence cell (`ColumnType\Licence`),
+ * after a save, from the answer's `seal.stored`. The server renders it from
+ * `common/rea-seal-icon.phtml`; a row that had none gets a copy of the
+ * drawer header's icon (same partial), without its label.
+ */
+function updateSealIcon(cell, seal) {
+    if (!seal) {
+        return;
+    }
+    let icon = cell.querySelector('.oer-seal-icon');
+    if (!icon && seal.stored) {
+        const source = document.querySelector('.oer-detail-panel .oer-panel-meta .oer-seal-icon');
+        if (!source) {
+            return;
+        }
+        icon = source.cloneNode(true);
+        icon.classList.remove('oer-seal-icon-labelled');
+        icon.querySelectorAll('.oer-seal-icon-text').forEach((text) => text.remove());
+        icon.setAttribute('role', 'img');
+        icon.setAttribute('aria-label', icon.getAttribute('title') || '');
+        cell.appendChild(document.createTextNode(' '));
+        cell.appendChild(icon);
+    }
+    if (icon) {
+        icon.hidden = !seal.stored;
+    }
 }
 
 /**

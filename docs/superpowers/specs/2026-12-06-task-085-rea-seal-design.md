@@ -217,3 +217,8 @@ native item form from offering the field as editable, so that only the module se
 - **Tests.** `ReaSealStateTest` (stored), `MasterViewQueryTest` (the filter), `ModuleRuntimeTest` (the
   chip). Checked read only on the dev instance: of 74 REA, «con sello» returns the one that has it and
   «sin sello» the other 73.
+- **Update (owner, same day): the table's icon lives in the Licence column.** The seal is derived
+  mainly from the licence, so `ColumnType\Licence` appends the icon to its cell when the row stores the
+  seal, instead of the row's title actions. The Licence column is one of the table's default columns.
+  After a governance save, `governance.js` shows or hides the icon in that cell with the licence it
+  repaints. If a curator removes the column, the table shows no icon; the drawer and the filter still do.
