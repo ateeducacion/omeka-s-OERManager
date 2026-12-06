@@ -18,7 +18,24 @@ use OERManager\Service\Governance\IntegrityPolicy;
  */
 final class ReaSealState
 {
-    /** @return array{state:string, reasons:list<string>} state is ReaSeal::GRANTED, NOT_GRANTED or STALE */
+    /**
+     * True when the REA stores exactly the seal, public: what the public site
+     * shows and filters. The master table's icon reads it from the values the
+     * row already holds, with no query per row.
+     */
+    public static function stored(object $item): bool
+    {
+        $texts = [];
+        foreach ($item->values()[ReaSeal::TERM]['values'] ?? [] as $value) {
+            $texts[] = 'literal' === $value->type() && $value->isPublic() ? (string) $value->value() : null;
+        }
+        return [ReaSeal::LABEL] === $texts;
+    }
+
+    /**
+     * @return array{state:string, reasons:list<string>, stored:bool} state is
+     *     ReaSeal::GRANTED, NOT_GRANTED or STALE; stored is what stored() says
+     */
     public static function of(object $item): array
     {
         $licences = [];
@@ -44,9 +61,11 @@ final class ReaSealState
             }
         }
         $missing = ReaSeal::missing($licences, $hasCreator, $hasRightsHolder);
+        $isStored = [ReaSeal::LABEL] === $stored;
         return [
-            'state' => ReaSeal::status($missing, [ReaSeal::LABEL] === $stored),
+            'state' => ReaSeal::status($missing, $isStored),
             'reasons' => $missing,
+            'stored' => $isStored,
         ];
     }
 

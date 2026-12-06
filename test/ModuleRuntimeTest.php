@@ -201,6 +201,14 @@ class ModuleRuntimeTest extends TestCase
         $this->assertArrayNotHasKey('Propuesta IA', $this->chips(['ai_proposal' => 'bogus']));
     }
 
+    /** TASK-085: «Sello REA» chip, only for the values the search applies. */
+    public function testSealChipShowsOnlyKnownValues(): void
+    {
+        $this->assertSame(['Con sello'], $this->chips(['seal' => 'yes'])['Sello REA']);
+        $this->assertSame(['Sin sello'], $this->chips(['seal' => 'no'])['Sello REA']);
+        $this->assertArrayNotHasKey('Sello REA', $this->chips(['seal' => 'bogus']));
+    }
+
     /** TASK-070: an array where a single value is expected (`age[]=7`) makes no chip and no warning. */
     public function testArrayValuedFiltersMakeNoChip(): void
     {

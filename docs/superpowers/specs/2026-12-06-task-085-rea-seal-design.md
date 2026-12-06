@@ -200,3 +200,20 @@ native item form from offering the field as editable, so that only the module se
 - **Tests.** `ReaSealTest` (missing, status), `ReaSealStateTest` (granted, missing, private values,
   stale), `governanceModel.test.js` (`sealLine`), `derivedLock.test.js` (lock, idempotence, the click
   guard, unlock on a class change) and `ModuleRuntimeTest` (the script for every role).
+
+## Addendum 2 (2026-12-06, asked by the owner): the seal icon and the seal filter
+
+- **Icon.** `view/oer-manager/common/rea-seal-icon.phtml` draws the seal as an inline SVG rosette with a
+  check, in the `--oer-ok` colour, named and titled with the seal's label. The master table shows it in
+  the row's actions, next to the workflow and AI badges, when the row stores the seal
+  (`ReaSealState::stored()`, from the values the row already holds: no query per row). The drawer's
+  header shows it with the label; it is always rendered, hidden when absent, and `governance.js`
+  toggles it after a save from the answer's `seal.stored`. The icon follows what is stored, as the
+  public site shows it; the «Sello REA» line keeps saying what is missing or pending.
+- **Filter.** The module's advanced search has «Sello REA»: con sello (`eq`) or sin sello (`neq`, which
+  includes a REA with no `schema:additionalType`) on `schema:additionalType` = the label
+  (`MasterViewQuery::SEAL_FILTERS`). It has its chip («Con sello», «Sin sello»; an unknown value makes
+  none) and travels hidden through the quick filter bar like the other advanced filters.
+- **Tests.** `ReaSealStateTest` (stored), `MasterViewQueryTest` (the filter), `ModuleRuntimeTest` (the
+  chip). Checked read only on the dev instance: of 74 REA, «con sello» returns the one that has it and
+  «sin sello» the other 73.

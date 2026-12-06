@@ -275,6 +275,12 @@ function renderReadRows(section, governanceAnswer) {
  */
 function renderSeal(section, seal) {
     const line = sealLine(seal, (text) => Omeka.jsTranslate(text));
+    // The header's icon follows what is stored, as the public site shows it.
+    const panel = section.closest('.oer-detail-panel');
+    const icon = panel ? panel.querySelector('.oer-panel-meta .oer-seal-icon') : null;
+    if (icon && seal) {
+        icon.hidden = !seal.stored;
+    }
     const el = section.querySelector('.oer-seal');
     if (!line || !el) {
         return;

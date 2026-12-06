@@ -5,6 +5,7 @@ namespace OERManager\Service;
 use OERManager\ColumnType\AlignmentStatus;
 use OERManager\Service\Ai\StoredProposal;
 use OERManager\Service\Governance\IntegrityPolicy;
+use OERManager\Service\Seal\ReaSeal;
 use OERManager\Service\Workflow\WorkflowStatus;
 use Omeka\Api\Manager as ApiManager;
 
@@ -41,6 +42,13 @@ class MasterViewQuery
 
     /** «Propuesta IA» (TASK-011): native search on the stored proposal's marker. */
     public const AI_PROPOSAL_FILTERS = ['ready' => 'sw', 'none' => 'nsw'];
+
+    /**
+     * «Sello REA» (TASK-085): native search on the stored seal. `neq` matches
+     * a REA with no value equal to the label, so «sin sello» includes a REA
+     * with no `schema:additionalType` at all.
+     */
+    public const SEAL_FILTERS = ['yes' => 'eq', 'no' => 'neq'];
 
     /** Filtros que apuntan a un item-término del currículo, y su property (ADR-0004). */
     public const RESOURCE_FILTERS = [
@@ -217,6 +225,15 @@ class MasterViewQuery
         $aiProposal = $query['ai_proposal'] ?? null;
         if (is_string($aiProposal) && isset(self::AI_PROPOSAL_FILTERS[$aiProposal])) {
             $params['property'][] = StoredProposal::searchRow(self::AI_PROPOSAL_FILTERS[$aiProposal]);
+        }
+
+        $seal = $query['seal'] ?? null;
+        if (is_string($seal) && isset(self::SEAL_FILTERS[$seal])) {
+            $params['property'][] = [
+                'property' => ReaSeal::TERM,
+                'type' => self::SEAL_FILTERS[$seal],
+                'text' => ReaSeal::LABEL,
+            ];
         }
 
         $this->addAlignmentFilter($params, $query['alignment'] ?? '');

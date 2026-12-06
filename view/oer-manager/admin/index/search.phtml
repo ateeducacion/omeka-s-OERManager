@@ -244,6 +244,21 @@ $curricular = [
         </div>
     </div>
 
+    <?php // TASK-085: the derived REA seal (MasterViewQuery::SEAL_FILTERS). ?>
+    <?php $currentSeal = is_scalar($query['seal'] ?? '') ? (string) ($query['seal'] ?? '') : ''; ?>
+    <div class="field">
+        <div class="field-meta">
+            <label for="oer-search-seal"><?php echo $translate('Sello REA'); ?></label>
+        </div>
+        <div class="inputs">
+            <select id="oer-search-seal" name="seal">
+                <option value=""><?php echo $translate('Con o sin sello'); ?></option>
+                <option value="yes" <?php echo 'yes' === $currentSeal ? 'selected' : ''; ?>><?php echo $translate('Con sello «Recurso educativo abierto»'); ?></option>
+                <option value="no" <?php echo 'no' === $currentSeal ? 'selected' : ''; ?>><?php echo $translate('Sin sello'); ?></option>
+            </select>
+        </div>
+    </div>
+
     <div class="field">
         <div class="field-meta">
             <span class="label"><?php echo $translate('Gobernanza'); ?></span>

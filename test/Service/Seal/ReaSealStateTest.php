@@ -89,7 +89,10 @@ final class ReaSealStateTest extends TestCase
     public function testGrantedWhenItQualifiesAndStoresTheSeal(): void
     {
         $values = self::complete() + [ReaSeal::TERM => [self::value('literal', ReaSeal::LABEL)]];
-        $this->assertSame(['state' => ReaSeal::GRANTED, 'reasons' => []], ReaSealState::of(self::item($values)));
+        $this->assertSame(
+            ['state' => ReaSeal::GRANTED, 'reasons' => [], 'stored' => true],
+            ReaSealState::of(self::item($values))
+        );
     }
 
     public function testNotGrantedSaysWhatIsMissing(): void
@@ -97,7 +100,7 @@ final class ReaSealStateTest extends TestCase
         $values = self::complete();
         unset($values['dcterms:rightsHolder']);
         $this->assertSame(
-            ['state' => ReaSeal::NOT_GRANTED, 'reasons' => [ReaSeal::MISSING_RIGHTS_HOLDER]],
+            ['state' => ReaSeal::NOT_GRANTED, 'reasons' => [ReaSeal::MISSING_RIGHTS_HOLDER], 'stored' => false],
             ReaSealState::of(self::item($values))
         );
     }
@@ -125,5 +128,23 @@ final class ReaSealStateTest extends TestCase
         $this->assertSame(ReaSeal::STALE, ReaSealState::of(self::item($values))['state'], 'stored, does not qualify');
         $values = self::complete() + [ReaSeal::TERM => [self::value('literal', ReaSeal::LABEL, null, false)]];
         $this->assertSame(ReaSeal::STALE, ReaSealState::of(self::item($values))['state'], 'stored private');
+    }
+
+    public function testStoredIsTheExactPublicSeal(): void
+    {
+        $this->assertTrue(ReaSealState::stored(self::item([ReaSeal::TERM => [self::value('literal', ReaSeal::LABEL)]])));
+        $this->assertFalse(ReaSealState::stored(self::item([])), 'none');
+        $this->assertFalse(
+            ReaSealState::stored(self::item([ReaSeal::TERM => [self::value('literal', ReaSeal::LABEL, null, false)]])),
+            'private'
+        );
+        $this->assertFalse(
+            ReaSealState::stored(self::item([ReaSeal::TERM => [self::value('literal', 'Hecho a mano')]])),
+            'another text'
+        );
+        $this->assertFalse(ReaSealState::stored(self::item([ReaSeal::TERM => [
+            self::value('literal', ReaSeal::LABEL),
+            self::value('literal', ReaSeal::LABEL),
+        ]])), 'twice');
     }
 }

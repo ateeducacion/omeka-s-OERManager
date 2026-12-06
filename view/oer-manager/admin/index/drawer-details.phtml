@@ -248,6 +248,15 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php echo $escape($identity['isPublic'] ? $translate('Público') : $translate('Privado')); ?>
             </span>
             <?php
+            // TASK-085: the stored seal, what the public site shows. Always
+            // rendered (hidden when absent) so governance.js can toggle it
+            // after a save, from the apply answer's `seal.stored`.
+            echo $this->partial('oer-manager/common/rea-seal-icon', [
+                'withLabel' => true,
+                'hidden' => empty($governance['seal']['stored']),
+            ]);
+            ?>
+            <?php
             // Veredicto: solo cuando NO hay banda. Dos estados con glifo propio
             // además de color (ADR-0014 §3), porque «no se pudo comprobar» y «se
             // comprobó y está limpio» no pueden acabar pintando lo mismo.

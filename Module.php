@@ -409,6 +409,7 @@ class Module extends AbstractModule implements InitProviderInterface
         'status' => 'Estado', // @translate
         'age' => 'Antigüedad', // @translate
         'ai_proposal' => 'Propuesta IA', // @translate
+        'seal' => 'Sello REA', // @translate
     ];
 
     /** Filtros cuyo valor es el id de un item-término: se muestra su título. */
@@ -424,6 +425,8 @@ class Module extends AbstractModule implements InitProviderInterface
         ],
         'proposed' => ['1' => 'Sí'], // @translate
         'ai_proposal' => ['ready' => 'Lista', 'none' => 'Sin propuesta'], // @translate
+        // TASK-085: MasterViewQuery::SEAL_FILTERS.
+        'seal' => ['yes' => 'Con sello', 'no' => 'Sin sello'], // @translate
         'status' => [
             'queue' => 'En cola', // @translate
             'draft' => 'Borrador', // @translate
@@ -486,8 +489,8 @@ class Module extends AbstractModule implements InitProviderInterface
             if ('' === $value) {
                 continue;
             }
-            // TASK-011: an unknown value filters nothing, so it gets no chip.
-            if ('ai_proposal' === $key && !isset(self::FILTER_VALUE_LABELS['ai_proposal'][$value])) {
+            // TASK-011, TASK-085: an unknown value filters nothing, so it gets no chip.
+            if (in_array($key, ['ai_proposal', 'seal'], true) && !isset(self::FILTER_VALUE_LABELS[$key][$value])) {
                 continue;
             }
             if ('age' === $key) {
