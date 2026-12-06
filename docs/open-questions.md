@@ -79,7 +79,7 @@ Desglose y resolución de cada punto:
 | ID | Question | Blocks |
 | --- | --- | --- |
 | Q1 | Are «Área / materia / ámbito» and «Temática» one vocabulary or two? | TASK-086, TASK-087 — **Two:** Temática (the redefined axes, 2–3 per REA) is the grouping the meeting asked for; Materia stays curricular; the display is the theme's; TASK-087 after 1.0 |
-| Q2 | Is the REA seal derived from the licence or set by hand? Does CC BY-NC count as REA? | TASK-085 — **Derived:** CC0/public domain, CC BY or CC BY-SA, and an author; BY-NC carries no seal; authorship and licensor still to study |
+| Q2 | Is the REA seal derived from the licence or set by hand? Does CC BY-NC count as REA? | TASK-085 — **Derived:** CC0/public domain, CC BY or CC BY-SA, plus a `dcterms:creator` and a `dcterms:rightsHolder` (ADR-0027 addendum 1, 2026-12-06); BY-NC carries no seal. Still open: the question to the legal services on resources made by teachers who are civil servants |
 | Q3 | Are the site, the roles and the term «REA gobernado» renamed, or does «REA» stay as the internal name? | TASK-085, TASK-089 — **«REA» stays internal;** only the labels change |
 | Q4 | Is accessibility a rejection reason or a warning? | TASK-083 — **A warning** |
 

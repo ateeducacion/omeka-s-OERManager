@@ -75,6 +75,52 @@ is TASK-083's design.
 - **TASK-087** leaves 1.0. Its scope narrows to how the theme shows Materia and Temática.
 - **TASK-089** is defined: labels only, internal names unchanged.
 
+## Addendum 1 (2026-12-06, accepted by the owner): authorship and licensor for the seal
+
+This addendum closes the study that Q2 left open. The analysis is in the
+[authorship and licensor study](../superpowers/specs/2026-12-05-rea-seal-authorship-study.md). The owner
+accepted recommendations R1 to R4 and extended R4.
+
+1. **The seal checks three conditions, all derived:**
+   - the licence is CC0 or public domain, CC BY or CC BY-SA;
+   - there is at least one `dcterms:creator`;
+   - there is a `dcterms:rightsHolder`, which is the licensor.
+
+   A licence is only valid if the rights holder granted it (art. 17 TRLPI). Requiring the licensor turns that
+   rule into a visible condition. Requiring an author is the catalogue's own rule, not a legal requirement:
+   the law allows anonymous works (art. 6.2 TRLPI). The rule rests on the moral right of paternity
+   (art. 14.3 TRLPI).
+2. **`dcterms:creator` names the natural persons who made the resource** (art. 5 TRLPI). For an art. 8
+   collective work it may name the body that publishes it. A pseudonym is accepted.
+3. **`dcterms:rightsHolder` is the Consejería only when a title supports it.** The title can be:
+   - an art. 8 collective work;
+   - a written transfer;
+   - a commission contract that transfers enough;
+   - the rules of the programme the resource was made in.
+
+   Without such a title, the rights holder is the author. `oermanager_default_rights_holder` stays a
+   suggestion that someone confirms, and it is never written silently.
+4. **The responsible declaration (TASK-088) states:**
+   - that the proposer is the author, or holds the rights or an authorisation to license;
+   - who the licensor is;
+   - the chosen licence;
+   - how the authors are to be credited;
+   - **that the proposer is responsible for the resource's content: that it is correct, educationally
+     suitable, and so on.**
+
+   The last point is the owner's addition. It matches the meeting's rule: content is the proposer's
+   responsibility, and ATE validates the technical side. The declaration's wording is still the content
+   team's.
+5. **Still open:** a question for the legal services (R5 of the study). Can the Consejería license the
+   resources that teachers who are civil servants make in the course of their duties, and under what title?
+   Until they answer, R3's prudent default applies. Data protection for the author's name (R6) is not
+   decided here.
+
+Consequences:
+
+- **TASK-085** is unblocked. Its seal now has three conditions.
+- **TASK-088** gains the content-responsibility clause and still waits for the content team's text.
+
 ---
 
 *Append-only record: ADRs are not deleted or rewritten. To change a decision, create a new ADR and mark this

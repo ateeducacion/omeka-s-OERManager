@@ -164,7 +164,10 @@ should have the proposer declare:
 - that they are the author, or that they hold the rights or an authorisation to license;
 - who is the licensor;
 - the chosen licence;
-- how the authors are to be credited.
+- how the authors are to be credited;
+- that they are responsible for the resource's content: that it is correct and educationally suitable.
+  Added by the owner on 2026-12-06. It matches the meeting's rule that content is the proposer's
+  responsibility and that ATE validates only the technical side.
 
 The declaration is the documented title the jurisprudence on CC licences shows to be decisive: being able to
 prove the licence.
