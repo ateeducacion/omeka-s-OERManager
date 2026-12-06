@@ -66,7 +66,7 @@ class ModuleRuntimeTest extends TestCase
         ));
         $this->assertTrue($acl->isAllowed('global_admin', $index, 'config'));
         $events = $this->createMock(\Laminas\EventManager\SharedEventManagerInterface::class);
-        $events->expects($this->exactly(19))->method("attach");
+        $events->expects($this->exactly(20))->method("attach");
         $module->attachListeners($events);
         $module->install($module->getServiceLocator());
         $this->assertIsArray($module->getConfig());
@@ -645,6 +645,22 @@ class ModuleRuntimeTest extends TestCase
         $module->deriveSubject((new Event())->setParam('entity', $entity));
         $module->deriveSubject((new Event())->setParam('entity', 'not an entity'));
         $this->assertCount(1, $entity->getValues());
+    }
+
+    /** TASK-085: the hydrated entity goes to the seal writer; a non-entity is ignored. */
+    public function testDeriveSealListenerHandsTheHydratedEntityToTheWriter(): void
+    {
+        $seen = [];
+        $writer = $this->createMock(\OERManager\Service\Seal\ReaSealWriter::class);
+        $writer->method('apply')->willReturnCallback(static function (object $entity) use (&$seen): bool {
+            $seen[] = $entity;
+            return false;
+        });
+        $module = $this->module([\OERManager\Service\Seal\ReaSealWriter::class => $writer]);
+        $entity = $this->entity(5, 'lrmi:LearningResource', [$this->valueEntity('dcterms:title', 'REA')]);
+        $module->deriveSeal((new Event())->setParam('entity', $entity));
+        $module->deriveSeal((new Event())->setParam('entity', 'not an entity'));
+        $this->assertSame([$entity], $seen);
     }
 
     /**

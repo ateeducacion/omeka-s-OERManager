@@ -193,6 +193,13 @@ class Module extends AbstractModule implements InitProviderInterface
             'api.hydrate.post',
             [$this, 'deriveSubject']
         );
+        // TASK-085: the REA seal derived from licence, creator and rights
+        // holder, on the same hydrated entity and in the same flush.
+        $sharedEventManager->attach(
+            'Omeka\Api\Adapter\ItemAdapter',
+            'api.hydrate.post',
+            [$this, 'deriveSeal']
+        );
         // ADR-0026 layer 2: the write policy for every role, before hydration
         // (original state) and before deletion.
         foreach (['Omeka\Api\Adapter\ItemAdapter', 'Omeka\Api\Adapter\MediaAdapter'] as $adapter) {
@@ -710,6 +717,23 @@ class Module extends AbstractModule implements InitProviderInterface
             return;
         }
         $this->getServiceLocator()->get(Service\Curriculum\DerivedSubjectWriter::class)->apply($entity);
+    }
+
+    /**
+     * TASK-085: rewrites the REA seal (`schema:additionalType`) from the
+     * REA's licence, creator and rights holder (ReaSealWriter). Never an error.
+     */
+    public function deriveSeal(Event $event): void
+    {
+        $entity = $event->getParam('entity');
+        if (
+            !is_object($entity)
+            || !method_exists($entity, 'getValues')
+            || !method_exists($entity, 'getResourceClass')
+        ) {
+            return;
+        }
+        $this->getServiceLocator()->get(Service\Seal\ReaSealWriter::class)->apply($entity);
     }
 
     /**
