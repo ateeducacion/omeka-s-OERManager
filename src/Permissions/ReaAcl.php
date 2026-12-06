@@ -154,8 +154,8 @@ final class ReaAcl
      * undoing someone else's batch is for when its author is away.
      */
     public const ADMIN_ONLY = [
-        // TASK-076: the resync of derived subjects writes every REA.
-        IndexController::class => ['config', 'resync-subjects'],
+        // TASK-076, TASK-085: the resync of derived values (subject, seal) writes every REA.
+        IndexController::class => ['config', 'resync-derived'],
         GovernanceBatchController::class => [GovernanceBatchController::PRIVILEGE_UNDO_ANY],
     ];
 

@@ -938,8 +938,8 @@ class IndexControllerTest extends TestCase
         $this->assertNotSame('', (string) $view->getVariable('recatalogCsrf'));
     }
 
-    /** TASK-076: a global administrator's action; POST with a valid token only. */
-    public function testResyncSubjectsNeedsPostAndCsrf(): void
+    /** TASK-076, TASK-085: a global administrator's action; POST with a valid token only. */
+    public function testResyncDerivedNeedsPostAndCsrf(): void
     {
         $config = ['admin/oer-manager', ['action' => 'config']];
         $dispatched = [];
@@ -951,23 +951,23 @@ class IndexControllerTest extends TestCase
         );
 
         $this->request->post = false;
-        $this->assertSame($config, $this->controller->resyncSubjectsAction());
+        $this->assertSame($config, $this->controller->resyncDerivedAction());
         $this->request->post = true;
         $this->params->post['csrf'] = 'invalid';
-        $this->assertSame($config, $this->controller->resyncSubjectsAction());
+        $this->assertSame($config, $this->controller->resyncDerivedAction());
         $this->assertSame([], $dispatched);
 
         $this->params->post['csrf'] = 'valid';
-        $this->assertSame($config, $this->controller->resyncSubjectsAction());
-        $this->assertSame([\OERManager\Job\ResyncDerivedSubjects::class], $dispatched);
+        $this->assertSame($config, $this->controller->resyncDerivedAction());
+        $this->assertSame([\OERManager\Job\ResyncDerivedValues::class], $dispatched);
     }
 
-    public function testResyncSubjectsReportsADispatchFailure(): void
+    public function testResyncDerivedReportsADispatchFailure(): void
     {
         $this->dependencies['jobDispatcher']->method('dispatch')->willThrowException(new \RuntimeException('down'));
         $this->params->post['csrf'] = 'valid';
-        $this->assertSame(['admin/oer-manager', ['action' => 'config']], $this->controller->resyncSubjectsAction());
-        $this->assertContains('No se pudo lanzar el recálculo de la materia derivada.', $this->messages->messages);
+        $this->assertSame(['admin/oer-manager', ['action' => 'config']], $this->controller->resyncDerivedAction());
+        $this->assertContains('No se pudo lanzar el recálculo de los valores derivados.', $this->messages->messages);
     }
 
     /** TASK-067: the REA site is validated on save, and the page says when the rule is off. */

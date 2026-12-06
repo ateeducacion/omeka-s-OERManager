@@ -4,49 +4,68 @@ declare(strict_types=1);
 
 namespace OERManager\Test\Job;
 
-use OERManager\Job\ResyncDerivedSubjects;
+use OERManager\Job\ResyncDerivedValues;
 use Laminas\ServiceManager\ServiceLocatorInterface;
 use OERManager\Service\Curriculum\DerivedSubjectWriter;
+use OERManager\Service\DerivedValueWriter;
 use OERManager\Service\MasterViewQuery;
+use OERManager\Service\Seal\ReaSealWriter;
 use Omeka\Api\Manager;
 use Omeka\Api\Response;
 use PHPUnit\Framework\TestCase;
 
-final class ResyncDerivedSubjectsTest extends TestCase
+final class ResyncDerivedValuesTest extends TestCase
 {
-    /** Writer double: stored and derived ids per entity id. */
-    private function writer(array $stored, array $derived): DerivedSubjectWriter
+    /**
+     * Writer double: in sync for the given entity ids; apply() changes the
+     * entities in $changes and records every call in $applied.
+     *
+     * @param list<int> $inSync
+     * @param list<int> $changes
+     */
+    private function writer(array $inSync, array $changes = [], ?array &$applied = null): DerivedValueWriter
     {
-        $writer = $this->createMock(DerivedSubjectWriter::class);
-        $writer->method('storedIds')->willReturnCallback(static fn (object $e): array => $stored[$e->id]);
-        $writer->method('derivedIds')->willReturnCallback(static fn (object $e): array => $derived[$e->id]);
-        return $writer;
+        $applied = [];
+        return new class ($inSync, $changes, $applied) implements DerivedValueWriter {
+            public function __construct(private array $inSync, private array $changes, private array &$applied)
+            {
+            }
+            public function inSync(object $entity): bool
+            {
+                return in_array($entity->id, $this->inSync, true);
+            }
+            public function apply(object $entity): bool
+            {
+                $this->applied[] = $entity->id;
+                return in_array($entity->id, $this->changes, true);
+            }
+        };
     }
 
-    public function testOnlyDifferingReaAreUpdated(): void
+    public function testOnlyReaWithAWriterOutOfSyncAreUpdated(): void
     {
         $updated = [];
-        $result = ResyncDerivedSubjects::run(
+        $result = ResyncDerivedValues::run(
             static fn (): array => [1, 2, 3, 4],
             static fn (int $id): ?object => 4 === $id ? null : (object) ['id' => $id],
-            $this->writer([1 => [10], 2 => [], 3 => [10, null]], [1 => [10], 2 => [20], 3 => [10]]),
+            [$this->writer([1, 3]), $this->writer([1, 2])],
             static function (int $id) use (&$updated): bool {
                 $updated[] = $id;
                 return true;
             },
             static fn (): bool => false
         );
-        $this->assertSame([2, 3], $updated);
+        $this->assertSame([2, 3], $updated, 'REA 1 is in sync for both writers');
         $this->assertSame(['examined' => 3, 'changed' => 2, 'failed' => 0], $result);
     }
 
     public function testAFailedUpdateIsCountedReportedAndTheRestGoOn(): void
     {
         $errors = [];
-        $result = ResyncDerivedSubjects::run(
+        $result = ResyncDerivedValues::run(
             static fn (): array => [1, 2],
             static fn (int $id): object => (object) ['id' => $id],
-            $this->writer([1 => [], 2 => []], [1 => [5], 2 => [6]]),
+            [$this->writer([])],
             static function (int $id): bool {
                 if (1 === $id) {
                     throw new \RuntimeException('denied');
@@ -64,10 +83,10 @@ final class ResyncDerivedSubjectsTest extends TestCase
 
     public function testAStopRequestEndsTheRun(): void
     {
-        $result = ResyncDerivedSubjects::run(
+        $result = ResyncDerivedValues::run(
             static fn (): array => [1, 2],
             static fn (int $id): object => (object) ['id' => $id],
-            $this->writer([1 => [], 2 => []], [1 => [5], 2 => [6]]),
+            [$this->writer([])],
             static fn (int $id): bool => true,
             static fn (): bool => true
         );
@@ -77,10 +96,10 @@ final class ResyncDerivedSubjectsTest extends TestCase
     /** An update that wrote nothing is examined but not counted as changed. */
     public function testAnUpdateThatWritesNothingIsNotCounted(): void
     {
-        $result = ResyncDerivedSubjects::run(
+        $result = ResyncDerivedValues::run(
             static fn (): array => [1],
             static fn (int $id): object => (object) ['id' => $id],
-            $this->writer([1 => []], [1 => [5]]),
+            [$this->writer([])],
             static fn (int $id): bool => false,
             static fn (): bool => false
         );
@@ -91,9 +110,10 @@ final class ResyncDerivedSubjectsTest extends TestCase
      * Final review of TASK-076: the job writes the derived values on the
      * managed entity and flushes, without the API, so a REA that fails its
      * template validation is still repaired and a refused update cannot
-     * half-write. It flushes only when the writer changed something.
+     * half-write. TASK-085: every writer is applied (none is skipped because
+     * an earlier one changed something), and one flush covers them all.
      */
-    public function testWriteAppliesTheWriterAndFlushesOnlyOnChange(): void
+    public function testWriteAppliesEveryWriterAndFlushesOnceOnChange(): void
     {
         $entityManager = new class {
             public int $flushes = 0;
@@ -106,20 +126,24 @@ final class ResyncDerivedSubjectsTest extends TestCase
                 $this->flushes++;
             }
         };
-        $writer = $this->createMock(DerivedSubjectWriter::class);
-        $writer->method('apply')->willReturnCallback(static fn (object $e): bool => 1 === $e->id);
+        $subject = $this->writer([], [1], $subjectApplied);
+        $seal = $this->writer([], [1, 3], $sealApplied);
 
-        $this->assertTrue(ResyncDerivedSubjects::write($entityManager, $writer, 1));
-        $this->assertSame(1, $entityManager->flushes);
-        $this->assertFalse(ResyncDerivedSubjects::write($entityManager, $writer, 2));
-        $this->assertFalse(ResyncDerivedSubjects::write($entityManager, $writer, 9));
-        $this->assertSame(1, $entityManager->flushes);
+        $this->assertTrue(ResyncDerivedValues::write($entityManager, [$subject, $seal], 1));
+        $this->assertSame(1, $entityManager->flushes, 'two writers changed REA 1: one flush');
+        $this->assertTrue(ResyncDerivedValues::write($entityManager, [$subject, $seal], 3));
+        $this->assertSame(2, $entityManager->flushes);
+        $this->assertFalse(ResyncDerivedValues::write($entityManager, [$subject, $seal], 2));
+        $this->assertFalse(ResyncDerivedValues::write($entityManager, [$subject, $seal], 9));
+        $this->assertSame(2, $entityManager->flushes);
+        $this->assertSame([1, 3, 2], $subjectApplied);
+        $this->assertSame([1, 3, 2], $sealApplied);
     }
 
     /**
      * perform() wires run() to the real services: the REA ids from an id-only
-     * search on the class, the managed entities, the direct write, and one
-     * summary line in the log.
+     * search on the class, the managed entities, both writers, the direct
+     * write, and one summary line in the log.
      *
      * @return array{0: object, 1: list<array>, 2: object}
      */
@@ -144,8 +168,11 @@ final class ResyncDerivedSubjectsTest extends TestCase
                 $this->flushes++;
             }
         };
-        $writer = $this->writer([1 => [10], 2 => []], [1 => [10], 2 => [20]]);
-        $writer->method('apply')->willReturnCallback(static fn (object $e): bool => 2 === $e->id);
+        $subject = $this->createMock(DerivedSubjectWriter::class);
+        $subject->method('inSync')->willReturn(true);
+        $seal = $this->createMock(ReaSealWriter::class);
+        $seal->method('inSync')->willReturnCallback(static fn (object $e): bool => 1 === $e->id);
+        $seal->method('apply')->willReturnCallback(static fn (object $e): bool => 2 === $e->id);
         $logger = new class {
             public array $lines = [];
             public function err($m)
@@ -167,9 +194,10 @@ final class ResyncDerivedSubjectsTest extends TestCase
             ['Omeka\\EntityManager', $entityManager],
             ['Omeka\\Logger', $logger],
             [MasterViewQuery::class, $query],
-            [DerivedSubjectWriter::class, $writer],
+            [DerivedSubjectWriter::class, $subject],
+            [ReaSealWriter::class, $seal],
         ]);
-        $job = $this->getMockBuilder(ResyncDerivedSubjects::class)->disableOriginalConstructor()
+        $job = $this->getMockBuilder(ResyncDerivedValues::class)->disableOriginalConstructor()
             ->onlyMethods(['shouldStop', 'getServiceLocator'])->getMock();
         $job->method('shouldStop')->willReturn(false);
         $job->method('getServiceLocator')->willReturn($services);
@@ -181,9 +209,9 @@ final class ResyncDerivedSubjectsTest extends TestCase
     {
         [$entityManager, $searches, $logger] = $this->perform(7);
         $this->assertSame([['items', ['resource_class_id' => 7, 'return_scalar' => 'id']]], $searches);
-        $this->assertSame(1, $entityManager->flushes, 'only REA 2 differs');
+        $this->assertSame(1, $entityManager->flushes, 'only REA 2 lacks its seal');
         $this->assertSame(
-            [['info', 'OERManager resync derived subjects: 2 REA examined, 1 changed, 0 failed.']],
+            [['info', 'OERManager resync derived values: 2 REA examined, 1 changed, 0 failed.']],
             $logger->lines
         );
     }
