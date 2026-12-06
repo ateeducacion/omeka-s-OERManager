@@ -173,3 +173,5 @@ TASK-072), in batches.
 - **Manual:** with the facet configured on `lrmi:educationalAlignment` in the REA site, the public
   search lists one entry per stage subject, with exact counts, working chips and pagination.
 - `make lint`, `make test` and `make test-js` pass; coverage gate ≥ 90 %.
+
+**Update (2026-12-06, TASK-085):** the job is now `Job\ResyncDerivedValues`, run from the action `resync-derived`. It also derives the REA seal, and its button reads «Recalcular los valores derivados de los REA (materia y sello)» ([TASK-085 design](2026-12-06-task-085-rea-seal-design.md)).
