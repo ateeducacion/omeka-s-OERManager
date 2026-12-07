@@ -99,3 +99,7 @@ the latest one needed (milestone 3) and the most work to produce.
 **Update (2026-12-05):** Q1 to Q4 are answered by [ADR-0027](../../decisions/0027-channel-launch-rulings.md). The owner
 decisions left in milestone 0 are the ADR on the publish gate (TASK-084) and the authorship and licensor study
 that TASK-085 needs. TASK-089 is unblocked; TASK-087 stays after 1.0, now as theme display only.
+
+**Update (2026-12-07):** both owner decisions of milestone 0 are taken: the authorship and licensor study
+became ADR-0027 addendum 1 (TASK-085 done), and the publish gate is
+[ADR-0028](../../decisions/0028-publish-gate-technical-validation.md) (TASK-084 done).

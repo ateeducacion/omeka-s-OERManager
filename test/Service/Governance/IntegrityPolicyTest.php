@@ -335,4 +335,36 @@ final class IntegrityPolicyTest extends TestCase
         $last = end($issue);
         $this->assertSame('warning', $last['severity']);
     }
+
+    /** ADR-0028 §4: a REA with no media holding a file has nothing downloadable. */
+    public function testMissingDownloadableOnlyWhenKnownToHaveNoFile(): void
+    {
+        $codes = static fn (array $flow): array => array_column(
+            IntegrityPolicy::issuesFor([], [], false, null, $flow),
+            'code'
+        );
+        $this->assertContains('missing_downloadable', $codes(['hasFile' => false]));
+        $this->assertNotContains('missing_downloadable', $codes(['hasFile' => true]));
+        // Not evaluated when the caller does not say.
+        $this->assertNotContains('missing_downloadable', $codes([]));
+        $issues = IntegrityPolicy::issuesFor([], [], false, null, ['hasFile' => false]);
+        $issue = $issues[array_search('missing_downloadable', array_column($issues, 'code'), true)];
+        $this->assertSame('o:media', $issue['field']);
+        $this->assertSame('warning', $issue['severity']);
+        $this->assertSame('El REA no tiene ningún fichero descargable.', $issue['message']);
+    }
+
+    /** ADR-0028 §1-3: the gate lists what blocks; everything else only warns. */
+    public function testThePublishGateBlocksOnlyTheTechnicalRules(): void
+    {
+        foreach (['missing_license', 'license_not_in_vocab', 'missing_required', 'missing_rea_site', 'missing_downloadable'] as $code) {
+            $this->assertTrue(IntegrityPolicy::blocksPublish($code), $code);
+        }
+        foreach (
+            ['missing_alignment', 'literal_in_link_property', 'dead_link', 'retired_term', 'license_not_uri',
+                'published_out_of_flow', 'a_future_rule'] as $code
+        ) {
+            $this->assertFalse(IntegrityPolicy::blocksPublish($code), $code);
+        }
+    }
 }
