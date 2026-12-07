@@ -1111,4 +1111,15 @@ return [
             ],
         ],
     ],
+    // Commands for omeka-s-cli (https://github.com/GhentCDH/Omeka-S-Cli), loaded only by omeka-s-cli.
+    'omeka_s_cli' => [
+        'api' => '^0.1',
+        'commands' => [
+            Cli\IntegrityCheckCommand::class,
+            Cli\ResyncDerivedCommand::class,
+            Cli\StatsExportCommand::class,
+            Cli\ConfigExportCommand::class,
+            Cli\ConfigImportCommand::class,
+        ],
+    ],
 ];
