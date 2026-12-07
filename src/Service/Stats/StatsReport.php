@@ -19,7 +19,7 @@ final class StatsReport
     public const EXPORT_PARAMS = ['year', 'type', 'dimension', 'dimension1', 'dimension2', 'stage', 'course'];
 
     /** Las 5 dimensiones de ADR-0004, en el orden en que se ofrecen en el cruce. */
-    private const DIMENSIONS = ['etapa', 'materia', 'eje', 'proyecto', 'licencia'];
+    public const DIMENSIONS = ['etapa', 'materia', 'eje', 'proyecto', 'licencia'];
 
     /** Dimensions shown as a plain count list (etapa and materia have their own grouped cards). */
     private const FLAT_DIMENSIONS = ['eje', 'proyecto', 'licencia'];
