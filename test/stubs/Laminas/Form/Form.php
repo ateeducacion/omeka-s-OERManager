@@ -24,6 +24,10 @@ class Form
     {
         return $this->data;
     }
+    public function setValidationGroup(array $group)
+    {
+        return $this;
+    }
     public function isValid()
     {
         return true;
