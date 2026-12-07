@@ -131,9 +131,11 @@ final class PanelIssuesTest extends TestCase
 
     public function testOnlyIssuesThePublishGateChecksCount(): void
     {
+        // ADR-0028: missing anchoring and an out-of-flow publication only warn.
         $this->assertSame(1, PanelIssues::blockingPublish([
             self::missing('lrmi:teaches'),
             self::issue('published_out_of_flow', 'curation:status', 'x'),
+            self::issue('missing_license', 'dcterms:license', 'x'),
         ]));
         $this->assertSame(0, PanelIssues::blockingPublish([]));
     }

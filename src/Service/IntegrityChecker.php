@@ -80,9 +80,25 @@ class IntegrityChecker
                     'isPublic' => (bool) $item->isPublic(),
                     'status' => $this->statusOf($item),
                     'inReaSite' => $this->reaSite?->contains((int) $item->id()),
+                    'hasFile' => self::hasFile($item),
                 ]
             )
         );
+    }
+
+    /**
+     * ADR-0028 §4: some media of the item holds a file (an upload, an
+     * eXeLearning package…), not only a link or an embed. `hasOriginal()` is
+     * a column of the media row, so this costs the item's media collection.
+     */
+    private static function hasFile(ItemRepresentation $item): bool
+    {
+        foreach ($item->media() as $media) {
+            if ($media->hasOriginal()) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

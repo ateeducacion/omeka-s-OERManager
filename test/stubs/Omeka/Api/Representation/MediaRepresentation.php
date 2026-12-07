@@ -43,6 +43,10 @@ class MediaRepresentation extends AbstractResourceEntityRepresentation
     {
         return "";
     }
+    public function hasOriginal()
+    {
+        return false;
+    }
     public function render()
     {
         return "";

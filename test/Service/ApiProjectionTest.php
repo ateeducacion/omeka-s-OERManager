@@ -183,10 +183,32 @@ final class ApiProjectionTest extends TestCase
             'https://license'
         )]]);
         $item->method('resourceTemplate')->willReturn($template);
+        $item->method('media')->willReturn([]);
         $checker = new IntegrityChecker(new VocabEntries(null, static fn (int $id): array => []));
         $result = $checker->check($item);
         $this->assertSame('error', $result->getStatus());
         $this->assertNotSame('error', $checker->check($item, false)->getStatus());
-        $this->assertInstanceOf(IntegrityResult::class, $checker->check($this->item(2)));
+        $bare = $this->item(2);
+        $bare->method('media')->willReturn([]);
+        $this->assertInstanceOf(IntegrityResult::class, $checker->check($bare));
+    }
+
+    /** ADR-0028 §4: some media must hold a file; a link or an embed is not downloadable. */
+    public function testIntegrityProjectionFlagsAReaWithNoFile(): void
+    {
+        $checker = new IntegrityChecker(new VocabEntries(null, static fn (int $id): array => []));
+        $media = function (bool $original): \Omeka\Api\Representation\MediaRepresentation {
+            $media = $this->createMock(\Omeka\Api\Representation\MediaRepresentation::class);
+            $media->method('hasOriginal')->willReturn($original);
+            return $media;
+        };
+        $codes = function (array $media) use ($checker): array {
+            $item = $this->item(3);
+            $item->method('media')->willReturn($media);
+            return array_column($checker->check($item, false)->getIssues(), 'code');
+        };
+        $this->assertContains('missing_downloadable', $codes([]));
+        $this->assertContains('missing_downloadable', $codes([$media(false)]), 'only a link or an embed');
+        $this->assertNotContains('missing_downloadable', $codes([$media(false), $media(true)]));
     }
 }

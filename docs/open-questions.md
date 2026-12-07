@@ -86,3 +86,6 @@ Desglose y resolución de cada punto:
 Also pending from the owner, as a decision rather than a question: the ADR that revises ADR-0016 on what
 blocks «Confirmar y publicar» (TASK-084). The addendum to ADR-0025 that removes the wizard's link option
 (TASK-081) was accepted on 2026-12-04.
+
+**Update (2026-12-07):** the ADR on the publish gate is [ADR-0028](decisions/0028-publish-gate-technical-validation.md),
+accepted by the owner; TASK-084 is done.

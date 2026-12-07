@@ -252,6 +252,14 @@ try {
                 ));
             }
         }
+        // ADR-0028: «Confirmar y publicar» needs a downloadable file
+        // (`missing_downloadable`). The fixtures get one: Omeka's own theme
+        // image, ingested from the local web server, deleted with the item.
+        $data['o:media'] = [[
+            'o:ingester' => 'url',
+            'ingest_url' => 'http://localhost:8080/application/asset/img/theme.jpg',
+            'o:is_public' => false,
+        ]];
         $id = (int) $api->create('items', $data)->getContent()->id();
         $created['items'][] = $id;
         return $id;

@@ -48,11 +48,25 @@ final class IntegrityPolicy
     public const LICENSE_TERM = 'dcterms:license';
 
     /**
-     * Codes the publish gate does not block on: they are what publishing fixes.
-     * Shared by the gate (`IndexController`) and the panel (`PanelIssues`), so
-     * «impiden publicar» says exactly what the server will refuse.
+     * ADR-0028 (TASK-084): the codes that stop «Confirmar y publicar», the
+     * technical validation. Every other issue, including any future rule, is
+     * a warning the curator sees and that does not block. Shared by the gate
+     * (`IndexController`) and the panel (`PanelIssues`), so «impiden publicar»
+     * says exactly what the server will refuse. ADR-0016's rules stay as they
+     * are; only this list decides the gate.
      */
-    public const PUBLISH_GATE_IGNORES = ['published_out_of_flow'];
+    public const PUBLISH_GATE_BLOCKS = [
+        'missing_license',
+        'license_not_in_vocab',
+        'missing_required',
+        'missing_rea_site',
+        'missing_downloadable',
+    ];
+
+    public static function blocksPublish(string $code): bool
+    {
+        return in_array($code, self::PUBLISH_GATE_BLOCKS, true);
+    }
 
     /**
      * @param array<string, list<array{type:string, hasResource:bool, hasUri?:bool,
@@ -67,9 +81,10 @@ final class IntegrityPolicy
      * @param bool $checkLinks Comprobar que los enlaces tienen destino vivo
      * @param list<string>|null $licenceVocabUris URIs del vocabulario configurado,
      *        null si no resuelve (entonces no se juzga pertenencia)
-     * @param array{isPublic?:bool, status?:?string, inReaSite?:?bool} $flow Flujo y
+     * @param array{isPublic?:bool, status?:?string, inReaSite?:?bool, hasFile?:?bool} $flow Flujo y
      *        sitio REA (TASK-067): visibilidad nativa, `curation:status` normalizado
-     *        y pertenencia al sitio REA (null = sin sitio REA, regla no evaluada)
+     *        y pertenencia al sitio REA (null = sin sitio REA, regla no evaluada);
+     *        `hasFile` (ADR-0028): some media holds a file (null = not evaluated)
      * @return list<array{severity:string, code:string, field:string, message:string}>
      */
     public static function issuesFor(
@@ -220,6 +235,17 @@ final class IntegrityPolicy
                 'code' => 'missing_rea_site',
                 'field' => 'o:site',
                 'message' => 'El REA no está en el sitio REA: el equipo no podrá editarlo.', // @translate
+            ];
+        }
+
+        // ADR-0028 §4: the meeting's «nothing downloadable». Only evaluated
+        // when the caller knows (null otherwise).
+        if (false === ($flow['hasFile'] ?? null)) {
+            $issues[] = [
+                'severity' => 'warning',
+                'code' => 'missing_downloadable',
+                'field' => 'o:media',
+                'message' => 'El REA no tiene ningún fichero descargable.', // @translate
             ];
         }
 

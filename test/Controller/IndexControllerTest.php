@@ -1124,9 +1124,15 @@ class IndexControllerTest extends TestCase
         $this->assertSame('invalid_targets', $failed->getVariable('error'));
         $this->assertSame(0, $this->updates, 'a failed re-cataloguing publishes nothing');
 
-        // The gate ignores «Publicado fuera del flujo»: publishing is what regularises it.
-        $this->issues = [['severity' => 'warning', 'code' => 'published_out_of_flow', 'field' => 'o:is_public',
-            'message' => 'Out of flow']];
+        // The gate ignores «Publicado fuera del flujo» (publishing is what regularises
+        // it) and, since ADR-0028, missing anchoring and other metadata warnings.
+        $this->issues = [
+            ['severity' => 'warning', 'code' => 'published_out_of_flow', 'field' => 'o:is_public',
+                'message' => 'Out of flow'],
+            ['severity' => 'warning', 'code' => 'missing_alignment', 'field' => 'lrmi:teaches',
+                'message' => 'No anchoring'],
+            ['severity' => 'error', 'code' => 'dead_link', 'field' => 'schema:about', 'message' => 'Dead link'],
+        ];
         $done = $this->controller->publishProposalAction();
         $this->assertTrue($done->getVariable('updated'));
         $this->assertSame('Publicado', $done->getVariable('status'));
@@ -1135,8 +1141,10 @@ class IndexControllerTest extends TestCase
 
     public function testPublicationRequiresIntegrityAndValidWorkflowTransition(): void
     {
+        // ADR-0028: a blocking code (here, no licence) stops the publication.
         $this->issues = [[
-            'severity' => 'warning', 'code' => 'missing', 'field' => 'title', 'message' => 'Title missing',
+            'severity' => 'warning', 'code' => 'missing_license', 'field' => 'dcterms:license',
+            'message' => 'Title missing',
         ]];
         foreach ([true, false] as $ajax) {
             $this->request->ajax = $ajax;
@@ -1570,7 +1578,7 @@ class IndexControllerTest extends TestCase
         $this->workflowStatus = WorkflowStatus::PROPOSED;
         $this->params->post = ['id' => 7, 'csrf' => 'valid', 'alignment' => ['lrmi:teaches' => [11]]];
         $this->dependencies['recatalogService']->method('apply')->willReturn(['updated' => true]);
-        $this->issues = [['severity' => 'error', 'code' => 'missing_licence', 'field' => 'dcterms:license',
+        $this->issues = [['severity' => 'error', 'code' => 'missing_license', 'field' => 'dcterms:license',
             'message' => 'Sin licencia']];
         $this->assertSame('integrity', $this->data('publishProposal')['error']);
         $this->assertSame(1, $removed);

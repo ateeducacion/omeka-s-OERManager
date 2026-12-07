@@ -116,11 +116,7 @@ final class PanelIssues
     {
         return count(array_filter(
             $issues,
-            static fn (array $issue): bool => !in_array(
-                $issue['code'] ?? '',
-                IntegrityPolicy::PUBLISH_GATE_IGNORES,
-                true
-            )
+            static fn (array $issue): bool => IntegrityPolicy::blocksPublish((string) ($issue['code'] ?? ''))
         ));
     }
 
