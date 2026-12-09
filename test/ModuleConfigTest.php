@@ -26,14 +26,6 @@ final class ModuleConfigTest extends TestCase
         $this->config = include self::MODULE_ROOT . '/config/module.config.php';
     }
 
-    public function testInactiveModuleCanAutoloadItsClassesForInstall(): void
-    {
-        // Omeka S only autoloads src/ of active modules; install() runs before that.
-        $namespaces = (new \OERManager\Module())->getAutoloaderConfig()['Laminas\Loader\StandardAutoloader']['namespaces'];
-        $this->assertFileExists($namespaces['OERManager'] . '/Permissions/ReaAcl.php');
-        $this->assertFileExists($namespaces['OERManager'] . '/Service/ConfigPayload.php');
-    }
-
     public function testConfigIsArrayWithExpectedKeys(): void
     {
         $this->assertIsArray($this->config);

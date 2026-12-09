@@ -50,21 +50,6 @@ class Module extends AbstractModule implements InitProviderInterface
     }
 
     /**
-     * Omeka S does not autoload an inactive module's src/, and install() and
-     * uninstall() need ReaAcl and ConfigPayload.
-     */
-    public function getAutoloaderConfig()
-    {
-        return [
-            'Laminas\Loader\StandardAutoloader' => [
-                'namespaces' => [
-                    __NAMESPACE__ => __DIR__ . '/src',
-                ],
-            ],
-        ];
-    }
-
-    /**
      * ACL (NFR-003, TASK-067/ADR-0023 §1). Se concede **por privilegio**,
      * nunca por controlador, y solo a los roles `rea_proponente` y
      * `rea_curador` (más `global_admin`, al que el core ya concede todo). La
