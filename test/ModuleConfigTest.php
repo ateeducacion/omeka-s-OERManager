@@ -333,7 +333,7 @@ final class ModuleConfigTest extends TestCase
     public function testCliCommandsAreDeclared(): void
     {
         $cli = $this->config['omeka_s_cli'];
-        $this->assertSame('^0.1', $cli['api']);
+        $this->assertSame('^0.2', $cli['api']);
 
         $names = [];
         foreach ($cli['commands'] as $class) {
