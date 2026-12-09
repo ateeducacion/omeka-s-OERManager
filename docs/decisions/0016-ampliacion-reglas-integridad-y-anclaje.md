@@ -4,6 +4,10 @@
 
 Aceptado (2026-08-11)
 
+*Revisado en parte por [ADR-0028](0028-publish-gate-technical-validation.md) (2026-12-07): sus reglas siguen
+vigentes, pero el anclaje y los metadatos ya no impiden «Confirmar y publicar»; solo bloquean las reglas
+técnicas que lista ADR-0028.*
+
 ## Contexto
 
 La rebanada 2 de TASK-028 estrenó en la vista maestra dos señales que hasta entonces existían pero no se veían: el estado de anclaje curricular, calculado desde TASK-003, y el comprobador de integridad, que desde TASK-005 se ejecutaba en cada guardado y **volcaba sus incidencias solo al log**. Al exponerlas, dos reglas heredadas resultaron insuficientes contra el dato real.

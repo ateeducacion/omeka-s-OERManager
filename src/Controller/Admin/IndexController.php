@@ -1725,7 +1725,8 @@ class IndexController extends AbstractActionController
         }
         $issues = array_values(array_filter(
             $this->integrityChecker->check($item, true)->getIssues(),
-            static fn (array $issue): bool => !in_array($issue['code'], IntegrityPolicy::PUBLISH_GATE_IGNORES, true)
+            // ADR-0028: only the technical rules block; the rest are warnings.
+            static fn (array $issue): bool => IntegrityPolicy::blocksPublish((string) $issue['code'])
         ));
         if ([] !== $issues) {
             if ($ajax) {

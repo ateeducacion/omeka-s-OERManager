@@ -191,8 +191,13 @@ foreach ($issueGroups as $severity => $issues) {
     $summaryCounts[] = sprintf('%d %s', $total, 1 === $total ? $forms[0] : $forms[1]);
 }
 $summaryText = implode(', ', $summaryCounts);
-if (!empty($canPublish) && PanelIssues::blockingPublish($integrity['issues'] ?? []) > 0) {
-    $summaryText .= ' · ' . $translate('impiden publicar');
+// ADR-0028: only the technical rules block, so say how many of them do.
+$blocking = PanelIssues::blockingPublish($integrity['issues'] ?? []);
+if (!empty($canPublish) && $blocking > 0) {
+    $summaryText .= ' · ' . sprintf(
+        1 === $blocking ? $translate('%d impide publicar') : $translate('%d impiden publicar'), // @translate
+        $blocking
+    );
 }
 $summarySeverity = isset($issueGroups['error']) ? 'error' : 'warning';
 

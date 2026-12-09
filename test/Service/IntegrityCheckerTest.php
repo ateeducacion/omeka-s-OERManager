@@ -18,7 +18,19 @@ use PHPUnit\Framework\TestCase;
  */
 final class IntegrityCheckerTest extends TestCase
 {
-    use RepresentationFactory;
+    use RepresentationFactory {
+        item as private factoryItem;
+    }
+
+    /** The factory's item with one uploaded file, so ADR-0028's file rule stays out of these checks. */
+    private function item(int $id, string $title = '', array $values = []): \Omeka\Api\Representation\ItemRepresentation
+    {
+        $item = $this->factoryItem($id, $title, $values);
+        $file = $this->createMock(\Omeka\Api\Representation\MediaRepresentation::class);
+        $file->method('hasOriginal')->willReturn(true);
+        $item->method('media')->willReturn([$file]);
+        return $item;
+    }
 
     private function rea(): \Omeka\Api\Representation\ItemRepresentation
     {
