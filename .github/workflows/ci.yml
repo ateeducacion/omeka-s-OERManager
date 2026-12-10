@@ -52,6 +52,10 @@ jobs:
     # Keep the required check available; detector failures must still run CI.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        php-version: ['8.4', '8.6']
     permissions:
       contents: read
       id-token: write
@@ -64,7 +68,7 @@ jobs:
       - name: PHP setup
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'  # Runtime target del modulo (NFR-007)
+          php-version: ${{ matrix.php-version }}
           coverage: pcov
           extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip
           tools: composer
@@ -85,15 +89,22 @@ jobs:
         run: make lint
 
       - name: Run unit tests with coverage
+        if: matrix.php-version == '8.4'
         # PCOV defaults to src/, which would omit the module entry point.
         run: |
           rm -f coverage.xml
           php -d pcov.directory=. -d pcov.exclude='~/(vendor|test)/~' vendor/bin/phpunit -c test/phpunit.xml --coverage-clover coverage.xml --coverage-text
 
+      - name: Run unit tests
+        if: matrix.php-version != '8.4'
+        run: vendor/bin/phpunit -c test/phpunit.xml
+
       - name: Enforce 90% line coverage
+        if: matrix.php-version == '8.4'
         run: php test/check-coverage.php coverage.xml 90
 
       - name: Upload coverage to Codecov
+        if: matrix.php-version == '8.4'
         uses: codecov/codecov-action@v7
         with:
           use_oidc: true
@@ -102,4 +113,5 @@ jobs:
           fail_ci_if_error: true
 
       - name: Run JS core tests
+        if: matrix.php-version == '8.4'
         run: make test-js
