@@ -26,6 +26,22 @@ use Smalot\PdfParser\Parser as PdfParser;
  */
 final class ContentExtractor
 {
+    /**
+     * TASK-054 (b): interface keys of eXeLearning games, dropped with their
+     * subtree. Measured on the 56 packages of the development instance
+     * (2026-12-10): `msg*` strings alone weighed more than the questions.
+     */
+    private const GAME_UI_KEYS = [
+        '/^msgs?$/', '/^msg[A-Z0-9_]/', '/^customMessages$/', '/^(url|audio)/i', '/^id$/i', '/ID$/',
+        '/color$/i', '/^author/i', '/^textButtonScorm$/', '/^typeGame$/', '/^version$/', '/^footer$/',
+    ];
+
+    /** TASK-054 (c): game keys read first in a page (instructions and questions). */
+    private const GAME_PRIMARY_KEYS = [
+        'instructions', 'instructionsExe', 'textText', 'eText', 'question', 'quextion', 'title', 'definition',
+        'word', 'item',
+    ];
+
     public const DEFAULTS = [
         // Presupuesto total del texto extraído (≈ tokens * 4; ~6000 tokens).
         'max_total_chars' => 24000,
@@ -59,6 +75,10 @@ final class ContentExtractor
         'zip_supported' => null,
         // Tope de nodos del recorrido JSON (anti-JSON patológico/profundo).
         'max_json_nodes' => 5000,
+        // TASK-054 (a): the anchoring a package declares (`lomloe` iDevice) as
+        // its own piece, first. The evaluation set turns it off to measure the
+        // model blind, since that declaration is its ground truth (spec R3).
+        'declared_alignment_piece' => true,
         // Longitud mínima para aceptar un string suelto (sin varias palabras).
         'min_text_len' => 25,
         'whitelist' => ['txt', 'html', 'htm', 'xml', 'pdf', 'json'],
@@ -107,6 +127,14 @@ final class ContentExtractor
     public function __construct(array $limits = [])
     {
         $this->limits = $limits + self::DEFAULTS;
+    }
+
+    /** A copy with some limits overridden (the evaluation set's blind mode). */
+    public function withLimits(array $limits): self
+    {
+        $copy = clone $this;
+        $copy->limits = $limits + $this->limits;
+        return $copy;
     }
 
     /**
@@ -757,6 +785,12 @@ final class ContentExtractor
         if ('' !== $meta) {
             $pieces[] = $meta;
         }
+        if (true === $this->limits['declared_alignment_piece']) {
+            $declared = $this->odeDeclaredPiece($xp);
+            if ('' !== $declared) {
+                $pieces[] = $declared;
+            }
+        }
 
         $pages = [];
         $children = [];
@@ -834,14 +868,30 @@ final class ContentExtractor
         return implode("\n", $lines);
     }
 
-    /** @param array<string,bool> $seen fragmentos ya emitidos en el paquete */
+    /**
+     * Texto de una página. TASK-054 (c): primero el título, los bloques, el
+     * texto visible y las instrucciones y preguntas de los juegos; después, de
+     * toda la página, las opciones, respuestas y realimentación. El reparto del
+     * presupuesto corta el final de cada pieza, así que corta primero lo que
+     * menos dice del recurso.
+     *
+     * @param array<string,bool> $seen fragmentos ya emitidos en el paquete
+     */
     private function odePageText(\DOMXPath $xp, \DOMElement $page, array &$seen): string
     {
         $lines = [];
+        $later = [];
         $title = $this->normalizeWhitespace(trim($xp->evaluate('string(o:pageName)', $page)));
         if ('' !== $title) {
             $lines[] = 'Página: ' . $title;
         }
+        $keep = static function (string $text, array &$into) use (&$seen): void {
+            $key = mb_strtolower($text);
+            if (!isset($seen[$key])) {
+                $seen[$key] = true;
+                $into[] = $text;
+            }
+        };
         $blocks = $this->odeOrdered($xp, $page, 'o:odePagStructures/o:odePagStructure', 'o:odePagStructureOrder');
         foreach ($blocks as $block) {
             if ($this->odeHidden($xp, $block, 'o:odePagStructureProperties/o:odePagStructureProperty')) {
@@ -856,16 +906,71 @@ final class ContentExtractor
                 if ($this->odeHidden($xp, $component, 'o:odeComponentsProperties/o:odeComponentsProperty')) {
                     continue;
                 }
-                foreach ($this->odeComponentTexts($xp, $component) as $text) {
-                    $key = mb_strtolower($text);
-                    if (!isset($seen[$key])) {
-                        $seen[$key] = true;
-                        $lines[] = $text;
-                    }
+                // TASK-054 (a): the declared anchoring is its own piece (or, blind, nothing): never again here.
+                if ($this->isDeclaredAlignmentComponent($xp, $component)) {
+                    continue;
+                }
+                [$primary, $secondary] = $this->odeComponentTexts($xp, $component);
+                foreach ($primary as $text) {
+                    $keep($text, $lines);
+                }
+                foreach ($secondary as $text) {
+                    $keep($text, $later);
                 }
             }
         }
-        return implode("\n", $lines);
+        return implode("\n", array_merge($lines, $later));
+    }
+
+    private function isDeclaredAlignmentComponent(\DOMXPath $xp, \DOMElement $component): bool
+    {
+        $type = strtolower(trim($xp->evaluate('string(o:odeIdeviceTypeName)', $component)));
+        return in_array($type, ElpxDeclaredAlignment::TYPE_NAMES, true);
+    }
+
+    /**
+     * TASK-054 (a): the anchoring the authors declared, as text the model reads:
+     * stage, course, subject and each knowledge item and criterion with code and
+     * statement, never specific competences (owner, 2026-10-06). The first
+     * declaring iDevice counts, visible or not: hiding it hides the table from
+     * the students, not the declaration. Package data, labelled as such.
+     */
+    private function odeDeclaredPiece(\DOMXPath $xp): string
+    {
+        foreach ($xp->query('//o:odeComponent') ?: [] as $component) {
+            if (!$component instanceof \DOMElement || !$this->isDeclaredAlignmentComponent($xp, $component)) {
+                continue;
+            }
+            $declared = ElpxDeclaredAlignment::fromJsonProperties(
+                trim($xp->evaluate('string(o:jsonProperties)', $component))
+            );
+            if (null === $declared) {
+                continue;
+            }
+            $lines = ['Anclaje declarado por los autores del paquete'];
+            if ('' !== $declared['stage']) {
+                $lines[] = 'Etapa: ' . $declared['stage'];
+            }
+            if ($declared['courses']) {
+                $lines[] = 'Curso: ' . implode(', ', $declared['courses']);
+            }
+            $subjects = array_values(array_unique(array_column($declared['subjects'], 'name')));
+            if ($subjects) {
+                $lines[] = 'Materia: ' . implode(', ', $subjects);
+            }
+            foreach (['knowledge' => 'Saberes básicos:', 'criteria' => 'Criterios de evaluación:'] as $kind => $label) {
+                if (!$declared[$kind]) {
+                    continue;
+                }
+                $lines[] = $label;
+                foreach ($declared[$kind] as $code) {
+                    $statement = $declared['statements'][$code] ?? '';
+                    $lines[] = '- ' . $code . ('' === $statement ? '' : ' — ' . $statement);
+                }
+            }
+            return implode("\n", $lines);
+        }
+        return '';
     }
 
     /** @return \DOMElement[] hijos de `$query` ordenados por `$orderPath` (estable) */
@@ -896,19 +1001,20 @@ final class ContentExtractor
      * suele repetirlo (`textTextarea`), así que solo se usa si el HTML no da
      * nada.
      *
-     * @return string[]
+     * @return array{0: string[], 1: string[]} primary (text, instructions, questions) and
+     *     secondary (options, answers, feedback) lines (TASK-054 c)
      */
     private function odeComponentTexts(\DOMXPath $xp, \DOMElement $component): array
     {
-        $texts = [];
+        $texts = [[], []];
         $html = $xp->evaluate('string(o:htmlView)', $component);
         if ('' !== trim($html)) {
             $texts = $this->odeHtmlTexts($html);
         }
-        if (!$texts) {
+        if (!$texts[0] && !$texts[1]) {
             $json = trim($xp->evaluate('string(o:jsonProperties)', $component));
             if ('' !== $json) {
-                $texts = $this->jsonStrings($json);
+                $texts = [$this->jsonStrings($json), []];
             }
         }
         return $texts;
@@ -920,7 +1026,7 @@ final class ContentExtractor
      * interactivo (`script[type=application/json]`), donde viven preguntas que
      * no están en ningún otro sitio.
      *
-     * @return string[]
+     * @return array{0: string[], 1: string[]} primary and secondary lines (TASK-054 c)
      */
     private function odeHtmlTexts(string $html): array
     {
@@ -941,8 +1047,11 @@ final class ContentExtractor
         $xp = new \DOMXPath($doc);
 
         $data = [];
+        $secondary = [];
         foreach (iterator_to_array($xp->query('//*[contains(@class, "DataGame")]') ?: []) as $node) {
-            $data = array_merge($data, $this->exeGameStrings($node->textContent));
+            [$gamePrimary, $gameSecondary] = $this->exeGameStrings($node->textContent);
+            $data = array_merge($data, $gamePrimary);
+            $secondary = array_merge($secondary, $gameSecondary);
             $node->parentNode?->removeChild($node);
         }
         foreach (iterator_to_array($xp->query('//script[@type="application/json"]') ?: []) as $node) {
@@ -965,10 +1074,10 @@ final class ContentExtractor
             $markup
         ) ?? $markup;
         $visible = $this->normalizeText($markup, 'html');
-        return array_values(array_filter(
-            array_merge('' === $visible ? [] : [$visible], $data),
-            static fn (string $s): bool => '' !== $s
-        ));
+        $nonEmpty = static fn (array $list): array => array_values(
+            array_filter($list, static fn (string $s): bool => '' !== $s)
+        );
+        return [$nonEmpty(array_merge('' === $visible ? [] : [$visible], $data)), $nonEmpty($secondary)];
     }
 
     /**
@@ -982,7 +1091,7 @@ final class ContentExtractor
     {
         $raw = trim($raw);
         if ('' === $raw) {
-            return [];
+            return [[], []];
         }
         $candidates = [$raw];
         if (str_contains($raw, '%')) {
@@ -990,14 +1099,81 @@ final class ContentExtractor
         }
         $candidates[] = $this->exeXorUnescape($raw);
         foreach ($candidates as $candidate) {
-            if (str_starts_with(ltrim($candidate), '{') || str_starts_with(ltrim($candidate), '[')) {
-                $strings = $this->jsonStrings($candidate);
-                if ($strings) {
-                    return $strings;
+            if (!str_starts_with(ltrim($candidate), '{') && !str_starts_with(ltrim($candidate), '[')) {
+                continue;
+            }
+            try {
+                $data = json_decode($candidate, true, 64, JSON_THROW_ON_ERROR);
+            } catch (\JsonException $e) {
+                continue;
+            }
+            $primary = [];
+            $secondary = [];
+            $nodes = 0;
+            $this->collectGameStrings($data, '', $primary, $secondary, $nodes, (int) $this->limits['max_json_nodes']);
+            $clean = fn (array $list): array => array_values(array_filter(
+                array_map(fn (string $s): string => trim($this->normalizeWhitespace($s)), $list),
+                static fn (string $s): bool => '' !== $s
+            ));
+            if ($primary || $secondary) {
+                return [$clean($primary), $clean($secondary)];
+            }
+        }
+        return [[], []];
+    }
+
+    /**
+     * TASK-054 (b): a game's data by key. The interface strings (`msgs`,
+     * `msg*`, buttons, ids, media paths, colours, credits) are dropped with
+     * their whole subtree; instructions and questions are primary; every
+     * other kept key (options, answers, feedback, image descriptions, and
+     * any key not known yet) is secondary, so unknown content is never lost.
+     * A list item inherits the key of the list.
+     *
+     * @param string[] $primary
+     * @param string[] $secondary
+     */
+    private function collectGameStrings(
+        mixed $node,
+        string $key,
+        array &$primary,
+        array &$secondary,
+        int &$nodes,
+        int $maxNodes
+    ): void {
+        if ($nodes++ >= $maxNodes) {
+            return;
+        }
+        if (is_array($node)) {
+            foreach ($node as $childKey => $value) {
+                $name = is_string($childKey) ? $childKey : $key;
+                if (is_string($childKey) && self::isGameUiKey($childKey)) {
+                    continue;
+                }
+                $this->collectGameStrings($value, $name, $primary, $secondary, $nodes, $maxNodes);
+            }
+            return;
+        }
+        if (is_string($node)) {
+            $text = $this->meaningfulText($node);
+            if (null !== $text) {
+                if (in_array($key, self::GAME_PRIMARY_KEYS, true)) {
+                    $primary[] = $text;
+                } else {
+                    $secondary[] = $text;
                 }
             }
         }
-        return [];
+    }
+
+    private static function isGameUiKey(string $key): bool
+    {
+        foreach (self::GAME_UI_KEYS as $pattern) {
+            if (1 === preg_match($pattern, $key)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Inverso de `escape()` de JavaScript seguido del XOR de eXeLearning. */

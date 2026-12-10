@@ -37,6 +37,10 @@ if (PHP_SAPI !== 'cli') {
  *   --price=model:in:out  USD per million input/output tokens, used ONLY for the
  *                   calls whose provider sent no cost (OpenRouter always sends it)
  *   --label=text    free label of this strategy in the report
+ *   --guided        TASK-055 (ADR-0029): give the cataloguer the package's declared anchoring and the
+ *                   extractor's declared piece, as production does. The truth IS that declaration, so a
+ *                   guided run checks the path end to end; it is not a measure of the model. Without it
+ *                   (the default) the run is BLIND: no declared shortcut, no declared text piece (spec R3)
  *   --strategy=jev  TASK-062: Jev (typesafe/jev-1.13, OpenRouter) picks knowledge and criteria,
  *                   built in memory for this run; stored settings are not touched
  *   --threshold=x   P(yes) threshold of the jev strategy (default 0.6); with --rescore it
@@ -91,7 +95,8 @@ $api = $services->get('Omeka\ApiManager');
 $settings = $services->get('Omeka\Settings');
 
 $options = getopt('', ['no-llm', 'ids:', 'out:', 'runs:', 'resume', 'exclude:', 'rescore', 'price:', 'label:',
-    'strategy:', 'threshold:', 'caps:']);
+    'strategy:', 'threshold:', 'caps:', 'guided']);
+$guided = isset($options['guided']);
 $strategy = (string) ($options['strategy'] ?? 'llm');
 $threshold = isset($options['threshold']) ? LlmSettings::parseDecisionThreshold($options['threshold']) : null;
 $capsOption = explode(',', (string) ($options['caps'] ?? ''));
@@ -142,6 +147,14 @@ if (!$noLlm && 'jev' === $strategy) {
             $selector
         ),
         $services->get(TagClassifier::class)
+    );
+}
+
+// Spec R3: blind unless --guided. The truth is the package's own declaration,
+// so a blind run must not see it, neither as the shortcut nor as text.
+if (null !== $cataloguer && !$guided) {
+    $cataloguer = $cataloguer->withExtractor(
+        $services->get(ContentExtractor::class)->withLimits(['declared_alignment_piece' => false])
     );
 }
 
@@ -540,6 +553,7 @@ $report = [
     'runs' => $runs,
     'config' => [
         'label' => (string) ($options['label'] ?? ''),
+        'mode' => $guided ? 'guided' : 'blind',
         'commit' => moduleCommit(),
         'provider' => (string) $settings->get(LlmSettings::PROVIDER),
         'base_url_host' => (string) parse_url((string) $settings->get(LlmSettings::BASE_URL), PHP_URL_HOST),
@@ -618,7 +632,15 @@ foreach (array_values(array_unique($ids)) as $id) {
     for ($run = 1; null !== $cataloguer && $run <= $runs; $run++) {
         $t0 = microtime(true);
         try {
-            $proposal = $cataloguer->propose(metadataText($item), $files, $mediaSource->imagesFor($id));
+            $proposal = $cataloguer->propose(
+                metadataText($item),
+                $files,
+                $mediaSource->imagesFor($id),
+                null,
+                // Guided: what ProposeRunner hands over in production (ADR-0029).
+                $guided ? ['alignment' => array_intersect_key($truth, array_flip(DIMENSIONS)),
+                    'unresolved' => $truth['unresolved']] : null
+            );
         } catch (\Throwable $e) {
             $row['runs'][] = ['error' => get_class($e) . ': ' . $e->getMessage()];
             printf("   run %d failed: %s\n", $run, $e->getMessage());

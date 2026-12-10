@@ -26,17 +26,37 @@ final class AiCataloguer
     ) {
     }
 
+    /** ADR-0029: the justification of every leaf a package declared. */
+    public const DECLARED_JUSTIFICATION = 'Declarado en el paquete eXeLearning'; // @translate
+
+    /** The curricular dimensions a declaration can fill (DeclaredAlignmentResolver). */
+    private const DECLARED_DIMENSIONS = ['lrmi:educationalLevel', 'schema:about', 'lrmi:teaches', 'lrmi:assesses'];
+
+    /** A copy with another extractor (the evaluation set's blind mode, spec R3). */
+    public function withExtractor(ContentExtractor $extractor): self
+    {
+        $copy = clone $this;
+        $copy->extractor = $extractor;
+        return $copy;
+    }
+
     /**
      * @param array<int,array{path:string,mediaType?:string,name?:string,size?:int}> $files
      * @param array<int,array{path:string,mediaType?:string,name?:string,size?:int}> $images
+     * @param array<string,mixed>|null $declared ADR-0029: the anchoring an eXeLearning package
+     *     declares, resolved in the curriculum by ProposeRunner (`alignment`: ids per dimension,
+     *     `unresolved`: what the curriculum lacked). When it resolves any dimension it IS the
+     *     curricular proposal and the curricular model is not called; the axes still use it.
      * @return array<string,mixed>
      */
     public function propose(
         string $metadataText,
         array $files,
         array $images = [],
-        ?ProgressReporter $progress = null
+        ?ProgressReporter $progress = null,
+        ?array $declared = null
     ): array {
+        $declaredAlignment = self::declaredAlignment($declared);
         $progress ??= new NullProgressReporter();
         if ($this->curricular instanceof TraceableInterface) {
             $this->curricular->clearTrace();
@@ -90,8 +110,20 @@ final class AiCataloguer
         }
 
         $alignment = [];
-        // Sin señal no hay nada que clasificar: no se gasta ni un token.
-        if (!$context->isEmpty()) {
+        $justifications = [];
+        if ([] !== $declaredAlignment) {
+            // ADR-0029: the package's declaration is the curricular proposal;
+            // the curricular model is not called. The axes still are.
+            $alignment = $declaredAlignment;
+            $justifications = self::declaredJustifications($declaredAlignment);
+            if (!$context->isEmpty()) {
+                $this->stopIfRequested($progress);
+                $progress->report('Ejes temáticos', 5, $total);
+                $alignment += $this->tags->classify($context);
+                $lap('tags_ms');
+            }
+        } elseif (!$context->isEmpty()) {
+            // Sin señal no hay nada que clasificar: no se gasta ni un token.
             $this->stopIfRequested($progress);
             $progress->report('Clasificación curricular', 4, $total);
             $curricular = $this->curricular->classify($context);
@@ -103,15 +135,16 @@ final class AiCataloguer
             $lap('tags_ms');
 
             $alignment = $curricular + $tags;
-        }
-
-        return [
-            'alignment' => $alignment,
             // Justificación por saber/criterio (TASK-023): el clasificador
             // curricular la expone si la soporta; los ejes no la llevan.
-            'justifications' => method_exists($this->curricular, 'getJustifications')
+            $justifications = method_exists($this->curricular, 'getJustifications')
                 ? $this->curricular->getJustifications()
-                : [],
+                : [];
+        }
+
+        $result = [
+            'alignment' => $alignment,
+            'justifications' => $justifications,
             'content' => $this->contentBlock($media, $context->isEmpty()),
             'debug' => [
                 'timings' => $timings,
@@ -119,12 +152,60 @@ final class AiCataloguer
                 'ficha' => $ficha,
                 'vision' => $this->vision->getTrace(),
                 'distillation' => $this->distiller->getTrace(),
-                'curricular' => $this->curricular instanceof TraceableInterface
+                // A list, always: the debug panel walks it (aiPropose.js).
+                'curricular' => [] === $declaredAlignment && $this->curricular instanceof TraceableInterface
                     ? $this->curricular->getTrace() : [],
                 'tags' => $this->tags instanceof TraceableInterface
                     ? $this->tags->getTrace() : [],
             ],
         ];
+        if ([] !== $declaredAlignment) {
+            $result['debug']['curricular_skipped'] = 'declared';
+            $result['declared'] = [
+                'source' => 'package',
+                'unresolved' => array_values(array_map(
+                    static fn (array $u): array => [
+                        'kind' => (string) ($u['kind'] ?? ''),
+                        'value' => (string) ($u['value'] ?? ''),
+                    ],
+                    array_filter((array) ($declared['unresolved'] ?? []), 'is_array')
+                )),
+            ];
+        }
+        return $result;
+    }
+
+    /**
+     * The resolved dimensions of a declaration, positive ids only; [] when it
+     * resolves nothing (ADR-0029 §3: the model path runs).
+     *
+     * @return array<string,list<int>>
+     */
+    private static function declaredAlignment(?array $declared): array
+    {
+        $out = [];
+        foreach (self::DECLARED_DIMENSIONS as $dimension) {
+            $ids = array_values(array_unique(array_filter(
+                array_map('intval', (array) ($declared['alignment'][$dimension] ?? [])),
+                static fn (int $id): bool => $id > 0
+            )));
+            if ($ids) {
+                $out[$dimension] = $ids;
+            }
+        }
+        return $out;
+    }
+
+    /** @return array<string,array<int,string>> */
+    private static function declaredJustifications(array $alignment): array
+    {
+        $out = [];
+        foreach (['lrmi:teaches', 'lrmi:assesses'] as $dimension) {
+            foreach ($alignment[$dimension] ?? [] as $id) {
+                $out[$dimension][$id] = self::DECLARED_JUSTIFICATION;
+            }
+        }
+        return $out;
     }
 
     /**

@@ -88,6 +88,66 @@ final class AiCataloguerTest extends TestCase
         $this->assertContainsOnly('int', $out['debug']['timings']);
     }
 
+    /** ADR-0029: a resolved declaration IS the curricular proposal; the curricular model is not called. */
+    public function testADeclaredAnchoringReplacesTheCurricularClassifier(): void
+    {
+        $curricular = new FakeClassifier(['lrmi:teaches' => [999]]);
+        $tags = new FakeClassifier(['dcterms:relation' => [50]]);
+        $cataloguer = new AiCataloguer(new ContentExtractor(), $this->vision(), $this->distiller('Ficha'), $curricular, $tags);
+        $file = $this->dir . '/nota.txt';
+        file_put_contents($file, 'Contenido sobre volcanes.');
+
+        $out = $cataloguer->propose('Título: Timanfaya', [['path' => $file, 'name' => 'nota.txt']], [], null, [
+            'alignment' => [
+                'lrmi:educationalLevel' => [7],
+                'schema:about' => [8],
+                'lrmi:teaches' => [30, 31],
+                'lrmi:assesses' => [40],
+            ],
+            'unresolved' => [['kind' => 'criterion', 'value' => 'XX01CE9.9', 'reason' => 'not_found']],
+        ]);
+
+        $this->assertSame([], $curricular->received, 'the curricular model is never called');
+        $this->assertCount(1, $tags->received, 'the thematic axes still use the model');
+        $this->assertSame([
+            'lrmi:educationalLevel' => [7],
+            'schema:about' => [8],
+            'lrmi:teaches' => [30, 31],
+            'lrmi:assesses' => [40],
+            'dcterms:relation' => [50],
+        ], $out['alignment']);
+        $this->assertSame('Declarado en el paquete eXeLearning', $out['justifications']['lrmi:teaches'][30]);
+        $this->assertSame('Declarado en el paquete eXeLearning', $out['justifications']['lrmi:assesses'][40]);
+        $this->assertSame(
+            ['source' => 'package', 'unresolved' => [['kind' => 'criterion', 'value' => 'XX01CE9.9']]],
+            $out['declared']
+        );
+        // The debug panel walks the curricular trace as a list: it stays an empty list.
+        $this->assertSame([], $out['debug']['curricular']);
+        $this->assertSame('declared', $out['debug']['curricular_skipped']);
+    }
+
+    /** ADR-0029 §3: a declaration that resolves nothing, or none at all, takes the model path. */
+    public function testWithoutAResolvedDeclarationTheModelPathRuns(): void
+    {
+        foreach ([null, ['alignment' => ['lrmi:teaches' => []], 'unresolved' => [['kind' => 'knowledge', 'value' => 'A1']]]] as $declared) {
+            $curricular = new FakeClassifier(['lrmi:teaches' => [30]]);
+            $cataloguer = new AiCataloguer(
+                new ContentExtractor(),
+                $this->vision(),
+                $this->distiller('Ficha'),
+                $curricular,
+                new FakeClassifier()
+            );
+            $file = $this->dir . '/nota.txt';
+            file_put_contents($file, 'Contenido.');
+            $out = $cataloguer->propose('Título', [['path' => $file, 'name' => 'nota.txt']], [], null, $declared);
+            $this->assertCount(1, $curricular->received);
+            $this->assertSame([30], $out['alignment']['lrmi:teaches']);
+            $this->assertArrayNotHasKey('declared', $out);
+        }
+    }
+
     public function testExposesJustificationsFromCurricular(): void
     {
         // TASK-023: el orquestador expone las justificaciones del clasificador

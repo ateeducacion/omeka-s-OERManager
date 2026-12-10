@@ -651,10 +651,16 @@ return [
             // Ensambla itemId → payload del navegador; lo reutiliza el AiProposeJob
             // en 2º plano (TASK-020).
             Service\Ai\ProposeRunner::class => function ($container) {
+                // ADR-0029: the anchoring an eXeLearning package declares replaces the curricular AI step.
                 return new Service\Ai\ProposeRunner(
                     $container->get('Omeka\ApiManager'),
                     $container->get(Service\Ai\AiCataloguer::class),
-                    $container->get(Service\Content\MediaSourceInterface::class)
+                    $container->get(Service\Content\MediaSourceInterface::class),
+                    [new Service\Content\ElpxDeclaredAlignment(), 'fromFile'],
+                    [new Service\Ai\DeclaredAlignmentResolver(
+                        $container->get('Omeka\ApiManager'),
+                        $container->get(Service\Curriculum\CurriculumTerms::class)
+                    ), 'resolve']
                 );
             },
             // Canal de estado/resultado del propose asíncrono (fichero privado, TASK-020).
@@ -1015,6 +1021,13 @@ return [
         Service\Seal\ReaSeal::NOT_OPEN,
         Service\Seal\ReaSeal::MISSING_CREATOR,
         Service\Seal\ReaSeal::MISSING_RIGHTS_HOLDER,
+        // TASK-055 (ADR-0029): the review note of a proposal declared in an eXeLearning package.
+        'Anclaje curricular tomado del paquete eXeLearning (iDevice LOMLOE); no se ha usado IA para él.', // @translate
+        'No se encontraron en el currículo (complétalos a mano):', // @translate
+        'Curso', // @translate
+        'Materia', // @translate
+        'Saberes básicos', // @translate
+        'Criterios de evaluación', // @translate
         // TASK-085: the notes of the derived fields on the item form (asset/js/derived-lock.js).
         'Lo calcula el módulo a partir de la licencia, la autoría y el titular de derechos.', // @translate
         'Lo calcula el módulo a partir de la materia (schema:about).', // @translate

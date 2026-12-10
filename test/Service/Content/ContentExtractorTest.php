@@ -590,6 +590,110 @@ final class ContentExtractorTest extends TestCase
         $this->assertStringNotContainsString('20251217061742582ZHV', $text);
     }
 
+    /** TASK-054 (a): the declared anchoring is its own piece, first, with statements, never twice. */
+    public function testElpxDeclaredAlignmentIsItsOwnPieceBeforeThePages(): void
+    {
+        $elpx = $this->tempZip('anclaje.elpx', ['content.xml' => self::odeXml(['pp_title' => 'La vivienda inteligente'], [
+            self::odePage('p1', '', 'Inicio', [self::odeComponent('<p>Texto de la primera página.</p>')]),
+            self::odePage('p2', '', 'Fundamentación', [self::odeTypedComponent(
+                'lomloe',
+                '<table><tr><td>TABLE_CODE_ONLY</td></tr></table>',
+                self::lomloeJson()
+            )], [], [], 1),
+        ])]);
+        $text = (new ContentExtractor())->extract('', [['path' => $elpx]])->text();
+
+        $piece = strpos($text, 'Anclaje declarado por los autores del paquete');
+        $this->assertNotFalse($piece, $text);
+        $this->assertLessThan(strpos($text, 'Inicio'), $piece, 'the piece comes before the pages');
+        $this->assertStringContainsString('Etapa: ESO', $text);
+        $this->assertStringContainsString('Curso: 4º ESO', $text);
+        $this->assertStringContainsString('Materia: Tecnología', $text);
+        $this->assertStringContainsString('- STEE04SBIII.1 — 3. Sistemas automáticos — 3.1. Sensores y actuadores', $text);
+        $this->assertStringContainsString('- STEE04CE2.1 — Diseñar un sistema automático sencillo.', $text);
+        $this->assertStringNotContainsString('TABLE_CODE_ONLY', $text, 'the table is not emitted again in its page');
+        $this->assertStringNotContainsString('COMPETENCE_TEXT', $text, 'no specific competences');
+    }
+
+    /** Owner, 2026-12-10: `curriculo_lomloe` is the same iDevice. R3: the piece can be turned off (blind evaluation). */
+    public function testDeclaredPieceReadsCurriculoLomloeAndCanBeTurnedOff(): void
+    {
+        $elpx = $this->tempZip('anclaje2.elpx', ['content.xml' => self::odeXml([], [
+            self::odePage('p1', '', 'Inicio', [
+                self::odeComponent('<p>Texto de la página.</p>'),
+                self::odeTypedComponent('curriculo_lomloe', '<p>TABLE_CODE_ONLY</p>', self::lomloeJson()),
+            ]),
+        ])]);
+        $on = (new ContentExtractor())->extract('', [['path' => $elpx]])->text();
+        $this->assertStringContainsString('STEE04CE2.1', $on);
+
+        $off = (new ContentExtractor(['declared_alignment_piece' => false]))->extract('', [['path' => $elpx]])->text();
+        $this->assertStringNotContainsString('Anclaje declarado', $off);
+        $this->assertStringNotContainsString('STEE04', $off);
+        $this->assertStringNotContainsString('TABLE_CODE_ONLY', $off);
+        $this->assertStringContainsString('Texto de la página.', $off);
+    }
+
+    /** TASK-054 (b): game UI strings are dropped by key; content and unknown keys stay. */
+    public function testElpxGameUiStringsAreDroppedByKey(): void
+    {
+        $game = json_encode([
+            'instructions' => '<p>Ordena las fases del ciclo del agua.</p>',
+            'typeGame' => 'TYPE_GAME_UI',
+            'textButtonScorm' => 'BUTTON_UI guardar puntuación',
+            'msgs' => ['msgOk' => 'MSGS_UI ¡Genial!', 'msgTimeOver' => 'MSGS_UI Tu tiempo ha finalizado'],
+            'msgOnlySaveAuto' => 'MSG_UI Solo se guardará',
+            'customMessages' => ['CUSTOM_UI mensaje'],
+            'evaluationID' => 'EVALUATION_ID_UI',
+            'author' => 'AUTHOR_UI Ana',
+            'questionsGame' => [[
+                'quextion' => '¿Qué es la evaporación?',
+                'options' => ['El paso de líquido a gas', 'La caída de la lluvia'],
+                'alt' => 'Esquema del ciclo del agua',
+                'textFeedBack' => 'Repasa el apartado dos.',
+            ]],
+            'nuevaClaveDesconocida' => 'Texto bajo una clave que no conocemos',
+        ], JSON_UNESCAPED_UNICODE);
+        $elpx = $this->tempZip('juego.elpx', ['content.xml' => self::odeXml([], [
+            self::odePage('p1', '', 'Juego', [
+                self::odeComponent('<div class="quext-DataGame js-hidden">' . $game . '</div>'),
+            ]),
+        ])]);
+        $text = (new ContentExtractor())->extract('', [['path' => $elpx]])->text();
+
+        foreach (['Ordena las fases', '¿Qué es la evaporación?', 'El paso de líquido a gas',
+            'Esquema del ciclo del agua', 'Repasa el apartado dos.', 'Texto bajo una clave que no conocemos'] as $kept) {
+            $this->assertStringContainsString($kept, $text);
+        }
+        foreach (['TYPE_GAME_UI', 'BUTTON_UI', 'MSGS_UI', 'MSG_UI', 'CUSTOM_UI', 'EVALUATION_ID_UI', 'AUTHOR_UI'] as $ui) {
+            $this->assertStringNotContainsString($ui, $text);
+        }
+    }
+
+    /** TASK-054 (c): inside a page, every question before any option or feedback, so truncation cuts those first. */
+    public function testElpxQuestionsComeBeforeOptionsAndFeedbackInAPage(): void
+    {
+        $game = json_encode(['questionsGame' => [
+            ['quextion' => 'PREGUNTA_UNO ¿Qué es un volcán?', 'options' => ['OPCION_UNO ' . str_repeat('relleno ', 40)],
+                'textFeedBack' => 'FEEDBACK_UNO ' . str_repeat('detalle ', 40)],
+            ['quextion' => 'PREGUNTA_DOS ¿Dónde está Timanfaya?', 'options' => ['OPCION_DOS ' . str_repeat('relleno ', 40)],
+                'textFeedBack' => 'FEEDBACK_DOS ' . str_repeat('detalle ', 40)],
+        ]], JSON_UNESCAPED_UNICODE);
+        $elpx = $this->tempZip('orden-juego.elpx', ['content.xml' => self::odeXml([], [
+            self::odePage('p1', '', 'Volcanes', [
+                self::odeComponent('<p>Texto visible de la página.</p><div class="quext-DataGame js-hidden">' . $game . '</div>'),
+            ]),
+        ])]);
+        $text = (new ContentExtractor())->extract('', [['path' => $elpx]])->text();
+        $this->assertLessThan(strpos($text, 'PREGUNTA_DOS'), strpos($text, 'Texto visible de la página.'));
+        $this->assertLessThan(strpos($text, 'OPCION_UNO'), strpos($text, 'PREGUNTA_DOS'));
+
+        $cut = (new ContentExtractor(['max_total_chars' => 200]))->extract('', [['path' => $elpx]]);
+        $this->assertTrue($cut->isTruncated());
+        $this->assertStringContainsString('PREGUNTA_DOS', $cut->text());
+        $this->assertStringNotContainsString('FEEDBACK_DOS', $cut->text());
+    }
+
     public function testZipOrScormWithOdeContentXmlTakesTheStructuredPath(): void
     {
         $scorm = $this->tempZip('export_scorm.zip', [
@@ -819,6 +923,31 @@ final class ContentExtractorTest extends TestCase
             . '<jsonProperties><![CDATA[' . $json . ']]></jsonProperties>'
             . '<odeComponentsOrder>1</odeComponentsOrder>' . self::odeProps('odeComponents', $props)
             . '</odeComponent>';
+    }
+
+    private static function odeTypedComponent(string $type, string $html, string $json): string
+    {
+        return str_replace(
+            '<odeIdeviceTypeName>text</odeIdeviceTypeName>',
+            '<odeIdeviceTypeName>' . $type . '</odeIdeviceTypeName>',
+            self::odeComponent($html, $json)
+        );
+    }
+
+    /** A `lomloe` declaration with one knowledge item, one criterion and a competence (which stays out). */
+    private static function lomloeJson(): string
+    {
+        return (string) json_encode([
+            'lomloeSelectedEtapa' => 'ESO',
+            'lomloeSelectedNivel' => '4º ESO',
+            'lomloeSelections' => [
+                ['type' => 'saber', 'nivel' => '4º ESO', 'denominacion' => 'Tecnología', 'nombre' => 'STEE04SBIII.1',
+                    'subtitulo1' => '3. Sistemas automáticos', 'subtitulo2' => '3.1. Sensores y actuadores'],
+                ['type' => 'criterio', 'nivel' => '4º ESO', 'denominacion' => 'Tecnología',
+                    'codigoCriterio' => 'STEE04CE2.1', 'descripcionCriterio' => 'Diseñar un sistema automático sencillo.',
+                    'codigoComp' => 'STEEC2', 'descripcionComp' => 'COMPETENCE_TEXT'],
+            ],
+        ], JSON_UNESCAPED_UNICODE);
     }
 
     /** @param array<string,string> $props */

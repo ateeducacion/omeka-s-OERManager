@@ -131,4 +131,32 @@ final class StoredProposalTest extends TestCase
             'justifications' => ['lrmi:teaches' => [123 => 'Porque sí']],
         ], $view);
     }
+
+    /** ADR-0029 (spec R5): the package origin and the unresolved codes travel with a stored proposal. */
+    public function testTheDeclaredOriginRoundTripsAndAnOldProposalStillDecodes(): void
+    {
+        $declared = ['source' => 'package', 'unresolved' => [['kind' => 'criterion', 'value' => 'XX01CE9.9']]];
+        $withDeclared = self::proposal() + ['declared' => $declared];
+        $this->assertSame($withDeclared, StoredProposal::decode(StoredProposal::encode($withDeclared)));
+        // Written before ADR-0029: no `declared` key, and none appears.
+        $this->assertArrayNotHasKey('declared', (array) StoredProposal::decode(StoredProposal::encode(self::proposal())));
+
+        $payload = ['alignment' => ['lrmi:teaches' => [['id' => 123, 'title' => 'A']]], 'justifications' => [],
+            'declared' => $declared];
+        $fromPayload = StoredProposal::fromPayload($payload, 'm', new \DateTimeImmutable('2026-12-10'), null);
+        $this->assertSame($declared, $fromPayload['declared']);
+
+        $view = StoredProposal::forPanel($withDeclared, null, static fn (int $id): ?string => 'T');
+        $this->assertSame($declared, $view['declared']);
+        $this->assertArrayNotHasKey('declared', StoredProposal::forPanel(self::proposal(), null, static fn (int $id): ?string => 'T'));
+
+        // Untrusted when decoded: only known kinds, string values, at most 50 entries.
+        $many = self::proposal() + ['declared' => ['source' => 'package', 'unresolved' => array_merge(
+            [['kind' => 'evil', 'value' => 'x'], ['kind' => 'knowledge', 'value' => ['nested']]],
+            array_fill(0, 60, ['kind' => 'knowledge', 'value' => 'A1'])
+        )]];
+        $decoded = StoredProposal::decode(StoredProposal::encode($many));
+        $this->assertCount(50, $decoded['declared']['unresolved']);
+        $this->assertSame(['kind' => 'knowledge', 'value' => 'A1'], $decoded['declared']['unresolved'][0]);
+    }
 }
