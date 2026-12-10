@@ -37,6 +37,14 @@ if (PHP_SAPI !== 'cli') {
  *   --price=model:in:out  USD per million input/output tokens, used ONLY for the
  *                   calls whose provider sent no cost (OpenRouter always sends it)
  *   --label=text    free label of this strategy in the report
+ *   --model=id      TASK-068: the curricular classifier uses this model (OpenAI-compatible endpoint of the
+ *                   stored settings, e.g. OpenRouter) for every step, without Jev; built in memory, the
+ *                   stored settings are not touched. Distillation and axes keep the stored configuration
+ *   --rerank=id     TASK-068 second pass: the stored Jev configuration, plus this model (same endpoint)
+ *                   re-ordering Jev's 20 most likely candidates; the proposal is the head of its order.
+ *                   Built in memory; the stored settings are not touched
+ *   --rerank-reasoning=effort  with --rerank: OpenRouter reasoning effort (low, medium…) for models
+ *                   that refuse reasoning off; default off
  *   --guided        TASK-055 (ADR-0029): give the cataloguer the package's declared anchoring and the
  *                   extractor's declared piece, as production does. The truth IS that declaration, so a
  *                   guided run checks the path end to end; it is not a measure of the model. Without it
@@ -99,7 +107,10 @@ $api = $services->get('Omeka\ApiManager');
 $settings = $services->get('Omeka\Settings');
 
 $options = getopt('', ['no-llm', 'ids:', 'out:', 'runs:', 'resume', 'exclude:', 'rescore', 'price:', 'label:',
-    'strategy:', 'threshold:', 'caps:', 'guided']);
+    'strategy:', 'threshold:', 'caps:', 'guided', 'model:', 'rerank:', 'rerank-reasoning:']);
+$rerankReasoning = trim((string) ($options['rerank-reasoning'] ?? ''));
+$rerankModel = trim((string) ($options['rerank'] ?? ''));
+$modelOverride = trim((string) ($options['model'] ?? ''));
 $guided = isset($options['guided']);
 $strategy = (string) ($options['strategy'] ?? 'llm');
 $threshold = isset($options['threshold']) ? LlmSettings::parseDecisionThreshold($options['threshold']) : null;
@@ -149,6 +160,73 @@ if (!$noLlm && 'jev' === $strategy) {
             LlmSettings::parseMaxTokens($settings->get(LlmSettings::MAX_TOKENS)),
             LlmSettings::parseTemperature($settings->get(LlmSettings::TEMPERATURE)),
             $selector
+        ),
+        $services->get(TagClassifier::class)
+    );
+}
+
+// TASK-068 second pass: the stored Jev configuration plus an LLM reranker of its 20 most likely.
+if (!$noLlm && '' !== $rerankModel) {
+    $client = static fn (string $model): \OERManager\Service\Llm\OpenAiCompatibleClient
+        => new \OERManager\Service\Llm\OpenAiCompatibleClient($services->get(HttpTransportInterface::class), [
+            'api_key' => (string) $settings->get(LlmSettings::API_KEY, ''),
+            'model' => $model,
+            'base_url' => (string) $settings->get(LlmSettings::BASE_URL, ''),
+            'reasoning_effort' => $rerankReasoning,
+        ]);
+    $cataloguer = new AiCataloguer(
+        $services->get(ContentExtractor::class),
+        $services->get(MediaVisionExtractor::class),
+        $services->get(ContextDistiller::class),
+        new CurricularClassifier(
+            $services->get(LlmClientInterface::class),
+            $services->get(TermResolverInterface::class),
+            $services->get(PromptBuilder::class),
+            $services->get(ResponseParser::class),
+            LlmSettings::parseMaxTokens($settings->get(LlmSettings::MAX_TOKENS)),
+            LlmSettings::parseTemperature($settings->get(LlmSettings::TEMPERATURE)),
+            new JevLeafSelector(
+                new OpenRouterDecisionClient($services->get(HttpTransportInterface::class), [
+                    'api_key' => (string) $settings->get(LlmSettings::API_KEY, ''),
+                    'model' => (string) ($settings->get(LlmSettings::DECISION_MODEL) ?: LlmSettings::DEFAULT_DECISION_MODEL),
+                    'base_url' => (string) $settings->get(LlmSettings::BASE_URL, ''),
+                ]),
+                $services->get(PromptBuilder::class),
+                LlmSettings::parseDecisionThreshold($settings->get(LlmSettings::DECISION_THRESHOLD)),
+                200,
+                LlmSettings::decisionCaps(
+                    $settings->get(LlmSettings::DECISION_MAX_TEACHES),
+                    $settings->get(LlmSettings::DECISION_MAX_ASSESSES)
+                ),
+                new \OERManager\Service\Ai\LlmLeafReranker(
+                    $client($rerankModel),
+                    $services->get(PromptBuilder::class),
+                    $services->get(ResponseParser::class),
+                    '' === $rerankReasoning ? 2048 : 8192
+                )
+            )
+        ),
+        $services->get(TagClassifier::class)
+    );
+}
+
+// TASK-068: another model for the whole curricular classifier, without Jev.
+if (!$noLlm && '' !== $modelOverride) {
+    $cataloguer = new AiCataloguer(
+        $services->get(ContentExtractor::class),
+        $services->get(MediaVisionExtractor::class),
+        $services->get(ContextDistiller::class),
+        new CurricularClassifier(
+            new \OERManager\Service\Llm\OpenAiCompatibleClient($services->get(HttpTransportInterface::class), [
+                'api_key' => (string) $settings->get(LlmSettings::API_KEY, ''),
+                'model' => $modelOverride,
+                'base_url' => (string) $settings->get(LlmSettings::BASE_URL, ''),
+            ]),
+            $services->get(TermResolverInterface::class),
+            $services->get(PromptBuilder::class),
+            $services->get(ResponseParser::class),
+            LlmSettings::parseMaxTokens($settings->get(LlmSettings::MAX_TOKENS)),
+            LlmSettings::parseTemperature($settings->get(LlmSettings::TEMPERATURE))
         ),
         $services->get(TagClassifier::class)
     );
@@ -345,7 +423,8 @@ function leafSteps(array $curricularTrace): ?array
                 'chosen' => array_map('intval', $entry['selected_ids'] ?? []),
                 'strategy' => (string) ($entry['strategy'] ?? 'llm'),
             ] + (isset($entry['probabilities']) ? ['probabilities' => $entry['probabilities']] : [])
-                + (isset($entry['anchor_ids']) ? ['anchors' => array_map('intval', $entry['anchor_ids'])] : []);
+                + (isset($entry['anchor_ids']) ? ['anchors' => array_map('intval', $entry['anchor_ids'])] : [])
+                + (!empty($entry['reranked_ids']) ? ['reranked' => array_map('intval', $entry['reranked_ids'])] : []);
         }
     }
     return $steps ?: null;
@@ -558,6 +637,9 @@ $report = [
     'config' => [
         'label' => (string) ($options['label'] ?? ''),
         'mode' => $guided ? 'guided' : 'blind',
+        'model_override' => $modelOverride,
+        'rerank_model' => $rerankModel,
+        'rerank_reasoning' => $rerankReasoning,
         'commit' => moduleCommit(),
         'provider' => (string) $settings->get(LlmSettings::PROVIDER),
         'base_url_host' => (string) parse_url((string) $settings->get(LlmSettings::BASE_URL), PHP_URL_HOST),

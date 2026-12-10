@@ -375,6 +375,20 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             ],
         ]);
 
+        // TASK-068: OpenRouter only (OpenAI-compatible provider).
+        $this->add([
+            'name' => LlmSettings::REASONING_EFFORT,
+            'type' => 'Select',
+            'options' => [
+                'label' => 'Razonamiento (OpenRouter)', // @translate
+                'info' => 'Para los modelos de clasificación y extracción. Un modelo que exige razonamiento '
+                    . 'funciona aunque esté desactivado: se le pide con esfuerzo bajo. Con razonamiento, el '
+                    . 'tope de tokens sube a 4096 para no cortar la respuesta; cuesta y tarda más.', // @translate
+                'value_options' => self::reasoningOptions(),
+            ],
+            'attributes' => ['id' => LlmSettings::REASONING_EFFORT],
+        ]);
+
         $this->addVisionFields();
         $this->addDecisionFields();
     }
@@ -446,6 +460,40 @@ class ConfigForm extends Form implements InputFilterProviderInterface
                 'attributes' => ['id' => $name, 'min' => 0, 'max' => 200, 'step' => 1],
             ]);
         }
+
+        // TASK-068: an LLM re-orders Jev's 20 most likely candidates (off when empty).
+        $this->add([
+            'name' => LlmSettings::RERANK_MODEL,
+            'type' => 'Text',
+            'options' => [
+                'label' => 'Modelo que reordena las sugerencias de Jev', // @translate
+                'info' => 'Opcional; solo con Jev activado. Un modelo capaz (identificador de OpenRouter) lee el '
+                    . 'recurso y reordena los 20 saberes y los 20 criterios más probables según Jev; se proponen '
+                    . 'los primeros. En blanco, Jev decide solo. Medido en una muestra pequeña: '
+                    . 'google/gemini-3.7-flash u openai/gpt-5.6-luna con razonamiento bajo.', // @translate
+            ],
+            'attributes' => ['id' => LlmSettings::RERANK_MODEL],
+        ]);
+        $this->add([
+            'name' => LlmSettings::RERANK_REASONING_EFFORT,
+            'type' => 'Select',
+            'options' => [
+                'label' => 'Razonamiento del modelo que reordena', // @translate
+                'value_options' => self::reasoningOptions(),
+            ],
+            'attributes' => ['id' => LlmSettings::RERANK_REASONING_EFFORT],
+        ]);
+    }
+
+    /** @return array<string,string> TASK-068: OpenRouter reasoning efforts */
+    private static function reasoningOptions(): array
+    {
+        return [
+            '' => 'Desactivado (se activa solo si el modelo lo exige)', // @translate
+            'low' => 'Bajo', // @translate
+            'medium' => 'Medio', // @translate
+            'high' => 'Alto', // @translate
+        ];
     }
 
     /**

@@ -187,6 +187,82 @@ final class OpenAiCompatibleClientTest extends TestCase
         $this->assertSame(['effort' => 'none'], $transport->decodedBody()['reasoning']);
     }
 
+    /** TASK-068: a model that refuses reasoning off can be called with a configured effort instead. */
+    public function testAConfiguredReasoningEffortReplacesTheDefaultOff(): void
+    {
+        $transport = new FakeTransport($this->okResult());
+        $client = new OpenAiCompatibleClient($transport, [
+            'api_key' => 'k',
+            'model' => 'anthropic/claude-sonnet-5.5',
+            'base_url' => 'https://openrouter.ai/api/v1',
+            'reasoning_effort' => 'low',
+        ]);
+
+        $client->chat([['role' => 'user', 'content' => 'x']]);
+
+        $this->assertSame(['effort' => 'low'], $transport->decodedBody()['reasoning']);
+    }
+
+    /**
+     * TASK-068: a model that refuses reasoning off answers 400 «Reasoning is
+     * mandatory». The client retries once with low effort, remembers it for its
+     * next calls, and raises max_tokens so the reasoning does not truncate the answer.
+     */
+    public function testAModelThatRequiresReasoningIsRetriedWithLowEffortAndRemembered(): void
+    {
+        $refusal = new HttpResult(400, '{"error":{"message":"Reasoning is mandatory for this endpoint and cannot be disabled.","code":400}}');
+        $transport = new class ([$refusal, $this->okResult('uno'), $this->okResult('dos')]) implements \OERManager\Service\Llm\HttpTransportInterface {
+            /** @var list<array<string,mixed>> */
+            public array $bodies = [];
+
+            /** @param list<HttpResult> $results */
+            public function __construct(private array $results)
+            {
+            }
+
+            public function send(string $method, string $url, array $headers, string $body): HttpResult
+            {
+                $this->bodies[] = json_decode($body, true);
+                return array_shift($this->results);
+            }
+        };
+        $client = new OpenAiCompatibleClient($transport, [
+            'api_key' => 'k', 'model' => 'google/gemini-3.7-flash', 'base_url' => 'https://openrouter.ai/api/v1',
+        ]);
+
+        $this->assertSame('uno', $client->chat([['role' => 'user', 'content' => 'x']], ['max_tokens' => 1024])->text());
+        $this->assertSame('dos', $client->chat([['role' => 'user', 'content' => 'y']], ['max_tokens' => 1024])->text());
+
+        $this->assertSame(['effort' => 'none'], $transport->bodies[0]['reasoning']);
+        $this->assertSame(1024, $transport->bodies[0]['max_tokens']);
+        $this->assertSame(['effort' => 'low'], $transport->bodies[1]['reasoning']);
+        $this->assertSame(4096, $transport->bodies[1]['max_tokens']);
+        $this->assertSame(['effort' => 'low'], $transport->bodies[2]['reasoning'], 'remembered: no second refusal');
+        $this->assertCount(3, $transport->bodies);
+    }
+
+    public function testAnotherBadRequestIsNotRetried(): void
+    {
+        $transport = new FakeTransport(new HttpResult(400, '{"error":{"message":"Invalid model","code":400}}'));
+        $client = new OpenAiCompatibleClient($transport, [
+            'api_key' => 'k', 'model' => 'nope/nope', 'base_url' => 'https://openrouter.ai/api/v1',
+        ]);
+        $this->expectException(\OERManager\Service\Llm\LlmException::class);
+        $client->chat([['role' => 'user', 'content' => 'x']]);
+    }
+
+    public function testAConfiguredEffortRaisesMaxTokensToLeaveRoomForReasoning(): void
+    {
+        $transport = new FakeTransport($this->okResult());
+        $client = new OpenAiCompatibleClient($transport, [
+            'api_key' => 'k', 'model' => 'openai/gpt-5.6-luna', 'base_url' => 'https://openrouter.ai/api/v1',
+            'reasoning_effort' => 'medium',
+        ]);
+        $client->chat([['role' => 'user', 'content' => 'x']], ['max_tokens' => 512]);
+        $this->assertSame(['effort' => 'medium'], $transport->decodedBody()['reasoning']);
+        $this->assertSame(4096, $transport->decodedBody()['max_tokens']);
+    }
+
     public function testNoReasoningParamOnGenericEndpoints(): void
     {
         // Los endpoints genéricos (vLLM, Ollama…) pueden rechazar parámetros no

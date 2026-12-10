@@ -491,6 +491,10 @@ return [
                     'api_key' => (string) $settings->get(Service\Llm\LlmSettings::API_KEY, ''),
                     'model' => (string) $settings->get(Service\Llm\LlmSettings::MODEL, ''),
                     'base_url' => (string) $settings->get(Service\Llm\LlmSettings::BASE_URL, ''),
+                    // TASK-068: OpenRouter reasoning effort ('' = off).
+                    'reasoning_effort' => Service\Llm\LlmSettings::parseReasoningEffort(
+                        $settings->get(Service\Llm\LlmSettings::REASONING_EFFORT)
+                    ),
                 ];
                 $provider = (string) $settings->get(
                     Service\Llm\LlmSettings::PROVIDER,
@@ -526,6 +530,20 @@ return [
             // temperatura vacía = no enviar (default del proveedor).
             Service\Ai\CurricularClassifier::class => function ($container) {
                 $settings = $container->get('Omeka\Settings');
+                $rerankModel = trim((string) $settings->get(Service\Llm\LlmSettings::RERANK_MODEL, ''));
+                $reranker = '' === $rerankModel ? null : new Service\Ai\LlmLeafReranker(
+                    new Service\Llm\OpenAiCompatibleClient($container->get(Service\Llm\HttpTransportInterface::class), [
+                        'api_key' => (string) $settings->get(Service\Llm\LlmSettings::API_KEY, ''),
+                        'model' => $rerankModel,
+                        'base_url' => (string) $settings->get(Service\Llm\LlmSettings::BASE_URL, ''),
+                        'reasoning_effort' => Service\Llm\LlmSettings::parseReasoningEffort(
+                            $settings->get(Service\Llm\LlmSettings::RERANK_REASONING_EFFORT)
+                        ),
+                    ]),
+                    $container->get(Service\Ai\PromptBuilder::class),
+                    $container->get(Service\Ai\ResponseParser::class),
+                    Service\Llm\OpenAiCompatibleClient::REASONING_MIN_MAX_TOKENS
+                );
                 return new Service\Ai\CurricularClassifier(
                     $container->get(Service\Llm\LlmClientInterface::class),
                     $container->get(Service\Ai\TermResolverInterface::class),
@@ -553,7 +571,9 @@ return [
                             Service\Llm\LlmSettings::decisionCaps(
                                 $settings->get(Service\Llm\LlmSettings::DECISION_MAX_TEACHES),
                                 $settings->get(Service\Llm\LlmSettings::DECISION_MAX_ASSESSES)
-                            )
+                            ),
+                            // TASK-068: an LLM re-orders Jev's 20 most likely (none when empty).
+                            $reranker
                         )
                         : null
                 );
@@ -584,6 +604,9 @@ return [
                     'api_key' => (string) $settings->get(Service\Llm\LlmSettings::API_KEY, ''),
                     'model' => $model,
                     'base_url' => (string) $settings->get(Service\Llm\LlmSettings::BASE_URL, ''),
+                    'reasoning_effort' => Service\Llm\LlmSettings::parseReasoningEffort(
+                        $settings->get(Service\Llm\LlmSettings::REASONING_EFFORT)
+                    ),
                 ];
                 $provider = (string) $settings->get(
                     Service\Llm\LlmSettings::PROVIDER,
