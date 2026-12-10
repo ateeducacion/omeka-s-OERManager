@@ -19,6 +19,10 @@ final class StoredProposal
     public const MARKER = 'OERManager/ai-proposal/1';
     public const VERSION = 1;
 
+    /** ADR-0029: what DeclaredAlignmentResolver reports as unresolved, and how many are kept. */
+    private const UNRESOLVED_KINDS = ['course', 'subject', 'knowledge', 'criterion'];
+    private const MAX_UNRESOLVED = 50;
+
     public static function isProposal(string $text): bool
     {
         return str_starts_with($text, self::MARKER . ' ');
@@ -41,6 +45,10 @@ final class StoredProposal
                 $justifications
             ),
         ];
+        $declared = self::declared($proposal['declared'] ?? null);
+        if (null !== $declared) {
+            $data['declared'] = $declared;
+        }
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         return self::MARKER . ' ' . $json;
     }
@@ -64,7 +72,7 @@ final class StoredProposal
         ) {
             return null;
         }
-        return [
+        return self::withDeclared([
             'created' => $data['created'],
             'model' => is_string($data['model'] ?? null) ? $data['model'] : '',
             'item_modified' => is_string($data['item_modified'] ?? null) ? $data['item_modified'] : null,
@@ -72,7 +80,7 @@ final class StoredProposal
             'justifications' => self::justifications(
                 is_array($data['justifications'] ?? null) ? $data['justifications'] : []
             ),
-        ];
+        ], $data['declared'] ?? null);
     }
 
     /**
@@ -91,13 +99,13 @@ final class StoredProposal
                 $alignment[$term][] = is_array($chip) ? ($chip['id'] ?? 0) : $chip;
             }
         }
-        return [
+        return self::withDeclared([
             'created' => $now->format(DATE_ATOM),
             'model' => $model,
             'item_modified' => $itemModified?->format(DATE_ATOM),
             'alignment' => self::alignment($alignment),
             'justifications' => self::justifications((array) ($payload['justifications'] ?? [])),
-        ];
+        ], $payload['declared'] ?? null);
     }
 
     /** True when the REA was modified after the proposal was made. */
@@ -154,12 +162,51 @@ final class StoredProposal
                 }
             }
         }
-        return [
+        return self::withDeclared([
             'created' => $proposal['created'],
             'changed' => self::changed($proposal, $modified),
             'alignment' => $alignment,
             'justifications' => $proposal['justifications'],
-        ];
+        ], $proposal['declared'] ?? null);
+    }
+
+    /**
+     * ADR-0029 (spec R5): the curricular part came from the package's declared
+     * anchoring, and these codes were not in the curriculum. Optional, so a
+     * proposal stored before ADR-0029 stays version 1 and decodes unchanged.
+     */
+    private static function withDeclared(array $proposal, mixed $declared): array
+    {
+        $clean = self::declared($declared);
+        if (null !== $clean) {
+            $proposal['declared'] = $clean;
+        }
+        return $proposal;
+    }
+
+    /**
+     * Untrusted when decoded: only the package source, known kinds, non-empty
+     * string values (each at most 200 characters), at most 50 entries.
+     *
+     * @return array{source: string, unresolved: list<array{kind: string, value: string}>}|null
+     */
+    private static function declared(mixed $declared): ?array
+    {
+        if (!is_array($declared) || 'package' !== ($declared['source'] ?? null)) {
+            return null;
+        }
+        $unresolved = [];
+        foreach ((array) ($declared['unresolved'] ?? []) as $entry) {
+            if (count($unresolved) >= self::MAX_UNRESOLVED) {
+                break;
+            }
+            $kind = is_array($entry) ? ($entry['kind'] ?? null) : null;
+            $value = is_array($entry) ? ($entry['value'] ?? null) : null;
+            if (in_array($kind, self::UNRESOLVED_KINDS, true) && is_string($value) && '' !== trim($value)) {
+                $unresolved[] = ['kind' => $kind, 'value' => mb_substr(trim($value), 0, 200)];
+            }
+        }
+        return ['source' => 'package', 'unresolved' => $unresolved];
     }
 
     /** @return array<string,list<int>> positive, unique ids; empty terms dropped */

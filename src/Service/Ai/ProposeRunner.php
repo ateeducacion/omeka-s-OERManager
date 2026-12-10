@@ -15,30 +15,79 @@ use Omeka\Api\Representation\ItemRepresentation;
  */
 final class ProposeRunner
 {
+    private ?\Closure $declaredReader;
+    private ?\Closure $declaredResolver;
+
+    /**
+     * @param (callable(string):?array)|null $declaredReader ADR-0029: the declaration of a file
+     *     (ElpxDeclaredAlignment::fromFile); null reads none
+     * @param (callable(array):array)|null $declaredResolver DeclaredAlignmentResolver::resolve
+     */
     public function __construct(
         private ApiManager $api,
         private AiCataloguer $cataloguer,
-        private MediaSourceInterface $mediaSource
+        private MediaSourceInterface $mediaSource,
+        ?callable $declaredReader = null,
+        ?callable $declaredResolver = null
     ) {
+        $this->declaredReader = null === $declaredReader ? null : \Closure::fromCallable($declaredReader);
+        $this->declaredResolver = null === $declaredResolver ? null : \Closure::fromCallable($declaredResolver);
     }
 
     /** @return array<string,mixed> */
     public function run(int $itemId, ?ProgressReporter $progress = null): array
     {
         $item = $this->api->read('items', $itemId)->getContent();
+        $files = $this->mediaSource->filesFor($itemId);
         $proposal = $this->cataloguer->propose(
             $this->itemMetadataText($item),
-            $this->mediaSource->filesFor($itemId),
+            $files,
             $this->mediaSource->imagesFor($itemId),
-            $progress
+            $progress,
+            $this->declared($files)
         );
 
-        return [
+        $payload = [
             'alignment' => $this->enrichLabels($proposal['alignment']),
             'justifications' => $proposal['justifications'] ?? [],
             'content' => $proposal['content'],
             'debug' => $proposal['debug'],
         ];
+        if (isset($proposal['declared'])) {
+            $payload['declared'] = $proposal['declared'];
+        }
+        return $payload;
+    }
+
+    /**
+     * ADR-0029: the anchoring the first declaring file (an eXeLearning package
+     * with a `lomloe` iDevice) declares, resolved in the curriculum. Package
+     * data: read in memory with ElpxDeclaredAlignment's caps, and only its
+     * codes and labels reach the resolver, which accepts nothing it cannot find.
+     *
+     * @param array<int,array{path?:string}> $files
+     * @return array{alignment: array<string,list<int>>, unresolved: list<array<string,string>>}|null
+     */
+    private function declared(array $files): ?array
+    {
+        if (null === $this->declaredReader || null === $this->declaredResolver) {
+            return null;
+        }
+        foreach ($files as $file) {
+            $path = (string) ($file['path'] ?? '');
+            if ('' === $path) {
+                continue;
+            }
+            $declaration = ($this->declaredReader)($path);
+            if (null === $declaration) {
+                continue;
+            }
+            $resolved = ($this->declaredResolver)($declaration);
+            $unresolved = (array) ($resolved['unresolved'] ?? []);
+            unset($resolved['unresolved']);
+            return ['alignment' => $resolved, 'unresolved' => array_values($unresolved)];
+        }
+        return null;
     }
 
     private function itemMetadataText(ItemRepresentation $item): string
