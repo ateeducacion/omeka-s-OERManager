@@ -47,7 +47,7 @@ jobs:
             core.setOutput('code', String(runCode));
 
 
-  lint_and_test:
+  lint_and_test_matrix:
     needs: changes
     # Keep the required check available; detector failures must still run CI.
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
@@ -115,3 +115,16 @@ jobs:
       - name: Run JS core tests
         if: matrix.php-version == '8.4'
         run: make test-js
+
+  # The branch ruleset requires the stable context `lint_and_test`, but a
+  # matrix job reports `lint_and_test_matrix (8.4)` / `(8.6)`. This job keeps
+  # the required name while failing whenever any matrix entry fails.
+  lint_and_test:
+    name: lint_and_test
+    needs: [changes, lint_and_test_matrix]
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every matrix job
+        if: needs.lint_and_test_matrix.result != 'success'
+        run: exit 1
