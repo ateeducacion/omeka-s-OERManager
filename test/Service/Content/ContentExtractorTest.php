@@ -656,7 +656,9 @@ final class ContentExtractorTest extends TestCase
         ], JSON_UNESCAPED_UNICODE);
         $elpx = $this->tempZip('juego.elpx', ['content.xml' => self::odeXml([], [
             self::odePage('p1', '', 'Juego', [
-                self::odeComponent('<div class="quext-DataGame js-hidden">' . $game . '</div>'),
+                // The JSON escaped as valid HTML text: raw `<p>` inside the div would be parsed as
+                // markup, and libxml versions rearrange it differently (CI on PHP 8.4).
+                self::odeComponent('<div class="quext-DataGame js-hidden">' . htmlspecialchars((string) $game) . '</div>'),
             ]),
         ])]);
         $text = (new ContentExtractor())->extract('', [['path' => $elpx]])->text();
