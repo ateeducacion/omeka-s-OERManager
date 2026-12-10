@@ -18,15 +18,18 @@ final class OpenAiCompatibleClient implements LlmClientInterface
     private string $apiKey;
     private string $model;
     private string $baseUrl;
+    /** TASK-068: OpenRouter reasoning effort; '' sends `none` (reasoning off, the default). */
+    private string $reasoningEffort;
 
     /**
-     * @param array<string,mixed> $config 'api_key', 'model', 'base_url'
+     * @param array<string,mixed> $config 'api_key', 'model', 'base_url', optional 'reasoning_effort'
      */
     public function __construct(private HttpTransportInterface $transport, array $config = [])
     {
         $this->apiKey = (string) ($config['api_key'] ?? '');
         $this->model = trim((string) ($config['model'] ?? ''));
         $this->baseUrl = rtrim((string) ($config['base_url'] ?? ''), '/');
+        $this->reasoningEffort = trim((string) ($config['reasoning_effort'] ?? ''));
     }
 
     public function chat(array $messages, array $options = []): ChatResult
@@ -61,8 +64,10 @@ final class OpenAiCompatibleClient implements LlmClientInterface
         // algunos modelos traen reasoning activado (default_enabled) y sus tokens
         // consumen max_tokens → JSON truncado. Solo se envía a OpenRouter: los
         // endpoints genéricos (vLLM, Ollama…) pueden rechazar params no estándar.
+        // TASK-068: some models refuse reasoning off («Reasoning is mandatory»);
+        // `reasoning_effort` in the config (low, medium…) sends that effort instead.
         if ($this->isOpenRouter()) {
-            $payload['reasoning'] = ['effort' => 'none'];
+            $payload['reasoning'] = ['effort' => '' === $this->reasoningEffort ? 'none' : $this->reasoningEffort];
         }
 
         $headers = [

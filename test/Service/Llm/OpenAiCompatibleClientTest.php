@@ -187,6 +187,22 @@ final class OpenAiCompatibleClientTest extends TestCase
         $this->assertSame(['effort' => 'none'], $transport->decodedBody()['reasoning']);
     }
 
+    /** TASK-068: a model that refuses reasoning off can be called with a configured effort instead. */
+    public function testAConfiguredReasoningEffortReplacesTheDefaultOff(): void
+    {
+        $transport = new FakeTransport($this->okResult());
+        $client = new OpenAiCompatibleClient($transport, [
+            'api_key' => 'k',
+            'model' => 'anthropic/claude-sonnet-5.5',
+            'base_url' => 'https://openrouter.ai/api/v1',
+            'reasoning_effort' => 'low',
+        ]);
+
+        $client->chat([['role' => 'user', 'content' => 'x']]);
+
+        $this->assertSame(['effort' => 'low'], $transport->decodedBody()['reasoning']);
+    }
+
     public function testNoReasoningParamOnGenericEndpoints(): void
     {
         // Los endpoints genéricos (vLLM, Ollama…) pueden rechazar parámetros no
