@@ -55,7 +55,13 @@
             "/.gitattributes",
             "/codecov.yml",
             "/coverage.xml",
-            "/coverage"
+            "/coverage",
+            "/node_modules",
+            "/artifacts",
+            "/.phpunit.cache",
+            "/test/.phpunit.cache",
+            "/.phpunit.result.cache",
+            "/test/.phpunit.result.cache"
         ]
     }
 }
