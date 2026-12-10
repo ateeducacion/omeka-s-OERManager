@@ -194,3 +194,35 @@ Closing:
 - TASK-053 after run 4;
 - TASK-054 after run 2, with the budget question left to the owner;
 - TASK-055 after run 3.
+
+## 7. Results (2026-12-10, container, read only; evaluation set of 54 REA)
+
+| Run | Mode | Knowledge F1 (micro) | Criteria F1 (micro) | Leaves hit | Course exact | Cost per proposal |
+| --- | --- | --- | --- | --- | --- | --- |
+| `main` | «blind», but leaking | 0.39 | 0.38 | 358/762 | 52/162 | $0.0049 |
+| Fair baseline: `main` without the `lomloe` table | blind | 0.27 | 0.28 | 258/762 | 54/162 | $0.0050 |
+| After TASK-054 | blind | 0.26 | 0.27 | 246/762 | 51/162 | $0.0048 |
+| After TASK-055 | guided, 1 run | 1.00 | 1.00 | 254/254 | 54/54 | $0.0029 |
+
+The «blind» runs are 3 runs each; the guided run is 1.
+
+Findings:
+
+- **The baselines were not blind.** The `lomloe` table was emitted as page text, and its `htmlView` carries
+  every declared code: 257/257 codes in 55 of 56 packages, without statements. The classifier sees its
+  candidates with their codes, so it matched the answer. Every earlier figure on this set includes that leak,
+  among them October's TASK-062 runs and today's first run. The fair baseline replaces it. It was run as `main`'s
+  extractor with only that table skipped, applied temporarily and never committed.
+- **TASK-054 (b, c) do not move accuracy.** They are inside the run-to-run noise, and they save about 4 % of
+  input tokens. They stay: they remove interface text and do no harm. Raising `max_total_chars` is not
+  supported by these figures. No declared leaf was lost to the budget (cut 0); the losses are «shown not
+  chosen».
+- **TASK-055 is exact.** Courses, subjects, knowledge and criteria all match. There is no curricular model call
+  (2 calls per proposal: the fiche and the axes). Latency falls from 10.1 s to 5.7 s and cost by 40 %.
+- **TASK-053:** a real `ProposeRunner::run()` on «La vivienda inteligente» (#41433, only a `.elpx`) proposed
+  4º ESO, Tecnología · 4º ESO, two knowledge items and one criterion. They match the package exactly. There
+  were no curricular calls and it took 4.8 s. In October this REA got the course wrong and 0/3 leaves right.
+
+Total cost of the runs: about $2.52. The owner authorised going past the first $2 estimate for the fair
+baseline.
+

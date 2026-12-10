@@ -51,6 +51,10 @@ if (PHP_SAPI !== 'cli') {
  *   --out=path      report (default /tmp/oer-evaluation-set.json), rewritten after
  *                   every REA so a crash loses nothing measured
  *
+ * Reports before 2026-12-10 are not blind: the `lomloe` table was page text carrying every declared code
+ * (257/257), which the classifier matched against its coded candidates. Compare only with reports of this
+ * version (spec 2026-12-10-elpx-cataloguer-design.md §7).
+ *
  * Metrics, per run and summarised overall and by stage (TASK-059, for comparing
  * strategies on the same 52 REA):
  *   - strict and cycle scores: in Primaria and Infantil a REA is aligned to the
