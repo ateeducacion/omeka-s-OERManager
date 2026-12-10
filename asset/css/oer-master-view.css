@@ -604,6 +604,24 @@
     margin-right: 0.3em;
 }
 
+/* TASK-055 (ADR-0029): the proposal's curricular part came from the package,
+   not from the AI; what the curriculum lacked is listed for the curator. */
+.oer-ai-declared {
+    margin: 0.5em 0;
+    padding: 0.5em 0.75em;
+    border-left: 3px solid var(--oer-ok);
+    background: var(--oer-surface);
+}
+
+.oer-ai-declared-title {
+    margin: 0;
+    font-weight: 600;
+}
+
+.oer-ai-declared ul {
+    margin: 0.25em 0 0 1.25em;
+}
+
 /* TASK-085: the seal icon (common/rea-seal-icon.phtml), in the table row and
    the drawer header. The rosette is the mark (ADR-0014 rule 3); green is the
    token of a positive state. */

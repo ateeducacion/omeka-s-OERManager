@@ -76,6 +76,43 @@ final class ProposeRunnerTest extends TestCase
         $this->assertStringContainsString('Otro uso', $classifier->received[0]);
     }
 
+    /** ADR-0029: the first declaring file is read and resolved; the runner passes it through. */
+    public function testADeclaredAnchoringIsReadResolvedAndPassedThrough(): void
+    {
+        $api = $this->createMock(Manager::class);
+        $api->method('read')->willReturnCallback(fn ($resource, $id) => $this->response($this->item($id, 'Term ' . $id)));
+        $media = $this->createMock(MediaSourceInterface::class);
+        $media->method('filesFor')->willReturn([['path' => '/a.pdf'], ['path' => '/b.elpx'], ['path' => '/c.elpx']]);
+        $media->method('imagesFor')->willReturn([]);
+        $read = [];
+        $reader = static function (string $path) use (&$read): ?array {
+            $read[] = $path;
+            return '/a.pdf' === $path ? null : ['courses' => ['4º ESO'], 'knowledge' => ['K1']];
+        };
+        $resolver = static fn (array $declared): array => [
+            'lrmi:educationalLevel' => [7], 'schema:about' => [], 'lrmi:teaches' => [30], 'lrmi:assesses' => [],
+            'unresolved' => [['kind' => 'criterion', 'value' => 'C9', 'reason' => 'not_found']],
+        ];
+        $curricular = new FakeClassifier(['lrmi:teaches' => [999]]);
+        $cataloguer = new AiCataloguer(
+            new ContentExtractor(),
+            new MediaVisionExtractor(new FakeLlmClient(), new PromptBuilder(), false),
+            new ContextDistiller(new FakeLlmClient(['Summary']), new PromptBuilder()),
+            $curricular,
+            new FakeClassifier([])
+        );
+        $result = (new ProposeRunner($api, $cataloguer, $media, $reader, $resolver))->run(1);
+
+        $this->assertSame(['/a.pdf', '/b.elpx'], $read, 'stops at the first declaring file');
+        $this->assertSame([], $curricular->received);
+        $this->assertSame([['id' => 30, 'title' => 'Term 30']], $result['alignment']['lrmi:teaches']);
+        $this->assertSame([['id' => 7, 'title' => 'Term 7']], $result['alignment']['lrmi:educationalLevel']);
+        $this->assertSame(
+            ['source' => 'package', 'unresolved' => [['kind' => 'criterion', 'value' => 'C9']]],
+            $result['declared']
+        );
+    }
+
     public function testResolverUsesBoundedSearchForEveryDimension(): void
     {
         $search = $this->createMock(CurriculumSearch::class);

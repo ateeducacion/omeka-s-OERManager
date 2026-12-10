@@ -7,6 +7,7 @@ import { addChip, chipIdsByTerm } from './termPicker.js';
 import { proposeIntoEditor } from './alignmentEditor.js';
 import { proposalNotice } from '../core/anchorData.js';
 import { reopenDrawer } from './drawer.js';
+import { declaredNote } from '../core/declaredNote.js';
 
 /**
  * Pre-relleno con IA del panel de re-catalogación (TASK-010/020), extraído de
@@ -98,6 +99,30 @@ export function applyAiProposal(ctx, alignment, justifications) {
     return added;
 }
 
+/**
+ * TASK-055 (ADR-0029): when the curricular part came from the package's
+ * declared anchoring, say so, and list what the curriculum did not have so
+ * the curator completes it. Text only (`.text()`): the codes come from the
+ * package and are data.
+ */
+function buildDeclaredNote(declared) {
+    const note = declaredNote(declared, (text) => Omeka.jsTranslate(text));
+    if (!note) {
+        return null;
+    }
+    const $box = $('<div>').addClass('oer-ai-declared').attr('role', 'note');
+    $box.append($('<p>').addClass('oer-ai-declared-title').text(note.text));
+    if (note.unresolved.length) {
+        $box.append($('<p>').text(Omeka.jsTranslate('No se encontraron en el currículo (complétalos a mano):')));
+        const $list = $('<ul>');
+        note.unresolved.forEach((group) => {
+            $list.append($('<li>').text(group.kindLabel + ': ' + group.values.join(', ')));
+        });
+        $box.append($list);
+    }
+    return $box;
+}
+
 function handleProposalPayload(ctx, response) {
     const added = applyAiProposal(ctx, response.alignment, response.justifications);
     let note = added
@@ -110,6 +135,11 @@ function handleProposalPayload(ctx, response) {
         note = Omeka.jsTranslate('Sin contenido textual que clasificar (metadatos/medios vacíos).');
     }
     ctx.$diff.text(note);
+    ctx.$panel.find('.oer-ai-declared').remove();
+    const $declared = buildDeclaredNote(response.declared);
+    if ($declared) {
+        ctx.$diff.after($declared);
+    }
     if (response.debug) {
         logAiDebug(ctx.itemId, response.debug, response.content);
         ctx.$panel.find('.oer-ai-debug').remove();
@@ -242,5 +272,10 @@ export function prefillStoredProposal(config, $panel, $bar, itemId, aiProposal) 
             })
             .fail(failed);
     });
-    $bar.prepend($('<div>').addClass('oer-ai-stored-box').append($notice, $discard));
+    const $box = $('<div>').addClass('oer-ai-stored-box').append($notice, $discard);
+    const $declared = buildDeclaredNote(aiProposal.declared);
+    if ($declared) {
+        $box.append($declared);
+    }
+    $bar.prepend($box);
 }

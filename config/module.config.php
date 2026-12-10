@@ -495,6 +495,10 @@ return [
                     'api_key' => (string) $settings->get(Service\Llm\LlmSettings::API_KEY, ''),
                     'model' => (string) $settings->get(Service\Llm\LlmSettings::MODEL, ''),
                     'base_url' => (string) $settings->get(Service\Llm\LlmSettings::BASE_URL, ''),
+                    // TASK-068: OpenRouter reasoning effort ('' = off).
+                    'reasoning_effort' => Service\Llm\LlmSettings::parseReasoningEffort(
+                        $settings->get(Service\Llm\LlmSettings::REASONING_EFFORT)
+                    ),
                 ];
                 $provider = (string) $settings->get(
                     Service\Llm\LlmSettings::PROVIDER,
@@ -530,6 +534,20 @@ return [
             // temperatura vacía = no enviar (default del proveedor).
             Service\Ai\CurricularClassifier::class => function ($container) {
                 $settings = $container->get('Omeka\Settings');
+                $rerankModel = trim((string) $settings->get(Service\Llm\LlmSettings::RERANK_MODEL, ''));
+                $reranker = '' === $rerankModel ? null : new Service\Ai\LlmLeafReranker(
+                    new Service\Llm\OpenAiCompatibleClient($container->get(Service\Llm\HttpTransportInterface::class), [
+                        'api_key' => (string) $settings->get(Service\Llm\LlmSettings::API_KEY, ''),
+                        'model' => $rerankModel,
+                        'base_url' => (string) $settings->get(Service\Llm\LlmSettings::BASE_URL, ''),
+                        'reasoning_effort' => Service\Llm\LlmSettings::parseReasoningEffort(
+                            $settings->get(Service\Llm\LlmSettings::RERANK_REASONING_EFFORT)
+                        ),
+                    ]),
+                    $container->get(Service\Ai\PromptBuilder::class),
+                    $container->get(Service\Ai\ResponseParser::class),
+                    Service\Llm\OpenAiCompatibleClient::REASONING_MIN_MAX_TOKENS
+                );
                 return new Service\Ai\CurricularClassifier(
                     $container->get(Service\Llm\LlmClientInterface::class),
                     $container->get(Service\Ai\TermResolverInterface::class),
@@ -557,7 +575,9 @@ return [
                             Service\Llm\LlmSettings::decisionCaps(
                                 $settings->get(Service\Llm\LlmSettings::DECISION_MAX_TEACHES),
                                 $settings->get(Service\Llm\LlmSettings::DECISION_MAX_ASSESSES)
-                            )
+                            ),
+                            // TASK-068: an LLM re-orders Jev's 20 most likely (none when empty).
+                            $reranker
                         )
                         : null
                 );
@@ -588,6 +608,9 @@ return [
                     'api_key' => (string) $settings->get(Service\Llm\LlmSettings::API_KEY, ''),
                     'model' => $model,
                     'base_url' => (string) $settings->get(Service\Llm\LlmSettings::BASE_URL, ''),
+                    'reasoning_effort' => Service\Llm\LlmSettings::parseReasoningEffort(
+                        $settings->get(Service\Llm\LlmSettings::REASONING_EFFORT)
+                    ),
                 ];
                 $provider = (string) $settings->get(
                     Service\Llm\LlmSettings::PROVIDER,
@@ -655,10 +678,16 @@ return [
             // Ensambla itemId → payload del navegador; lo reutiliza el AiProposeJob
             // en 2º plano (TASK-020).
             Service\Ai\ProposeRunner::class => function ($container) {
+                // ADR-0029: the anchoring an eXeLearning package declares replaces the curricular AI step.
                 return new Service\Ai\ProposeRunner(
                     $container->get('Omeka\ApiManager'),
                     $container->get(Service\Ai\AiCataloguer::class),
-                    $container->get(Service\Content\MediaSourceInterface::class)
+                    $container->get(Service\Content\MediaSourceInterface::class),
+                    [new Service\Content\ElpxDeclaredAlignment(), 'fromFile'],
+                    [new Service\Ai\DeclaredAlignmentResolver(
+                        $container->get('Omeka\ApiManager'),
+                        $container->get(Service\Curriculum\CurriculumTerms::class)
+                    ), 'resolve']
                 );
             },
             // Canal de estado/resultado del propose asíncrono (fichero privado, TASK-020).
@@ -1019,6 +1048,13 @@ return [
         Service\Seal\ReaSeal::NOT_OPEN,
         Service\Seal\ReaSeal::MISSING_CREATOR,
         Service\Seal\ReaSeal::MISSING_RIGHTS_HOLDER,
+        // TASK-055 (ADR-0029): the review note of a proposal declared in an eXeLearning package.
+        'Anclaje curricular tomado del paquete eXeLearning (iDevice LOMLOE); no se ha usado IA para él.', // @translate
+        'No se encontraron en el currículo (complétalos a mano):', // @translate
+        'Curso', // @translate
+        'Materia', // @translate
+        'Saberes básicos', // @translate
+        'Criterios de evaluación', // @translate
         // TASK-085: the notes of the derived fields on the item form (asset/js/derived-lock.js).
         'Lo calcula el módulo a partir de la licencia, la autoría y el titular de derechos.', // @translate
         'Lo calcula el módulo a partir de la materia (schema:about).', // @translate

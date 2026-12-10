@@ -39,13 +39,21 @@ final class JevLeafSelector
         ],
     ];
 
-    /** @param array<string,int> $caps máximo de hojas propuestas por dimensión (0 o ausente = sin tope) */
+    /**
+     * @param array<string,int> $caps máximo de hojas propuestas por dimensión (0 o ausente = sin tope)
+     * @param LlmLeafReranker|null $reranker TASK-068 (experimental, evaluation set only): a capable
+     *     LLM re-orders Jev's `$rerankPool` most likely candidates and the proposal is the head of its
+     *     ranking; without it, or when it answers nothing, Jev decides as before
+     */
     public function __construct(
         private DecisionModelInterface $model,
         private PromptBuilder $prompts,
         private float $threshold = 0.6,
         private int $maxQuestionsPerRequest = 200,
-        private array $caps = []
+        private array $caps = [],
+        private ?LlmLeafReranker $reranker = null,
+        private int $rerankPool = 20,
+        private int $rerankMax = 10
     ) {
     }
 
@@ -71,9 +79,11 @@ final class JevLeafSelector
      *     selected: list<array<string,mixed>>,
      *     anchors: list<array<string,mixed>>,
      *     probabilities: array<int,?float>,
-     *     usage: list<array<string,mixed>>
-     * } propuestos (los K primeros anclas) y anclas (P(sí) ≥ umbral), de mayor a menor
-     *   P(sí); P(sí) de todos los candidatos (null = sin respuesta)
+     *     usage: list<array<string,mixed>>,
+     *     reranked: list<int>
+     * } propuestos (los K primeros anclas, o la cabeza del reordenado) y anclas (P(sí) ≥ umbral), de
+     *   mayor a menor P(sí); P(sí) de todos los candidatos (null = sin respuesta); el orden del
+     *   reordenador (vacío sin él)
      */
     public function select(string $state, array $candidates, string $dimension): array
     {
@@ -109,6 +119,35 @@ final class JevLeafSelector
         );
         $cap = $this->capFor($dimension);
         $selected = $cap > 0 ? array_slice($anchors, 0, $cap) : $anchors;
-        return ['selected' => $selected, 'anchors' => $anchors, 'probabilities' => $probabilities, 'usage' => $usage];
+        $reranked = [];
+        if (null !== $this->reranker) {
+            $byId = [];
+            foreach ($candidates as $candidate) {
+                if (null !== ($probabilities[(int) $candidate['id']] ?? null)) {
+                    $byId[(int) $candidate['id']] = $candidate;
+                }
+            }
+            uasort(
+                $byId,
+                static fn (array $a, array $b): int => $probabilities[(int) $b['id']] <=> $probabilities[(int) $a['id']]
+            );
+            $pool = array_slice(array_values($byId), 0, max(1, $this->rerankPool));
+            $out = $this->reranker->rerank($state, $pool, $dimension, $this->rerankMax);
+            if (null !== $out['usage']) {
+                $usage[] = $out['usage'];
+            }
+            if ($out['ids']) {
+                $reranked = $out['ids'];
+                $head = $cap > 0 ? array_slice($reranked, 0, $cap) : $reranked;
+                $selected = array_map(static fn (int $id): array => $byId[$id], $head);
+            }
+        }
+        return [
+            'selected' => $selected,
+            'anchors' => $anchors,
+            'probabilities' => $probabilities,
+            'usage' => $usage,
+            'reranked' => $reranked,
+        ];
     }
 }

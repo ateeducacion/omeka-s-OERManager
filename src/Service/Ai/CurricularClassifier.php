@@ -582,6 +582,8 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
             'cap' => $this->leafSelector->capFor($dimension),
             'anchor_ids' => array_map(static fn (array $r): int => (int) $r['id'], $out['anchors']),
             'probabilities' => $out['probabilities'],
+            // TASK-068: the experimental reranker's order (empty without it).
+            'reranked_ids' => $out['reranked'] ?? [],
         ];
         foreach ($out['selected'] as $row) {
             $id = (int) $row['id'];

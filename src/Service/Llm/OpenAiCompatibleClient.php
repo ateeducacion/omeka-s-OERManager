@@ -15,18 +15,34 @@ final class OpenAiCompatibleClient implements LlmClientInterface
 {
     private const DEFAULT_MAX_TOKENS = 1024;
 
+    /**
+     * TASK-068: with reasoning on, its tokens count against max_tokens, so the
+     * answer gets at least this many or the JSON comes back truncated.
+     */
+    public const REASONING_MIN_MAX_TOKENS = 4096;
+
+    /** TASK-068: the effort used when a model refuses reasoning off. */
+    public const REQUIRED_REASONING_EFFORT = 'low';
+
+    /** The efforts OpenRouter documents, plus '' (off). */
+    public const REASONING_EFFORTS = ['', 'low', 'medium', 'high'];
+
     private string $apiKey;
     private string $model;
     private string $baseUrl;
+    /** TASK-068: OpenRouter reasoning effort; '' sends `none` (reasoning off, the default). */
+    private string $reasoningEffort;
 
     /**
-     * @param array<string,mixed> $config 'api_key', 'model', 'base_url'
+     * @param array<string,mixed> $config 'api_key', 'model', 'base_url', optional 'reasoning_effort'
      */
     public function __construct(private HttpTransportInterface $transport, array $config = [])
     {
         $this->apiKey = (string) ($config['api_key'] ?? '');
         $this->model = trim((string) ($config['model'] ?? ''));
         $this->baseUrl = rtrim((string) ($config['base_url'] ?? ''), '/');
+        $effort = strtolower(trim((string) ($config['reasoning_effort'] ?? '')));
+        $this->reasoningEffort = in_array($effort, self::REASONING_EFFORTS, true) ? $effort : '';
     }
 
     public function chat(array $messages, array $options = []): ChatResult
@@ -46,10 +62,11 @@ final class OpenAiCompatibleClient implements LlmClientInterface
             $chatMessages[] = ['role' => $m['role'], 'content' => $this->normalizeContent($m['content'])];
         }
 
+        $maxTokens = (int) ($options['max_tokens'] ?? self::DEFAULT_MAX_TOKENS);
         $payload = [
             'model' => $this->model,
             'messages' => $chatMessages,
-            'max_tokens' => (int) ($options['max_tokens'] ?? self::DEFAULT_MAX_TOKENS),
+            'max_tokens' => $maxTokens,
         ];
         if (!empty($options['json'])) {
             $payload['response_format'] = ['type' => 'json_object'];
@@ -59,23 +76,26 @@ final class OpenAiCompatibleClient implements LlmClientInterface
         }
         // Paridad con Anthropic directo (razonamiento off por defecto): en OpenRouter
         // algunos modelos traen reasoning activado (default_enabled) y sus tokens
-        // consumen max_tokens → JSON truncado. Solo se envía a OpenRouter: los
-        // endpoints genéricos (vLLM, Ollama…) pueden rechazar params no estándar.
-        if ($this->isOpenRouter()) {
-            $payload['reasoning'] = ['effort' => 'none'];
-        }
-
+        // consumen max_tokens → JSON truncado (withReasoning()). TASK-068: some
+        // models refuse reasoning off; `reasoning_effort` in the config sends an
+        // effort instead, and a refusal is retried once with low effort.
         $headers = [
             'Authorization' => 'Bearer ' . $this->apiKey,
             'content-type' => 'application/json',
         ];
 
-        $result = $this->transport->send(
-            'POST',
-            $this->baseUrl . '/chat/completions',
-            $headers,
-            (string) json_encode($payload)
-        );
+        $result = $this->send($this->withReasoning($payload, $maxTokens), $headers);
+        // TASK-068: a model that refuses reasoning off is asked again once with
+        // low effort, and keeps it for this client's next calls.
+        if (
+            '' === $this->reasoningEffort
+            && $this->isOpenRouter()
+            && 400 === $result->status()
+            && str_contains($result->body(), 'Reasoning is mandatory')
+        ) {
+            $this->reasoningEffort = self::REQUIRED_REASONING_EFFORT;
+            $result = $this->send($this->withReasoning($payload, $maxTokens), $headers);
+        }
 
         if (!$result->isSuccess()) {
             throw new LlmException(sprintf(
@@ -86,6 +106,39 @@ final class OpenAiCompatibleClient implements LlmClientInterface
         }
 
         return $this->parse($result->body());
+    }
+
+    /** @param array<string,mixed> $payload */
+    private function send(array $payload, array $headers): HttpResult
+    {
+        return $this->transport->send(
+            'POST',
+            $this->baseUrl . '/chat/completions',
+            $headers,
+            (string) json_encode($payload)
+        );
+    }
+
+    /**
+     * OpenRouter only: generic endpoints (vLLM, Ollama…) may refuse the
+     * non-standard parameter. Off (`none`) unless an effort is configured or a
+     * model required it; with reasoning on, max_tokens leaves room for it.
+     *
+     * @param array<string,mixed> $payload
+     * @return array<string,mixed>
+     */
+    private function withReasoning(array $payload, int $maxTokens): array
+    {
+        if (!$this->isOpenRouter()) {
+            return $payload;
+        }
+        if ('' === $this->reasoningEffort) {
+            $payload['reasoning'] = ['effort' => 'none'];
+            return $payload;
+        }
+        $payload['reasoning'] = ['effort' => $this->reasoningEffort];
+        $payload['max_tokens'] = max($maxTokens, self::REASONING_MIN_MAX_TOKENS);
+        return $payload;
     }
 
     private function isOpenRouter(): bool

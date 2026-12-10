@@ -108,6 +108,39 @@ final class ElpxDeclaredAlignmentTest extends TestCase
         self::assertNull((new ElpxDeclaredAlignment(100))->fromFile($path));
     }
 
+    /** Owner, 2026-12-10 (ADR-0029): the iDevice may also be typed `curriculo_lomloe`, same format. */
+    public function testTheCurriculoLomloeTypeIsReadToo(): void
+    {
+        $xml = $this->contentXml($this->component('curriculo_lomloe', (string) json_encode([
+            'lomloeSelectedEtapa' => 'ESO',
+            'lomloeSelections' => [$this->saber('4º ESO', 'TEE', 'Tecnología', 'STEE04SBIII.1')],
+        ])));
+
+        self::assertSame(['STEE04SBIII.1'], (new ElpxDeclaredAlignment())->fromContentXml($xml)['knowledge'] ?? null);
+        self::assertSame(['lomloe', 'curriculo_lomloe'], ElpxDeclaredAlignment::TYPE_NAMES);
+    }
+
+    /** TASK-054 (a): the statement of each declared code, for the text the model reads. */
+    public function testStatementsAreKeptPerCode(): void
+    {
+        $saber = $this->saber('4º ESO', 'TEE', 'Tecnología', 'STEE04SBIII.1')
+            + ['subtitulo1' => '3. Sistemas automáticos', 'subtitulo2' => '3.1. Sensores y actuadores'];
+        $criterio = $this->criterio('4º ESO', 'TEE', 'Tecnología', 'STEE04CE2.1', 'STEEC2')
+            + ['descripcionCriterio' => 'Diseñar un sistema automático sencillo.', 'descripcionComp' => 'COMPETENCE_TEXT'];
+        $declared = ElpxDeclaredAlignment::fromJsonProperties((string) json_encode([
+            'lomloeSelectedEtapa' => 'ESO',
+            'lomloeSelections' => [$saber, $criterio],
+        ]));
+
+        self::assertNotNull($declared);
+        self::assertSame([
+            'STEE04SBIII.1' => '3. Sistemas automáticos — 3.1. Sensores y actuadores',
+            'STEE04CE2.1' => 'Diseñar un sistema automático sencillo.',
+        ], $declared['statements']);
+        self::assertStringNotContainsString('COMPETENCE_TEXT', (string) json_encode($declared));
+        self::assertNull(ElpxDeclaredAlignment::fromJsonProperties('{not json'));
+    }
+
     /** @param array<int,array<string,mixed>> $selections */
     private function lomloe(array $selections, string $selectedCourse = '4º Primaria'): string
     {
