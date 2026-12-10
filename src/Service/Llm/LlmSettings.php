@@ -54,6 +54,16 @@ final class LlmSettings
      * (0 = todos). Barrido de 2026-10-09 sobre los 52 REA: 4 y 3 dan F1 de hojas
      * en ciclo 0.37 frente a 0.34 del umbral 0.8, con el mismo recall.
      */
+    /**
+     * TASK-068: OpenRouter reasoning effort of the classification and extraction
+     * models ('' = off; a model that requires it still gets `low`, see
+     * OpenAiCompatibleClient), and the optional reranker of Jev's candidates
+     * ('' = no reranker) with its own effort.
+     */
+    public const REASONING_EFFORT = 'oermanager_llm_reasoning_effort';
+    public const RERANK_MODEL = 'oermanager_llm_rerank_model';
+    public const RERANK_REASONING_EFFORT = 'oermanager_llm_rerank_reasoning_effort';
+
     public const DECISION_MAX_TEACHES = 'oermanager_llm_decision_max_teaches';
     public const DECISION_MAX_ASSESSES = 'oermanager_llm_decision_max_assesses';
     public const DEFAULT_DECISION_MAX_TEACHES = 4;
@@ -141,5 +151,12 @@ final class LlmSettings
         }
         $bytes = (int) $value;
         return $bytes > 0 ? $bytes : self::DEFAULT_VISION_MAX_PDF_BYTES;
+    }
+
+    /** TASK-068: one of OpenAiCompatibleClient::REASONING_EFFORTS, else '' (off). */
+    public static function parseReasoningEffort(mixed $value): string
+    {
+        $effort = is_string($value) ? strtolower(trim($value)) : '';
+        return in_array($effort, OpenAiCompatibleClient::REASONING_EFFORTS, true) ? $effort : '';
     }
 }

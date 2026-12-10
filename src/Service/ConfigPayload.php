@@ -106,6 +106,12 @@ class ConfigPayload
         );
         $data[LlmSettings::DECISION_MAX_TEACHES] = $caps['lrmi:teaches'];
         $data[LlmSettings::DECISION_MAX_ASSESSES] = $caps['lrmi:assesses'];
+        // TASK-068: reasoning effort and the reranker of Jev's candidates, off by default.
+        $data[LlmSettings::REASONING_EFFORT] = LlmSettings::parseReasoningEffort($get(LlmSettings::REASONING_EFFORT));
+        $data[LlmSettings::RERANK_MODEL] = (string) $get(LlmSettings::RERANK_MODEL, '');
+        $data[LlmSettings::RERANK_REASONING_EFFORT] = LlmSettings::parseReasoningEffort(
+            $get(LlmSettings::RERANK_REASONING_EFFORT)
+        );
         return $data;
     }
 
@@ -192,6 +198,16 @@ class ConfigPayload
         );
         $settings[LlmSettings::DECISION_MAX_TEACHES] = $caps['lrmi:teaches'];
         $settings[LlmSettings::DECISION_MAX_ASSESSES] = $caps['lrmi:assesses'];
+
+        // TASK-068: an unknown effort is off; an empty reranker model means no reranker.
+        $settings[LlmSettings::REASONING_EFFORT] = LlmSettings::parseReasoningEffort(
+            $post[LlmSettings::REASONING_EFFORT] ?? null
+        );
+        $rerankModel = $post[LlmSettings::RERANK_MODEL] ?? '';
+        $settings[LlmSettings::RERANK_MODEL] = is_string($rerankModel) ? trim($rerankModel) : '';
+        $settings[LlmSettings::RERANK_REASONING_EFFORT] = LlmSettings::parseReasoningEffort(
+            $post[LlmSettings::RERANK_REASONING_EFFORT] ?? null
+        );
 
         // Clave API write-only: solo se sobrescribe si llega un valor no vacío.
         $apiKey = (string) ($post[LlmSettings::API_KEY] ?? '');

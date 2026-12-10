@@ -299,6 +299,32 @@ final class ConfigPayloadTest extends TestCase
         $this->assertSame(3, $invalid[LlmSettings::DECISION_MAX_ASSESSES]);
     }
 
+    /** TASK-068: reasoning and the reranker are off by default and normalised on save. */
+    public function testTheReasoningAndRerankerSettingsAreOffByDefaultAndNormalised(): void
+    {
+        $data = ConfigPayload::read(self::reader([]));
+        $this->assertSame('', $data[LlmSettings::REASONING_EFFORT]);
+        $this->assertSame('', $data[LlmSettings::RERANK_MODEL]);
+        $this->assertSame('', $data[LlmSettings::RERANK_REASONING_EFFORT]);
+
+        $settings = ConfigPayload::write([
+            LlmSettings::REASONING_EFFORT => 'MEDIUM',
+            LlmSettings::RERANK_MODEL => '  google/gemini-3.7-flash ',
+            LlmSettings::RERANK_REASONING_EFFORT => 'low',
+        ]);
+        $this->assertSame('medium', $settings[LlmSettings::REASONING_EFFORT]);
+        $this->assertSame('google/gemini-3.7-flash', $settings[LlmSettings::RERANK_MODEL]);
+        $this->assertSame('low', $settings[LlmSettings::RERANK_REASONING_EFFORT]);
+
+        $invalid = ConfigPayload::write([
+            LlmSettings::REASONING_EFFORT => 'maximum',
+            LlmSettings::RERANK_REASONING_EFFORT => ['low'],
+        ]);
+        $this->assertSame('', $invalid[LlmSettings::REASONING_EFFORT]);
+        $this->assertSame('', $invalid[LlmSettings::RERANK_MODEL]);
+        $this->assertSame('', $invalid[LlmSettings::RERANK_REASONING_EFFORT]);
+    }
+
     /** TASK-067: the REA site id round-trips; empty means «not configured». */
     public function testReaSiteSetting(): void
     {
