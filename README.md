@@ -9,6 +9,11 @@
 
 An Omeka S 4.2+ module for curating `lrmi:LearningResource` catalogs, checking
 metadata integrity, and reporting catalog statistics. Requires PHP 8.4 or later.
+
+> Omeka S checks `omeka_version_constraint` when it discovers a module, but it does
+> not check the module's PHP requirement when installing from a ZIP. Upgrade PHP
+> before installing or activating this module.
+
 Project requirements and decisions are maintained in [docs](docs/).
 
 ## Development and coverage
