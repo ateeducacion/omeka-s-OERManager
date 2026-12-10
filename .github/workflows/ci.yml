@@ -77,7 +77,7 @@ jobs:
         run: composer install --no-interaction --prefer-dist
 
       - name: Install gettext
-        run: sudo apt-get install -y gettext
+        run: sudo apt-get update && sudo apt-get install -y gettext
 
       - name: Check untranslated strings
         run: make check-untranslated
