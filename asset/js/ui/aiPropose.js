@@ -87,8 +87,8 @@ function buildAiDebugPanel(debug, content) {
  * thematic axis into its chips, as before. Nothing is written until
  * «Confirmar».
  */
-export function applyAiProposal(ctx, alignment, justifications) {
-    let added = proposeIntoEditor(ctx.config, ctx.$panel, alignment, justifications);
+export function applyAiProposal(ctx, alignment, justifications, suggestions) {
+    let added = proposeIntoEditor(ctx.config, ctx.$panel, alignment, justifications, suggestions);
     const axis = pendingChips({ [RELATION]: (alignment || {})[RELATION] || [] }, chipIdsByTerm(ctx.$panel), {});
     const $dim = ctx.$panel.find(`.oer-recatalog-dim[data-term="${RELATION}"]`);
     (axis[RELATION] || []).forEach((candidate) => {
@@ -124,7 +124,7 @@ function buildDeclaredNote(declared) {
 }
 
 function handleProposalPayload(ctx, response) {
-    const added = applyAiProposal(ctx, response.alignment, response.justifications);
+    const added = applyAiProposal(ctx, response.alignment, response.justifications, response.suggestions);
     let note = added
         ? Omeka.jsTranslate('Propuesta de IA añadida: revísala y previsualiza antes de confirmar.')
         : Omeka.jsTranslate('La IA no propuso cambios nuevos.');
@@ -250,7 +250,7 @@ export function initAiPropose(config) {
  * with a notice and «Descartar propuesta» in the anchor bar.
  */
 export function prefillStoredProposal(config, $panel, $bar, itemId, aiProposal) {
-    applyAiProposal({ config, $panel }, aiProposal.alignment, aiProposal.justifications);
+    applyAiProposal({ config, $panel }, aiProposal.alignment, aiProposal.justifications, aiProposal.suggestions);
     const $notice = $('<p>').addClass('oer-ai-stored').attr('role', 'status')
         .text(proposalNotice(aiProposal, (text) => Omeka.jsTranslate(text)));
     const $discard = $('<button>').attr('type', 'button').addClass('button oer-ai-stored-discard')

@@ -113,6 +113,25 @@ final class ProposeRunnerTest extends TestCase
         );
     }
 
+    public function testSuggestionsArePassedThroughAsIds(): void
+    {
+        $api = $this->createMock(Manager::class);
+        $api->method('read')->willReturnCallback(fn ($resource, $id) => $this->response($this->item($id, 'Term ' . $id)));
+        $media = $this->createMock(MediaSourceInterface::class);
+        $media->method('filesFor')->willReturn([]);
+        $media->method('imagesFor')->willReturn([]);
+        $cataloguer = new AiCataloguer(
+            new ContentExtractor(),
+            new MediaVisionExtractor(new FakeLlmClient(), new PromptBuilder(), false),
+            new ContextDistiller(new FakeLlmClient(['Summary']), new PromptBuilder()),
+            new FakeClassifier(['lrmi:teaches' => [30]], [], ['lrmi:teaches' => [31, 32]]),
+            new FakeClassifier([])
+        );
+        $result = (new ProposeRunner($api, $cataloguer, $media))->run(1);
+
+        $this->assertSame(['lrmi:teaches' => [31, 32]], $result['suggestions']);
+    }
+
     public function testResolverUsesBoundedSearchForEveryDimension(): void
     {
         $search = $this->createMock(CurriculumSearch::class);

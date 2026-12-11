@@ -111,6 +111,7 @@ final class AiCataloguer
 
         $alignment = [];
         $justifications = [];
+        $suggestions = [];
         if ([] !== $declaredAlignment) {
             // ADR-0029: the package's declaration is the curricular proposal;
             // the curricular model is not called. The axes still are.
@@ -140,6 +141,10 @@ final class AiCataloguer
             $justifications = method_exists($this->curricular, 'getJustifications')
                 ? $this->curricular->getJustifications()
                 : [];
+            // TASK-068 option 2: the next most likely, never one already proposed.
+            $suggestions = method_exists($this->curricular, 'getSuggestions')
+                ? self::suggestions((array) $this->curricular->getSuggestions(), $alignment)
+                : [];
         }
 
         $result = [
@@ -159,6 +164,9 @@ final class AiCataloguer
                     ? $this->tags->getTrace() : [],
             ],
         ];
+        if ([] !== $suggestions) {
+            $result['suggestions'] = $suggestions;
+        }
         if ([] !== $declaredAlignment) {
             $result['debug']['curricular_skipped'] = 'declared';
             $result['declared'] = [
@@ -197,6 +205,28 @@ final class AiCataloguer
     }
 
     /** @return array<string,array<int,string>> */
+    /**
+     * Knowledge and criteria suggestions without the ones already proposed.
+     *
+     * @param array<string,mixed> $suggestions
+     * @param array<string,list<int>> $alignment
+     * @return array<string,list<int>>
+     */
+    private static function suggestions(array $suggestions, array $alignment): array
+    {
+        $out = [];
+        foreach (['lrmi:teaches', 'lrmi:assesses'] as $dimension) {
+            $ids = array_values(array_diff(
+                array_map('intval', (array) ($suggestions[$dimension] ?? [])),
+                array_map('intval', $alignment[$dimension] ?? [])
+            ));
+            if ($ids) {
+                $out[$dimension] = $ids;
+            }
+        }
+        return $out;
+    }
+
     private static function declaredJustifications(array $alignment): array
     {
         $out = [];
