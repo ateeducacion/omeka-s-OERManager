@@ -321,4 +321,25 @@ final class ModuleConfigTest extends TestCase
     {
         $this->assertArrayHasKey('created', $this->config['sort_defaults']['admin']['oer_items'] ?? []);
     }
+
+    public function testCliCommandsAreDeclared(): void
+    {
+        $cli = $this->config['omeka_s_cli'];
+        $this->assertSame('^0.2', $cli['api']);
+
+        $names = [];
+        foreach ($cli['commands'] as $class) {
+            $this->assertTrue(is_subclass_of($class, \OSC\Extension\Command::class), $class);
+            $harness = new Support\CliHarness();
+            (new $class())->configure($harness);
+            $names[] = $harness->definition['name'];
+        }
+        $this->assertSame([
+            'oer:integrity-check',
+            'oer:resync-derived',
+            'oer:stats-export',
+            'oer:config-export',
+            'oer:config-import',
+        ], $names);
+    }
 }

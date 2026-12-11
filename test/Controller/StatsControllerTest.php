@@ -14,6 +14,7 @@ use OERManager\Service\Stats\DimensionCounter;
 use OERManager\Service\Stats\DimensionCrosser;
 use OERManager\Service\Stats\CsvExport;
 use OERManager\Service\Stats\StatsLayout;
+use OERManager\Service\Stats\StatsReport;
 use Omeka\Api\Manager;
 use Omeka\Api\Response;
 use Omeka\Api\Representation\ItemRepresentation;
@@ -59,7 +60,7 @@ class StatsControllerTest extends TestCase
         );
         $checker = $this->createMock(IntegrityChecker::class);
         $checker->method('check')->willReturn(new IntegrityResult());
-        $controller = new StatsController(
+        $controller = new StatsController(new StatsReport(
             new CatalogSnapshot($api),
             new DimensionFacts(),
             new DimensionCounter(),
@@ -68,7 +69,7 @@ class StatsControllerTest extends TestCase
             new CsvExport(),
             $checker,
             new CurriculumOutline($api, $this->createMock(CurriculumTerms::class))
-        );
+        ));
         $controller->plugins = ['response' => new \Laminas\Http\Response(), 'params' => new class {
             public array $query = [];
             public array $post = [];

@@ -216,4 +216,36 @@ class ConfigPayload
         }
         return $settings;
     }
+
+    /**
+     * The ids the form cannot check alone, as the configuration page saves
+     * them (TASK-064, TASK-067, TASK-069): the curriculum item set must be
+     * identified as `<base>id/curriculo` (an empty one stores the single
+     * curriculum item set found, if any) and the REA and «Currículo» sites
+     * must exist. A rejected id is left out of the settings, so the stored
+     * value stays. Only keys present in $settings are checked.
+     *
+     * @param array<string,mixed> $settings from write()
+     * @return array{0: array<string,mixed>, 1: array<string,int>} the settings to
+     *     store and the rejected ids, by setting
+     */
+    public static function checkTargets(array $settings, CurriculumTerms $terms, ReaSite $reaSite): array
+    {
+        $rejected = [];
+        if (array_key_exists(CurriculumTerms::SCHEME_SETTING, $settings)) {
+            $id = $settings[CurriculumTerms::SCHEME_SETTING];
+            if (null === $id) {
+                $settings[CurriculumTerms::SCHEME_SETTING] = $terms->detectSchemeId();
+            } elseif (!$terms->isScheme($id)) {
+                $rejected[CurriculumTerms::SCHEME_SETTING] = $id;
+            }
+        }
+        foreach ([ReaSite::SETTING, CurriculumSite::SETTING] as $site) {
+            $id = $settings[$site] ?? null;
+            if (null !== $id && !$reaSite->exists($id)) {
+                $rejected[$site] = $id;
+            }
+        }
+        return [array_diff_key($settings, $rejected), $rejected];
+    }
 }

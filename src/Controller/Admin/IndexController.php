@@ -82,6 +82,14 @@ class IndexController extends AbstractActionController
     /** Linked knowledge/criteria ids checked for retirement per request. */
     private const MAX_TREE_LINKED = 500;
 
+    /** What the configuration page says of an id ConfigPayload::checkTargets() rejected, by setting. */
+    private const REJECTED_TARGET = [
+        CurriculumTerms::SCHEME_SETTING =>
+            'El conjunto %d no es el currículo: su dcterms:identifier no acaba en id/curriculo.', // @translate
+        ReaSite::SETTING => 'El sitio %d no existe: no se guarda como sitio REA.', // @translate
+        CurriculumSite::SETTING => 'El sitio %d no existe: no se guarda como sitio Currículo.', // @translate
+    ];
+
     private MasterViewQuery $masterViewQuery;
     private CurriculumSearch $curriculumSearch;
     private RecatalogService $recatalogService;
@@ -694,9 +702,14 @@ class IndexController extends AbstractActionController
             $post = $this->params()->fromPost();
             $form->setData($post);
             if ($form->isValid()) {
-                $toSave = $this->withCurriculumSite(
-                    $this->withReaSite($this->withCurriculumScheme(ConfigPayload::write($post)))
+                [$toSave, $rejected] = ConfigPayload::checkTargets(
+                    ConfigPayload::write($post),
+                    $this->curriculumTerms,
+                    $this->reaSite
                 );
+                foreach ($rejected as $key => $id) {
+                    $this->messenger()->addError(new Message(self::REJECTED_TARGET[$key], $id));
+                }
                 foreach ($toSave as $key => $value) {
                     $settings->set($key, $value);
                 }
@@ -754,46 +767,6 @@ class IndexController extends AbstractActionController
     }
 
     /**
-     * REA site (TASK-067): an id is stored only if the site exists; otherwise
-     * the stored value stays and the admin is told. Empty clears it.
-     *
-     * @param array<string,mixed> $settings
-     * @return array<string,mixed>
-     */
-    private function withReaSite(array $settings): array
-    {
-        $id = $settings[ReaSite::SETTING] ?? null;
-        if (null !== $id && !$this->reaSite->exists($id)) {
-            unset($settings[ReaSite::SETTING]);
-            $this->messenger()->addError(new Message(
-                'El sitio %d no existe: no se guarda como sitio REA.', // @translate
-                $id
-            ));
-        }
-        return $settings;
-    }
-
-    /**
-     * «Currículo» site (TASK-069): stored only if the site exists, like the
-     * REA site; otherwise the stored value stays and the admin is told.
-     *
-     * @param array<string,mixed> $settings
-     * @return array<string,mixed>
-     */
-    private function withCurriculumSite(array $settings): array
-    {
-        $id = $settings[CurriculumSite::SETTING] ?? null;
-        if (null !== $id && !$this->reaSite->exists($id)) {
-            unset($settings[CurriculumSite::SETTING]);
-            $this->messenger()->addError(new Message(
-                'El sitio %d no existe: no se guarda como sitio Currículo.', // @translate
-                $id
-            ));
-        }
-        return $settings;
-    }
-
-    /**
      * TASK-069 (c): what is outside the «Currículo» site, only when
      * IsolatedSites is installed (its `site_editor` role exists).
      *
@@ -816,31 +789,6 @@ class IndexController extends AbstractActionController
             $this->curriculumTerms->retiredSetId(),
             GovernanceSettings::parseId($this->settings->get(CurriculumSearch::AXIS_SETTING))
         );
-    }
-
-    /**
-     * Curriculum item set of the configuration (TASK-064, ADR-0022/ADR-0006):
-     * an id is kept only if that item set is identified as `<base>id/curriculo`
-     * (otherwise the stored value stays and the admin is told); an empty field
-     * stores the single curriculum item set found, if any.
-     *
-     * @param array<string,mixed> $settings
-     * @return array<string,mixed>
-     */
-    private function withCurriculumScheme(array $settings): array
-    {
-        $key = CurriculumTerms::SCHEME_SETTING;
-        $id = $settings[$key] ?? null;
-        if (null === $id) {
-            $settings[$key] = $this->curriculumTerms->detectSchemeId();
-        } elseif (!$this->curriculumTerms->isScheme($id)) {
-            unset($settings[$key]);
-            $this->messenger()->addError(new Message(
-                'El conjunto %d no es el currículo: su dcterms:identifier no acaba en id/curriculo.', // @translate
-                $id
-            ));
-        }
-        return $settings;
     }
 
     /**

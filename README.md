@@ -11,6 +11,34 @@ An Omeka S 4.2+ module for curating `lrmi:LearningResource` catalogs, checking
 metadata integrity, and reporting catalog statistics. Requires PHP 8.2 or later.
 Project requirements and decisions are maintained in [docs](docs/).
 
+## omeka-s-cli commands
+
+With an [omeka-s-cli](https://github.com/GhentCDH/Omeka-S-Cli) release that supports extension commands,
+an active OERManager module adds these commands. The module declares them under `omeka_s_cli` in
+`config/module.config.php`; only omeka-s-cli loads them, and it runs them with administrator rights.
+
+| Command | What it does |
+|---|---|
+| `oer:integrity-check [--item <id>]` | Check the RDF integrity of every REA, or of one item, and list the issues (`--json`, `--csv`); exit 1 when one has errors |
+| `oer:resync-derived` | Recompute the derived stage subject and REA seal of every REA in the foreground, as the configuration page's job does (`--json` for the counts) |
+| `oer:stats-export` | Export one CSV of the statistics page: `--type completeness\|coverage` or `--dimension <name>` with an optional `--cross <name>`, `--year`, `--stage`, `--course`, `-o file` |
+| `oer:config-export [-o file]` | Export the settings of the configuration page as JSON, without the LLM API key |
+| `oer:config-import <file>` | Import settings from such a JSON file, or `-` for standard input; settings left out keep their value, and nothing is saved if one is invalid |
+
+`oer:config-import` validates each value as the configuration page does (its form, then the curriculum
+item set and site checks); it does not accept the LLM API key. The settings hold resource ids, so a
+file is meant for the same Omeka S, such as a backup before a change. Data goes to standard output and messages
+to standard error:
+
+```sh
+omeka-s-cli oer:integrity-check --csv > integrity.csv
+omeka-s-cli oer:stats-export --dimension etapa --cross licencia --year 2026 -o etapa-licencia.csv
+omeka-s-cli oer:config-export > oer-config.json
+omeka-s-cli oer:config-import oer-config.json
+```
+
+`--skip-extensions` (or `OMEKA_S_CLI_SKIP_EXTENSIONS=1`) makes omeka-s-cli ignore these commands.
+
 ## Development and coverage
 
 Install the locked dependencies with `composer install`, then run `make lint`,

@@ -67,16 +67,7 @@ return [
                 );
             },
             Controller\Admin\StatsController::class => function ($container) {
-                return new Controller\Admin\StatsController(
-                    $container->get(Service\Stats\CatalogSnapshot::class),
-                    $container->get(Service\Stats\DimensionFacts::class),
-                    $container->get(Service\Stats\DimensionCounter::class),
-                    $container->get(Service\Stats\DimensionCrosser::class),
-                    $container->get(Service\Stats\CompletenessAggregator::class),
-                    $container->get(Service\Stats\CsvExport::class),
-                    $container->get(Service\IntegrityChecker::class),
-                    $container->get(Service\Stats\CurriculumOutline::class)
-                );
+                return new Controller\Admin\StatsController($container->get(Service\Stats\StatsReport::class));
             },
             Controller\Admin\GovernanceBatchController::class => function ($container) {
                 return new Controller\Admin\GovernanceBatchController(
@@ -249,6 +240,19 @@ return [
                 );
             },
             // Estadísticas (TASK-006): catálogo completo vía ApiManager.
+            // The statistics, shared by StatsController and the oer:stats-export command.
+            Service\Stats\StatsReport::class => function ($container) {
+                return new Service\Stats\StatsReport(
+                    $container->get(Service\Stats\CatalogSnapshot::class),
+                    $container->get(Service\Stats\DimensionFacts::class),
+                    $container->get(Service\Stats\DimensionCounter::class),
+                    $container->get(Service\Stats\DimensionCrosser::class),
+                    $container->get(Service\Stats\CompletenessAggregator::class),
+                    $container->get(Service\Stats\CsvExport::class),
+                    $container->get(Service\IntegrityChecker::class),
+                    $container->get(Service\Stats\CurriculumOutline::class)
+                );
+            },
             Service\Stats\CatalogSnapshot::class => function ($container) {
                 return new Service\Stats\CatalogSnapshot($container->get('Omeka\ApiManager'));
             },
@@ -1144,6 +1148,17 @@ return [
             'oer_items' => [
                 'created' => 'Fecha de alta', // @translate
             ],
+        ],
+    ],
+    // Commands for omeka-s-cli (https://github.com/GhentCDH/Omeka-S-Cli), loaded only by omeka-s-cli.
+    'omeka_s_cli' => [
+        'api' => '^0.2',
+        'commands' => [
+            Cli\IntegrityCheckCommand::class,
+            Cli\ResyncDerivedCommand::class,
+            Cli\StatsExportCommand::class,
+            Cli\ConfigExportCommand::class,
+            Cli\ConfigImportCommand::class,
         ],
     ],
 ];
