@@ -47,6 +47,32 @@ jobs:
             core.setOutput('code', String(runCode));
 
 
+  php_minimum:
+    # ADR-0030: the declared floor (composer.json `php >=8.2`) must keep passing.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: PHP setup
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip
+          tools: composer
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run unit tests
+        run: make test
+
   lint_and_test:
     needs: changes
     # Keep the required check available; detector failures must still run CI.
@@ -64,7 +90,7 @@ jobs:
       - name: PHP setup
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'  # Runtime target del modulo (NFR-007)
+          php-version: '8.4'  # Coverage runtime; the PHP 8.2 floor runs in php_minimum (ADR-0030)
           coverage: pcov
           extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip
           tools: composer

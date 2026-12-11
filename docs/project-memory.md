@@ -4,6 +4,7 @@
 
 ## Estado actual
 
+- **Mínimo PHP 8.2 (ADR-0030, 2026-12-11, issue #121).** El 8.4 venía del contenedor de desarrollo, no del código: sin sintaxis posterior a 8.2 y suite completa en verde en PHP 8.2 y 8.3. El job de CI `php_minimum` ejecuta la suite en 8.2; el runtime de desarrollo sigue en 8.4.
 - **FASE 0 (gobierno del proceso): completada.** Registros versionables, Skills destiladas, hooks PSR-12 + stop-hook activos, guardrails en `.claude/settings.json`.
 - **FASE 1 (scaffolding): completada (TASK-002, 2026-06-12).** Estructura instalable verificada en el contenedor real (PHP 8.4.15, Omeka 4.2.0). Hooks de lint/test activos; 8 tests en verde.
 - **Vista maestra v1: completada (TASK-003, 2026-06-16).** `IndexController`, `MasterViewQuery`, `ColumnType\AlignmentStatus`, vista + JS/CSS. Verificado en el contenedor contra 20 items `lrmi:LearningResource`. Alcance restante de RF-002/RF-003 (edición inline, columna de integridad en UI, historial) queda para iteraciones siguientes.
