@@ -12,7 +12,7 @@ the 4 knowledge items and 3 criteria with the highest P(yes) at or above 0.6 are
 within one REA but is not calibrated, and blind measurements since ADR-0029 put Jev at knowledge F1 ≈ 0.28 and
 criteria ≈ 0.31.
 
-TASK-068 compared other models (record of 2026-12-10, 10 REA × 2):
+TASK-068 compared other models ([record of 2026-12-10](../evaluations/2026-12-10/README.md), 10 REA × 2):
 - Replacing Jev with a chat model in the classifier is worse: knowledge F1 0.12–0.19.
 - An LLM that re-orders Jev's 20 most likely candidates (`LlmLeafReranker`) improves, but only with reasoning:
   gemini-3.7-flash, gpt-5.6-luna with low effort and claude-sonnet-5.5 improve; luna and haiku without reasoning
@@ -84,7 +84,7 @@ course) with gpt-5.6-luna or gpt-5.4-nano, keeping Jev and gemini. Neither impro
 ## Fuentes
 
 - TASK-068 in [backlog](../backlog.md); [record of 2026-12-11](../evaluations/2026-12-11/README.md) with its
-  `paired-bootstrap.txt`; the record of 2026-12-10 (first passes).
+  `paired-bootstrap.txt`; the [record of 2026-12-10](../evaluations/2026-12-10/README.md) (first passes).
 - ADR-0021 (Jev), ADR-0008 (configurable connection), ADR-0012 (shared inference profile), ADR-0029 (declared
   anchoring, blind evaluation).
 - Code: `LlmLeafReranker`, `JevLeafSelector` (`suggested`, `rerank_error`), `StoredProposal` (`suggestions`),

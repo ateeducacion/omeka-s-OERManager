@@ -7,7 +7,7 @@ Reproducibility record of the last TASK-068 measurements. It holds:
 - what each run measured and cost.
 
 The decision taken on these figures is [ADR-0031](../../decisions/0031-llm-reranker-of-jev-candidates.md). The first passes
-(10 REA, 2026-12-10) are in the record of 2026-12-10 and in TASK-068 of the [backlog](../../backlog.md).
+(10 REA, 2026-12-10) are in the [record of 2026-12-10](../2026-12-10/README.md) and in TASK-068 of the [backlog](../../backlog.md).
 
 ## Contents
 
