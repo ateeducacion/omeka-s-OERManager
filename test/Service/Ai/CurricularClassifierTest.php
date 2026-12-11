@@ -675,8 +675,12 @@ final class CurricularClassifierTest extends TestCase
         $this->assertSame([40], $result['lrmi:assesses']);
         $this->assertSame([12], $result['lrmi:educationalLevel']);  // derivation unchanged
         $this->assertSame('Jev P = 0.90', $classifier->getJustifications()['lrmi:teaches'][31]);
+        // TASK-068 option 2: the next most likely, for «más sugerencias».
+        $this->assertSame([30], $classifier->getSuggestions()['lrmi:teaches']);
 
         $knowledge = $this->traceStep($classifier, 'Saberes básicos');
+        $this->assertSame([30], $knowledge['suggested_ids']);
+        $this->assertNull($knowledge['rerank_error']);
         $this->assertSame('jev', $knowledge['strategy']);
         $this->assertSame([30 => 0.2, 31 => 0.9], $knowledge['probabilities']);
         $this->assertSame([31], $knowledge['selected_ids']);
