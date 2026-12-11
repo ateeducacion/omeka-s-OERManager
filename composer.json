@@ -4,7 +4,7 @@
     "license": "GPL-3.0-or-later",
     "type": "library",
     "require": {
-        "php": ">=8.4",
+        "php": ">=8.2",
         "smalot/pdfparser": "^2.12"
     },
     "require-dev": {
