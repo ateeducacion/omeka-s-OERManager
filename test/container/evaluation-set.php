@@ -45,6 +45,10 @@ if (PHP_SAPI !== 'cli') {
  *                   Built in memory; the stored settings are not touched
  *   --rerank-reasoning=effort  with --rerank: OpenRouter reasoning effort (low, medium…) for models
  *                   that refuse reasoning off; default off
+ *   --classifier=id TASK-068: only the curricular classifier's own calls (stage, subject, course, blocks) use
+ *                   this model; Jev and the reranker keep the STORED configuration, as production builds
+ *                   them. Built in memory; the stored settings are not touched
+ *   --classifier-reasoning=effort  with --classifier: reasoning effort for that model; default off
  *   --guided        TASK-055 (ADR-0029): give the cataloguer the package's declared anchoring and the
  *                   extractor's declared piece, as production does. The truth IS that declaration, so a
  *                   guided run checks the path end to end; it is not a measure of the model. Without it
@@ -107,10 +111,13 @@ $api = $services->get('Omeka\ApiManager');
 $settings = $services->get('Omeka\Settings');
 
 $options = getopt('', ['no-llm', 'ids:', 'out:', 'runs:', 'resume', 'exclude:', 'rescore', 'price:', 'label:',
-    'strategy:', 'threshold:', 'caps:', 'guided', 'model:', 'rerank:', 'rerank-reasoning:']);
+    'strategy:', 'threshold:', 'caps:', 'guided', 'model:', 'rerank:', 'rerank-reasoning:',
+    'classifier:', 'classifier-reasoning:']);
 $rerankReasoning = trim((string) ($options['rerank-reasoning'] ?? ''));
 $rerankModel = trim((string) ($options['rerank'] ?? ''));
 $modelOverride = trim((string) ($options['model'] ?? ''));
+$classifierModel = trim((string) ($options['classifier'] ?? ''));
+$classifierReasoning = trim((string) ($options['classifier-reasoning'] ?? ''));
 $guided = isset($options['guided']);
 $strategy = (string) ($options['strategy'] ?? 'llm');
 $threshold = isset($options['threshold']) ? LlmSettings::parseDecisionThreshold($options['threshold']) : null;
@@ -227,6 +234,54 @@ if (!$noLlm && '' !== $modelOverride) {
             $services->get(ResponseParser::class),
             LlmSettings::parseMaxTokens($settings->get(LlmSettings::MAX_TOKENS)),
             LlmSettings::parseTemperature($settings->get(LlmSettings::TEMPERATURE))
+        ),
+        $services->get(TagClassifier::class)
+    );
+}
+
+// TASK-068: another model for the classifier's own calls; Jev and the reranker as stored (module.config.php).
+if (!$noLlm && '' !== $classifierModel) {
+    $openAi = static fn (string $model, string $effort): \OERManager\Service\Llm\OpenAiCompatibleClient
+        => new \OERManager\Service\Llm\OpenAiCompatibleClient($services->get(HttpTransportInterface::class), [
+            'api_key' => (string) $settings->get(LlmSettings::API_KEY, ''),
+            'model' => $model,
+            'base_url' => (string) $settings->get(LlmSettings::BASE_URL, ''),
+            'reasoning_effort' => $effort,
+        ]);
+    $storedRerank = trim((string) $settings->get(LlmSettings::RERANK_MODEL, ''));
+    $cataloguer = new AiCataloguer(
+        $services->get(ContentExtractor::class),
+        $services->get(MediaVisionExtractor::class),
+        $services->get(ContextDistiller::class),
+        new CurricularClassifier(
+            $openAi($classifierModel, $classifierReasoning),
+            $services->get(TermResolverInterface::class),
+            $services->get(PromptBuilder::class),
+            $services->get(ResponseParser::class),
+            LlmSettings::parseMaxTokens($settings->get(LlmSettings::MAX_TOKENS)),
+            LlmSettings::parseTemperature($settings->get(LlmSettings::TEMPERATURE)),
+            new JevLeafSelector(
+                new OpenRouterDecisionClient($services->get(HttpTransportInterface::class), [
+                    'api_key' => (string) $settings->get(LlmSettings::API_KEY, ''),
+                    'model' => (string) ($settings->get(LlmSettings::DECISION_MODEL) ?: LlmSettings::DEFAULT_DECISION_MODEL),
+                    'base_url' => (string) $settings->get(LlmSettings::BASE_URL, ''),
+                ]),
+                $services->get(PromptBuilder::class),
+                LlmSettings::parseDecisionThreshold($settings->get(LlmSettings::DECISION_THRESHOLD)),
+                200,
+                LlmSettings::decisionCaps(
+                    $settings->get(LlmSettings::DECISION_MAX_TEACHES),
+                    $settings->get(LlmSettings::DECISION_MAX_ASSESSES)
+                ),
+                '' === $storedRerank ? null : new \OERManager\Service\Ai\LlmLeafReranker(
+                    $openAi($storedRerank, LlmSettings::parseReasoningEffort(
+                        $settings->get(LlmSettings::RERANK_REASONING_EFFORT)
+                    )),
+                    $services->get(PromptBuilder::class),
+                    $services->get(ResponseParser::class),
+                    \OERManager\Service\Llm\OpenAiCompatibleClient::REASONING_MIN_MAX_TOKENS
+                )
+            )
         ),
         $services->get(TagClassifier::class)
     );
@@ -642,6 +697,9 @@ $report = [
         'model_override' => $modelOverride,
         'rerank_model' => $rerankModel,
         'rerank_reasoning' => $rerankReasoning,
+        'classifier_override' => $classifierModel,
+        'classifier_reasoning' => $classifierReasoning,
+        'stored_rerank_model' => (string) $settings->get(LlmSettings::RERANK_MODEL, ''),
         'commit' => moduleCommit(),
         'provider' => (string) $settings->get(LlmSettings::PROVIDER),
         'base_url_host' => (string) parse_url((string) $settings->get(LlmSettings::BASE_URL), PHP_URL_HOST),
