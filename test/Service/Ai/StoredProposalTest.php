@@ -159,4 +159,32 @@ final class StoredProposalTest extends TestCase
         $this->assertCount(50, $decoded['declared']['unresolved']);
         $this->assertSame(['kind' => 'knowledge', 'value' => 'A1'], $decoded['declared']['unresolved'][0]);
     }
+
+    /** TASK-068 option 2: «más sugerencias» travel with a stored proposal; optional, cleaned, at most 10. */
+    public function testSuggestionsRoundTripCleanedAndOptional(): void
+    {
+        $suggestions = ['lrmi:teaches' => [7, 8], 'lrmi:assesses' => [9]];
+        $with = self::proposal() + ['suggestions' => $suggestions];
+        $this->assertSame($with, StoredProposal::decode(StoredProposal::encode($with)));
+        $this->assertArrayNotHasKey('suggestions', (array) StoredProposal::decode(StoredProposal::encode(self::proposal())));
+
+        $payload = ['alignment' => [], 'justifications' => [], 'suggestions' => $suggestions];
+        $this->assertSame(
+            $suggestions,
+            StoredProposal::fromPayload($payload, 'm', new \DateTimeImmutable('2026-12-11'), null)['suggestions']
+        );
+
+        $dirty = self::proposal() + ['suggestions' => [
+            'lrmi:teaches' => array_merge(['x', -1, 7, 7], range(20, 40)),
+            'schema:about' => [5],
+            'lrmi:assesses' => 'nope',
+        ]];
+        $this->assertSame(
+            ['lrmi:teaches' => array_merge([7], range(20, 28))],
+            StoredProposal::decode(StoredProposal::encode($dirty))['suggestions']
+        );
+
+        $view = StoredProposal::forPanel($with, null, static fn (int $id): ?string => 8 === $id ? null : 'T');
+        $this->assertSame(['lrmi:teaches' => [7], 'lrmi:assesses' => [9]], $view['suggestions'], 'a term that is gone is dropped');
+    }
 }

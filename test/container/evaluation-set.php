@@ -424,7 +424,9 @@ function leafSteps(array $curricularTrace): ?array
                 'strategy' => (string) ($entry['strategy'] ?? 'llm'),
             ] + (isset($entry['probabilities']) ? ['probabilities' => $entry['probabilities']] : [])
                 + (isset($entry['anchor_ids']) ? ['anchors' => array_map('intval', $entry['anchor_ids'])] : [])
-                + (!empty($entry['reranked_ids']) ? ['reranked' => array_map('intval', $entry['reranked_ids'])] : []);
+                + (!empty($entry['reranked_ids']) ? ['reranked' => array_map('intval', $entry['reranked_ids'])] : [])
+                + (!empty($entry['rerank_error']) ? ['rerank_error' => (string) $entry['rerank_error']] : [])
+                + (!empty($entry['suggested_ids']) ? ['suggested' => array_map('intval', $entry['suggested_ids'])] : []);
         }
     }
     return $steps ?: null;
@@ -783,6 +785,24 @@ $print = static function (string $name, array $s): void {
 $print('ALL', $report['summary']);
 foreach ($report['summary']['by_stage'] as $stage => $s) {
     $print($stage, $s);
+}
+
+// TASK-068: a reranker that fails falls back to Jev; say so, or the run measures Jev under its name.
+$rerankSteps = 0;
+$rerankErrors = [];
+foreach ($report['items'] as $row) {
+    foreach ($row['runs'] ?? [] as $run) {
+        foreach ($run['leaf_steps'] ?? [] as $step) {
+            $rerankSteps++;
+            if (isset($step['rerank_error'])) {
+                $rerankErrors[] = $step['rerank_error'];
+            }
+        }
+    }
+}
+if ('' !== $rerankModel && $rerankErrors) {
+    printf("\nWARNING: the reranker failed in %d of %d leaf steps (Jev decided them). First error: %s\n",
+        count($rerankErrors), $rerankSteps, $rerankErrors[0]);
 }
 
 exit($report['items'] ? 0 : 1);

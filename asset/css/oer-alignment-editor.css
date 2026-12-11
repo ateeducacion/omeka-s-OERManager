@@ -427,6 +427,45 @@
     color: var(--ae-ai);
 }
 
+/* TASK-068 option 2: «Más sugerencias de la IA», closed by default, ordered, no numbers. */
+.oer-ae-suggestions {
+    margin: 0 0 12px;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--ae-ai-soft);
+    color: var(--ae-ai);
+    font-size: 13px;
+}
+
+.oer-ae-suggestions > summary {
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.oer-ae-suggestions > p {
+    margin: 6px 0;
+}
+
+.oer-ae-suggestion-list {
+    margin: 0;
+    padding-left: 1.6em;
+}
+
+.oer-ae-suggestion {
+    margin: 4px 0;
+}
+
+.oer-ae-suggestion > label {
+    display: inline;
+    margin-left: 6px;
+    cursor: pointer;
+}
+
+.oer-ae-suggestion .oer-ae-code {
+    margin-right: 6px;
+    font-weight: 700;
+}
+
 .oer-ae-unfitted {
     display: flex;
     flex-direction: column;
