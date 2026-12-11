@@ -1047,6 +1047,9 @@ return [
         // TASK-055 (ADR-0029): the review note of a proposal declared in an eXeLearning package.
         'Anclaje curricular tomado del paquete eXeLearning (iDevice LOMLOE); no se ha usado IA para él.', // @translate
         'No se encontraron en el currículo (complétalos a mano):', // @translate
+        // TASK-068 option 2: «más sugerencias» above the knowledge and criteria trees.
+        'Más sugerencias de la IA', // @translate
+        'De más a menos probable. Márcalas para añadirlas.', // @translate
         'Curso', // @translate
         'Materia', // @translate
         'Saberes básicos', // @translate
