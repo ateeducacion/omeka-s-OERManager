@@ -8,6 +8,7 @@ import { treeViews, filterTrees, filterStatus, retiredById, selectableIds, twist
 import { STAGE, browseKey, browseRows, browseStatus } from '../core/curriculumBrowse.js';
 import { browseState, browseDisclosure, browseList, browseResult, toggleBrowse } from './curriculumBrowser.js';
 import { valuesFor } from '../core/anchorData.js';
+import { normalizeSuggestions, suggestionRows } from '../core/aiSuggestions.js';
 import { buildTermSearch } from './termSearch.js';
 import { buildDimensionSelector, chipIdsByTerm, disableApply, CHIPS_CHANGED } from './termPicker.js';
 
@@ -191,11 +192,13 @@ export function openAlignmentEditor(config, $panel) {
     loadTrees($panel, state.values[SUBJECT].map((subject) => subject.id));
 }
 
-export function proposeIntoEditor(config, $panel, alignment, justifications) {
+export function proposeIntoEditor(config, $panel, alignment, justifications, suggestions) {
     const state = editorState($panel);
     if (!state) {
         return 0;
     }
+    // TASK-068 option 2: drawn above each subject's tree by renderLeaves.
+    ui($panel).suggestions = normalizeSuggestions(suggestions);
     const { state: next, added } = mergeProposal(state, alignment, justifications);
     setState($panel, next);
     loadTrees($panel, next.values[SUBJECT].map((subject) => subject.id));
@@ -492,6 +495,10 @@ function renderLeaves($panel, subject, term) {
             .addClass('oer-align-filter').attr('data-fkey', fkey).val(query))
         .append($('<p>').addClass('oer-ae-muted oer-ae-filter-status').attr({ role: 'status', 'aria-live': 'polite' })
             .text(filterStatus(result, t))));
+    const suggested = suggestionRows(one.nodes, (view.suggestions || {})[term] || []);
+    if (suggested.length) {
+        $box.append(renderSuggestions($panel, subject, term, suggested));
+    }
     const aiById = new Map(state.values[term].filter((leaf) => leaf.ai).map((leaf) => [leaf.id, leaf]));
     const $list = $('<ul>').addClass('oer-tree-root oer-ae-blocks').attr('aria-label', t(TERM_LABELS[term]) + ' · ' + subject.name);
     one.nodes.forEach((node) => $list.append(buildNode($panel, term, subject.id, node, aiById)));
@@ -506,6 +513,35 @@ function renderLeaves($panel, subject, term) {
         });
     }
     return $box.append($list);
+}
+
+/**
+ * TASK-068 option 2: the AI's next most likely knowledge items or criteria of
+ * this subject, closed by default, most likely first and without a number
+ * (Jev's P(yes) is not calibrated). A check here is the same choice as in the
+ * tree: both boxes stay in step.
+ */
+function renderSuggestions($panel, subject, term, rows) {
+    const view = ui($panel);
+    const fkey = subject.id + '|' + term;
+    view.suggestionsOpen = view.suggestionsOpen || {};
+    const $list = $('<ol>').addClass('oer-ae-suggestion-list');
+    rows.forEach((row) => {
+        const checkId = domId($panel, [term, subject.id, row.id, 'suggested']);
+        $list.append($('<li>').addClass('oer-ae-suggestion')
+            .append($('<input>').attr({ type: 'checkbox', id: checkId, value: row.id })
+                .addClass('oer-ae-suggestion-check')
+                .attr({ 'data-title': row.title, 'data-term': term, 'data-subject': subject.id })
+                .prop('checked', row.checked))
+            .append($('<label>').attr('for', checkId)
+                .append($('<span>').addClass('oer-ae-code').text(row.notation))
+                .append($('<span>').addClass('oer-ae-leaf-text').text(row.text))));
+    });
+    return $('<details>').addClass('oer-ae-suggestions').attr('data-fkey', fkey)
+        .prop('open', !!view.suggestionsOpen[fkey])
+        .append($('<summary>').text(t('Más sugerencias de la IA') + ' (' + rows.length + ')'))
+        .append($('<p>').addClass('oer-ae-muted').text(t('De más a menos probable. Márcalas para añadirlas.')))
+        .append($list);
 }
 
 function tabLabel($panel, subject, term) {
@@ -737,13 +773,24 @@ export function initAlignmentEditor(config) {
         next.trigger('click');
     });
 
-    $(document).on('change', '.oer-align-editor .oer-tree-check', function () {
+    // A tree box and its «más sugerencias» twin are the same choice (TASK-068 option 2).
+    $(document).on('change', '.oer-align-editor .oer-tree-check, .oer-align-editor .oer-ae-suggestion-check', function () {
         const $check = $(this);
         const $panel = panelOf(this);
         setState($panel, setLeaf(editorState($panel), $check.attr('data-term'), {
             id: $check.val(), title: $check.attr('data-title'), subjectId: $check.attr('data-subject')
         }, this.checked));
+        const twin = $check.hasClass('oer-tree-check') ? '.oer-ae-suggestion-check' : '.oer-tree-check';
+        $panel.find(twin).filter((i, box) => box.value === this.value
+            && $(box).attr('data-term') === $check.attr('data-term')).prop('checked', this.checked);
         refreshCounts($panel);
+    });
+
+    $(document).on('click', '.oer-align-editor .oer-ae-suggestions > summary', function () {
+        const details = this.parentNode;
+        const view = ui(panelOf(this));
+        view.suggestionsOpen = view.suggestionsOpen || {};
+        view.suggestionsOpen[$(details).attr('data-fkey')] = !details.open;
     });
 
     $(document).on('input', '.oer-align-editor .oer-align-filter', function () {

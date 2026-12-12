@@ -56,6 +56,10 @@ final class ProposeRunner
         if (isset($proposal['declared'])) {
             $payload['declared'] = $proposal['declared'];
         }
+        // TASK-068 option 2: ids only; the review takes their text from the curriculum tree.
+        if (!empty($proposal['suggestions'])) {
+            $payload['suggestions'] = $proposal['suggestions'];
+        }
         return $payload;
     }
 

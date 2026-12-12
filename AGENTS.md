@@ -1,7 +1,7 @@
 # OERManager
 
 Omeka S 4.2+ module for `lrmi:LearningResource` catalog curation, integrity and statistics.
-Target PHP 8.4, even when host tooling uses a newer PHP. Namespace/directory: `OERManager`;
+Minimum PHP 8.2 (ADR-0030), even when host tooling uses a newer PHP. Namespace/directory: `OERManager`;
 views: `view/oer-manager/`. `CLAUDE.md` points here.
 
 ## Project constraints

@@ -104,5 +104,39 @@ final class LlmLeafRerankerTest extends TestCase
         $out = $selector->select('Ficha', $this->candidates(6), 'lrmi:teaches');
         $this->assertSame([100, 101], array_map(static fn (array $r): int => (int) $r['id'], $out['selected']));
         $this->assertSame([], $out['reranked']);
+        $this->assertSame('provider down', $out['rerank_error'], 'the failure is reported, never silent');
+    }
+
+    public function testAFailureOrUnreadableAnswerIsReportedAsAnError(): void
+    {
+        $unreadable = new LlmLeafReranker(new FakeLlmClient(['no json']), new PromptBuilder(), new ResponseParser());
+        $this->assertSame('unreadable answer', $unreadable->rerank('F', $this->candidates(3), 'lrmi:teaches', 10)['error']);
+
+        $fine = new LlmLeafReranker(
+            new FakeLlmClient(['{"selected": [{"i": 1, "why": "a"}]}']),
+            new PromptBuilder(),
+            new ResponseParser()
+        );
+        $this->assertNull($fine->rerank('F', $this->candidates(3), 'lrmi:teaches', 10)['error']);
+    }
+
+    /** Option 2: after the reranked head, the rest of its order, then Jev's, up to 10. */
+    public function testSuggestionsFollowTheRerankedOrderThenJev(): void
+    {
+        $model = new FakeDecisionModel(static fn (string $id): float => 0.9 - ((int) substr($id, 1)) * 0.02);
+        $llm = new FakeLlmClient(['{"selected": [{"i": 4, "why": "a"}, {"i": 2, "why": "b"}, {"i": 5, "why": "c"}]}']);
+        $selector = new JevLeafSelector(
+            $model,
+            new PromptBuilder(),
+            0.6,
+            200,
+            ['lrmi:teaches' => 2],
+            new LlmLeafReranker($llm, new PromptBuilder(), new ResponseParser()),
+            5
+        );
+        $out = $selector->select('Ficha', $this->candidates(15), 'lrmi:teaches');
+
+        $this->assertSame([103, 101], array_map(static fn (array $r): int => (int) $r['id'], $out['selected']));
+        $this->assertSame([104, 100, 102, 105, 106, 107, 108, 109, 110, 111], $out['suggested']);
     }
 }

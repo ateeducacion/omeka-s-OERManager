@@ -24,6 +24,9 @@ use OERManager\Service\Llm\LlmUsage;
  */
 final class JevLeafSelector
 {
+    /** TASK-068 option 2: how many «más sugerencias» follow the proposed ones. */
+    public const SUGGEST_MAX = 10;
+
     private const QUESTIONS = [
         'lrmi:teaches' => [
             'instructions' => 'Does the educational resource described in `state` teach or practise this curriculum '
@@ -41,7 +44,7 @@ final class JevLeafSelector
 
     /**
      * @param array<string,int> $caps máximo de hojas propuestas por dimensión (0 o ausente = sin tope)
-     * @param LlmLeafReranker|null $reranker TASK-068 (experimental, evaluation set only): a capable
+     * @param LlmLeafReranker|null $reranker TASK-068 (off unless configured): a capable
      *     LLM re-orders Jev's `$rerankPool` most likely candidates and the proposal is the head of its
      *     ranking; without it, or when it answers nothing, Jev decides as before
      */
@@ -80,10 +83,13 @@ final class JevLeafSelector
      *     anchors: list<array<string,mixed>>,
      *     probabilities: array<int,?float>,
      *     usage: list<array<string,mixed>>,
-     *     reranked: list<int>
+     *     reranked: list<int>,
+     *     suggested: list<int>,
+     *     rerank_error: ?string
      * } propuestos (los K primeros anclas, o la cabeza del reordenado) y anclas (P(sí) ≥ umbral), de
      *   mayor a menor P(sí); P(sí) de todos los candidatos (null = sin respuesta); el orden del
-     *   reordenador (vacío sin él)
+     *   reordenador (vacío sin él); las SUGGEST_MAX siguientes en ese orden (el del reordenador y
+     *   luego el de Jev, aunque no alcancen el umbral); por qué falló el reordenador
      */
     public function select(string $state, array $candidates, string $dimension): array
     {
@@ -120,17 +126,18 @@ final class JevLeafSelector
         $cap = $this->capFor($dimension);
         $selected = $cap > 0 ? array_slice($anchors, 0, $cap) : $anchors;
         $reranked = [];
-        if (null !== $this->reranker) {
-            $byId = [];
-            foreach ($candidates as $candidate) {
-                if (null !== ($probabilities[(int) $candidate['id']] ?? null)) {
-                    $byId[(int) $candidate['id']] = $candidate;
-                }
+        $rerankError = null;
+        $byId = [];
+        foreach ($candidates as $candidate) {
+            if (null !== ($probabilities[(int) $candidate['id']] ?? null)) {
+                $byId[(int) $candidate['id']] = $candidate;
             }
-            uasort(
-                $byId,
-                static fn (array $a, array $b): int => $probabilities[(int) $b['id']] <=> $probabilities[(int) $a['id']]
-            );
+        }
+        uasort(
+            $byId,
+            static fn (array $a, array $b): int => $probabilities[(int) $b['id']] <=> $probabilities[(int) $a['id']]
+        );
+        if (null !== $this->reranker) {
             $pool = array_slice(array_values($byId), 0, max(1, $this->rerankPool));
             $out = $this->reranker->rerank($state, $pool, $dimension, $this->rerankMax);
             if (null !== $out['usage']) {
@@ -140,14 +147,24 @@ final class JevLeafSelector
                 $reranked = $out['ids'];
                 $head = $cap > 0 ? array_slice($reranked, 0, $cap) : $reranked;
                 $selected = array_map(static fn (int $id): array => $byId[$id], $head);
+            } else {
+                $rerankError = $out['error'] ?? 'no ranking';
             }
         }
+        $chosen = array_map(static fn (array $row): int => (int) $row['id'], $selected);
+        $suggested = array_slice(
+            array_values(array_diff(array_unique(array_merge($reranked, array_keys($byId))), $chosen)),
+            0,
+            self::SUGGEST_MAX
+        );
         return [
             'selected' => $selected,
             'anchors' => $anchors,
             'probabilities' => $probabilities,
             'usage' => $usage,
             'reranked' => $reranked,
+            'suggested' => array_map('intval', $suggested),
+            'rerank_error' => $rerankError,
         ];
     }
 }

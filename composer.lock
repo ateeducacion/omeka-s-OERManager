@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "d879f587b11cec9b193291e957bec327",
+    "content-hash": "a6ebcc4a1fd307954a8f50e2adb4bc99",
     "packages": [
         {
             "name": "smalot/pdfparser",
@@ -2285,11 +2285,11 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": ">=8.4"
+        "php": ">=8.2"
     },
     "platform-dev": {},
     "platform-overrides": {
-        "php": "8.4"
+        "php": "8.2"
     },
     "plugin-api-version": "2.11.0"
 }

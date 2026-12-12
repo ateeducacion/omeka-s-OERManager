@@ -22,6 +22,9 @@ final class StoredProposal
     /** ADR-0029: what DeclaredAlignmentResolver reports as unresolved, and how many are kept. */
     private const UNRESOLVED_KINDS = ['course', 'subject', 'knowledge', 'criterion'];
     private const MAX_UNRESOLVED = 50;
+    /** TASK-068 option 2: «más sugerencias», knowledge and criteria only. */
+    private const SUGGESTION_TERMS = ['lrmi:teaches', 'lrmi:assesses'];
+    private const MAX_SUGGESTIONS = 10;
 
     public static function isProposal(string $text): bool
     {
@@ -49,6 +52,10 @@ final class StoredProposal
         if (null !== $declared) {
             $data['declared'] = $declared;
         }
+        $suggestions = self::suggestions($proposal['suggestions'] ?? null);
+        if ([] !== $suggestions) {
+            $data['suggestions'] = (object) $suggestions;
+        }
         $json = json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
         return self::MARKER . ' ' . $json;
     }
@@ -72,7 +79,7 @@ final class StoredProposal
         ) {
             return null;
         }
-        return self::withDeclared([
+        return self::withExtras([
             'created' => $data['created'],
             'model' => is_string($data['model'] ?? null) ? $data['model'] : '',
             'item_modified' => is_string($data['item_modified'] ?? null) ? $data['item_modified'] : null,
@@ -80,7 +87,7 @@ final class StoredProposal
             'justifications' => self::justifications(
                 is_array($data['justifications'] ?? null) ? $data['justifications'] : []
             ),
-        ], $data['declared'] ?? null);
+        ], $data['declared'] ?? null, $data['suggestions'] ?? null);
     }
 
     /**
@@ -99,13 +106,13 @@ final class StoredProposal
                 $alignment[$term][] = is_array($chip) ? ($chip['id'] ?? 0) : $chip;
             }
         }
-        return self::withDeclared([
+        return self::withExtras([
             'created' => $now->format(DATE_ATOM),
             'model' => $model,
             'item_modified' => $itemModified?->format(DATE_ATOM),
             'alignment' => self::alignment($alignment),
             'justifications' => self::justifications((array) ($payload['justifications'] ?? [])),
-        ], $payload['declared'] ?? null);
+        ], $payload['declared'] ?? null, $payload['suggestions'] ?? null);
     }
 
     /** True when the REA was modified after the proposal was made. */
@@ -162,26 +169,72 @@ final class StoredProposal
                 }
             }
         }
-        return self::withDeclared([
+        $suggestions = [];
+        foreach (self::suggestions($proposal['suggestions'] ?? null) as $term => $ids) {
+            $ids = array_values(array_filter($ids, static fn (int $id): bool => null !== $title($id)));
+            if ($ids) {
+                $suggestions[$term] = $ids;
+            }
+        }
+        return self::withExtras([
             'created' => $proposal['created'],
             'changed' => self::changed($proposal, $modified),
             'alignment' => $alignment,
             'justifications' => $proposal['justifications'],
-        ], $proposal['declared'] ?? null);
+        ], $proposal['declared'] ?? null, $suggestions);
     }
 
     /**
      * ADR-0029 (spec R5): the curricular part came from the package's declared
      * anchoring, and these codes were not in the curriculum. Optional, so a
      * proposal stored before ADR-0029 stays version 1 and decodes unchanged.
+     * The same holds for TASK-068's suggestions.
      */
-    private static function withDeclared(array $proposal, mixed $declared): array
+    private static function withExtras(array $proposal, mixed $declared, mixed $suggestions = null): array
     {
         $clean = self::declared($declared);
         if (null !== $clean) {
             $proposal['declared'] = $clean;
         }
+        $suggested = self::suggestions($suggestions);
+        if ([] !== $suggested) {
+            $proposal['suggestions'] = $suggested;
+        }
         return $proposal;
+    }
+
+    /**
+     * TASK-068 option 2, optional (a proposal stored before it stays version 1):
+     * knowledge and criteria only, positive unique ids, at most 10 per term.
+     *
+     * @return array<string,list<int>>
+     */
+    private static function suggestions(mixed $suggestions): array
+    {
+        if (!is_array($suggestions)) {
+            return [];
+        }
+        $clean = [];
+        foreach (self::SUGGESTION_TERMS as $term) {
+            $ids = $suggestions[$term] ?? null;
+            if (!is_array($ids)) {
+                continue;
+            }
+            $list = [];
+            foreach ($ids as $id) {
+                $id = is_int($id) || (is_string($id) && ctype_digit($id)) ? (int) $id : 0;
+                if ($id > 0 && !in_array($id, $list, true)) {
+                    $list[] = $id;
+                }
+                if (count($list) >= self::MAX_SUGGESTIONS) {
+                    break;
+                }
+            }
+            if ($list) {
+                $clean[$term] = $list;
+            }
+        }
+        return $clean;
     }
 
     /**

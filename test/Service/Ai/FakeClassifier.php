@@ -17,17 +17,21 @@ final class FakeClassifier implements ClassifierInterface
     private array $result;
     /** @var array<string,array<int,string>> */
     private array $justifications;
+    /** @var array<string,list<int>> */
+    private array $suggestions;
     /** @var string[] */
     public array $received = [];
 
     /**
      * @param array<string,int[]> $result
      * @param array<string,array<int,string>> $justifications
+     * @param array<string,list<int>> $suggestions
      */
-    public function __construct(array $result = [], array $justifications = [])
+    public function __construct(array $result = [], array $justifications = [], array $suggestions = [])
     {
         $this->result = $result;
         $this->justifications = $justifications;
+        $this->suggestions = $suggestions;
     }
 
     public function classify(ItemContext $context): array
@@ -40,5 +44,11 @@ final class FakeClassifier implements ClassifierInterface
     public function getJustifications(): array
     {
         return $this->justifications;
+    }
+
+    /** @return array<string,list<int>> */
+    public function getSuggestions(): array
+    {
+        return $this->suggestions;
     }
 }

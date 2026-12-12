@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Job;
 
+use Laminas\ServiceManager\ServiceLocatorInterface;
 use OERManager\Service\Curriculum\DerivedSubjectWriter;
 use OERManager\Service\DerivedValueWriter;
 use OERManager\Service\MasterViewQuery;
@@ -30,36 +31,69 @@ class ResyncDerivedValues extends AbstractJob
 {
     public function perform(): void
     {
-        $services = $this->getServiceLocator();
-        $api = $services->get('Omeka\ApiManager');
-        $entityManager = $services->get('Omeka\EntityManager');
-        $logger = $services->get('Omeka\Logger');
-        $classId = $services->get(MasterViewQuery::class)->buildSearchParams([])['resource_class_id'] ?? null;
-        if (null === $classId) {
-            $logger->warn('OERManager resync derived values: no lrmi:LearningResource class, nothing to do.');
-            return;
-        }
-        $writers = [$services->get(DerivedSubjectWriter::class), $services->get(ReaSealWriter::class)];
-        $result = self::run(
-            // No governed key on purpose: derivation is catalogue-wide (ADR-0026 ruling R7).
-            static fn (): array => array_map('intval', array_values($api->search('items', [
-                'resource_class_id' => $classId,
-                'return_scalar' => 'id',
-            ])->getContent())),
-            static fn (int $id): ?object => $entityManager->find(\Omeka\Entity\Item::class, $id),
-            $writers,
-            static fn (int $id): bool => self::write($entityManager, $writers, $id),
+        $logger = $this->getServiceLocator()->get('Omeka\Logger');
+        $result = self::resync(
+            $this->getServiceLocator(),
             fn (): bool => $this->shouldStop(),
             static function (int $id, \Throwable $e) use ($logger): void {
                 $logger->err(sprintf('OERManager resync derived values: item %d: %s', $id, $e->getMessage()));
             }
         );
+        if (null === $result) {
+            $logger->warn('OERManager resync derived values: no lrmi:LearningResource class, nothing to do.');
+            return;
+        }
         $logger->info(sprintf(
             'OERManager resync derived values: %d REA examined, %d changed, %d failed.',
             $result['examined'],
             $result['changed'],
             $result['failed']
         ));
+    }
+
+    /**
+     * The whole resync with Omeka's services, shared by perform() and the
+     * `oer:resync-derived` command of omeka-s-cli. Null without the REA class.
+     *
+     * @param callable():bool $shouldStop
+     * @param callable(int, \Throwable):void $onError
+     * @return array{examined:int, changed:int, failed:int}|null
+     */
+    public static function resync(ServiceLocatorInterface $services, callable $shouldStop, callable $onError): ?array
+    {
+        $ids = self::reaIds($services);
+        if (null === $ids) {
+            return null;
+        }
+        $entityManager = $services->get('Omeka\EntityManager');
+        $writers = [$services->get(DerivedSubjectWriter::class), $services->get(ReaSealWriter::class)];
+        return self::run(
+            static fn (): array => $ids,
+            static fn (int $id): ?object => $entityManager->find(\Omeka\Entity\Item::class, $id),
+            $writers,
+            static fn (int $id): bool => self::write($entityManager, $writers, $id),
+            $shouldStop,
+            $onError
+        );
+    }
+
+    /**
+     * Ids of every item of class lrmi:LearningResource, in one id-only search;
+     * null without the class. No governed key on purpose: derivation is
+     * catalogue-wide (ADR-0026 ruling R7).
+     *
+     * @return list<int>|null
+     */
+    public static function reaIds(ServiceLocatorInterface $services): ?array
+    {
+        $classId = $services->get(MasterViewQuery::class)->buildSearchParams([])['resource_class_id'] ?? null;
+        if (null === $classId) {
+            return null;
+        }
+        return array_map('intval', array_values($services->get('Omeka\ApiManager')->search('items', [
+            'resource_class_id' => $classId,
+            'return_scalar' => 'id',
+        ])->getContent()));
     }
 
     /**

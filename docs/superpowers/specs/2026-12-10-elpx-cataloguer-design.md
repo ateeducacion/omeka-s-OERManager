@@ -226,3 +226,6 @@ Findings:
 Total cost of the runs: about $2.52. The owner authorised going past the first $2 estimate for the fair
 baseline.
 
+Reproducibility record (commands, code, settings, data, per-run metrics and costs):
+[docs/evaluations/2026-12-10](../../evaluations/2026-12-10/README.md).
+

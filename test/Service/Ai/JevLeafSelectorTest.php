@@ -114,6 +114,27 @@ final class JevLeafSelectorTest extends TestCase
         $this->assertSame([100 => null, 101 => 0.9], $out['probabilities']);
     }
 
+    /** TASK-068 option 2: the next most likely after the proposed ones, at most 10, never a missing answer. */
+    public function testSuggestionsAreTheNextMostLikelyAfterTheProposed(): void
+    {
+        $p = ['c0' => 0.7, 'c1' => 0.95, 'c2' => 0.65, 'c3' => 0.2, 'c4' => 0.8, 'c5' => null];
+        $out = $this->selector(new FakeDecisionModel(static fn (string $id): ?float => $p[$id]), 0.6, 200, ['lrmi:teaches' => 2])
+            ->select('x', $this->candidates(6), 'lrmi:teaches');
+
+        $this->assertSame([101, 104], array_column($out['selected'], 'id'));
+        $this->assertSame([100, 102, 103], $out['suggested'], 'below the threshold too, most likely first');
+        $this->assertNull($out['rerank_error']);
+    }
+
+    public function testSuggestionsStopAtTenAndExistWhenNothingIsProposed(): void
+    {
+        $out = $this->selector(new FakeDecisionModel(static fn (string $id): float => 0.5 - ((int) substr($id, 1)) * 0.01))
+            ->select('x', $this->candidates(14), 'lrmi:teaches');
+
+        $this->assertSame([], $out['selected']);
+        $this->assertSame(range(100, 109), $out['suggested']);
+    }
+
     public function testEachRequestReportsItsUsage(): void
     {
         $out = $this->selector(new FakeDecisionModel(static fn (): float => 0.1))

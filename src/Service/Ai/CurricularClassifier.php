@@ -90,6 +90,14 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
     private array $justifications = [];
 
     /**
+     * TASK-068 option 2: per leaf dimension, the next most likely after the
+     * proposed ones (Jev only), for the review's «más sugerencias».
+     *
+     * @var array<string,list<int>>
+     */
+    private array $suggestions = [];
+
+    /**
      * Ids de hojas reunidas por dimensión ANTES del cupo y de los filtros
      * (TASK-059): con ellos el conjunto de evaluación distingue una hoja que
      * nunca se reunió de una que se recortó o de una que el modelo no eligió.
@@ -126,6 +134,7 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
     public function classify(ItemContext $context): array
     {
         $this->justifications = [];
+        $this->suggestions = [];
         $this->gathered = [];
         $this->anchors = [];
 
@@ -220,6 +229,17 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
     public function getJustifications(): array
     {
         return $this->justifications;
+    }
+
+    /**
+     * «Más sugerencias» per leaf dimension (TASK-068 option 2), most likely first;
+     * poblado durante classify() solo con Jev.
+     *
+     * @return array<string,list<int>>
+     */
+    public function getSuggestions(): array
+    {
+        return $this->suggestions;
     }
 
     public function clearTrace(): void
@@ -575,6 +595,9 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
             $this->trace[] = ['step' => 'jev_request', 'dimension' => $dimension, 'usage' => $usage];
         }
         $this->anchors[$dimension] = $out['anchors'];
+        if ($out['suggested'] ?? []) {
+            $this->suggestions[$dimension] = $out['suggested'];
+        }
         $this->trace[] = [
             'step' => $label,
             'candidates' => count($candidates),
@@ -582,8 +605,10 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
             'cap' => $this->leafSelector->capFor($dimension),
             'anchor_ids' => array_map(static fn (array $r): int => (int) $r['id'], $out['anchors']),
             'probabilities' => $out['probabilities'],
-            // TASK-068: the experimental reranker's order (empty without it).
+            // TASK-068: the reranker's order (empty without it) and why it failed, if it did.
             'reranked_ids' => $out['reranked'] ?? [],
+            'rerank_error' => $out['rerank_error'] ?? null,
+            'suggested_ids' => $out['suggested'] ?? [],
         ];
         foreach ($out['selected'] as $row) {
             $id = (int) $row['id'];

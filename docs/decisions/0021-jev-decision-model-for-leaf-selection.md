@@ -2,7 +2,9 @@
 
 ## Estado
 
-Aceptado (2026-10-09), by the owner, after TASK-062.
+Aceptado (2026-10-09), by the owner, after TASK-062. **Decision 2 amended by
+[ADR-0031](0031-llm-reranker-of-jev-candidates.md) (2026-12-11):** with a reranker configured, the proposed
+leaves are the head of an LLM's order of Jev's 20 most likely candidates; anchors, threshold and caps stay.
 
 ## Contexto
 

@@ -1,0 +1,29 @@
+--- a/src/Service/Content/ContentExtractor.php
++++ b/src/Service/Content/ContentExtractor.php
+@@ -109,6 +109,14 @@
+         $this->limits = $limits + self::DEFAULTS;
+     }
+ 
++    /** TEMPORARY fair-baseline copy (not committed). */
++    public function withLimits(array $limits): self
++    {
++        $copy = clone $this;
++        $copy->limits = $limits + $this->limits;
++        return $copy;
++    }
++
+     /**
+      * @param array<int,array{path:string,mediaType?:string,name?:string}> $files
+      */
+@@ -854,6 +862,11 @@
+             $components = $this->odeOrdered($xp, $block, 'o:odeComponents/o:odeComponent', 'o:odeComponentsOrder');
+             foreach ($components as $component) {
+                 if ($this->odeHidden($xp, $component, 'o:odeComponentsProperties/o:odeComponentsProperty')) {
++                    continue;
++                }
++                // TEMPORARY fair baseline: main without the lomloe table (the truth leak).
++                $type = strtolower(trim($xp->evaluate('string(o:odeIdeviceTypeName)', $component)));
++                if (in_array($type, ['lomloe', 'curriculo_lomloe'], true)) {
+                     continue;
+                 }
+                 foreach ($this->odeComponentTexts($xp, $component) as $text) {

@@ -47,6 +47,32 @@ jobs:
             core.setOutput('code', String(runCode));
 
 
+  php_minimum:
+    # ADR-0030: the declared floor (composer.json `php >=8.2`) must keep passing.
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: PHP setup
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+          extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip
+          tools: composer
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Run unit tests
+        run: make test
+
   lint_and_test_matrix:
     needs: changes
     # Keep the required check available; detector failures must still run CI.
@@ -118,13 +144,14 @@ jobs:
 
   # The branch ruleset requires the stable context `lint_and_test`, but a
   # matrix job reports `lint_and_test_matrix (8.4)` / `(8.6)`. This job keeps
-  # the required name while failing whenever any matrix entry fails.
+  # the required name while failing whenever any matrix entry fails, or when
+  # the PHP 8.2 floor job (ADR-0030) fails or is cancelled.
   lint_and_test:
     name: lint_and_test
-    needs: [changes, lint_and_test_matrix]
+    needs: [changes, php_minimum, lint_and_test_matrix]
     if: ${{ !cancelled() && needs.changes.outputs.code != 'false' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Require every matrix job
-        if: needs.lint_and_test_matrix.result != 'success'
+      - name: Require every test job
+        if: needs.php_minimum.result == 'failure' || needs.php_minimum.result == 'cancelled' || needs.lint_and_test_matrix.result != 'success'
         run: exit 1

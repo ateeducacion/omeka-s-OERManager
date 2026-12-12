@@ -171,6 +171,37 @@ final class AiCataloguerTest extends TestCase
         $this->assertSame(['lrmi:teaches' => [30 => 'trata el álgebra']], $out['justifications']);
     }
 
+    /** TASK-068 option 2: «más sugerencias» are the classifier's next most likely, never one already proposed. */
+    public function testExposesSuggestionsFromCurricularWithoutTheProposedOnes(): void
+    {
+        $curricular = new FakeClassifier(
+            ['lrmi:teaches' => [30], 'lrmi:assesses' => [40]],
+            [],
+            ['lrmi:teaches' => [31, 30, 32], 'lrmi:assesses' => [40], 'schema:about' => [9]]
+        );
+        $cataloguer = new AiCataloguer(new ContentExtractor(), $this->vision(), $this->distiller('Ficha'), $curricular, new FakeClassifier());
+        $file = $this->dir . '/n.txt';
+        file_put_contents($file, 'Contenido de álgebra.');
+
+        $out = $cataloguer->propose('Título: X', [['path' => $file, 'name' => 'n.txt']]);
+
+        $this->assertSame(['lrmi:teaches' => [31, 32]], $out['suggestions']);
+    }
+
+    public function testADeclaredAnchoringHasNoSuggestions(): void
+    {
+        $curricular = new FakeClassifier(['lrmi:teaches' => [999]], [], ['lrmi:teaches' => [31]]);
+        $cataloguer = new AiCataloguer(new ContentExtractor(), $this->vision(), $this->distiller('Ficha'), $curricular, new FakeClassifier());
+        $file = $this->dir . '/n.txt';
+        file_put_contents($file, 'Contenido.');
+
+        $out = $cataloguer->propose('Título', [['path' => $file, 'name' => 'n.txt']], [], null, [
+            'alignment' => ['lrmi:teaches' => [30]], 'unresolved' => [],
+        ]);
+
+        $this->assertArrayNotHasKey('suggestions', $out);
+    }
+
     public function testJustificationsEmptyWhenClassifierLacksThem(): void
     {
         // Un clasificador sin getJustifications (como TagClassifier) no rompe.
