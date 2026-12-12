@@ -293,10 +293,10 @@ final class ModuleConfigTest extends TestCase
         $this->assertSame(\OERManager\Controller\Admin\ReaWizardController::class, $route['defaults']['controller']);
     }
 
-    public function testModuleIniDeclaresOmeka42Constraint(): void
+    public function testModuleIniDeclaresOmeka40Constraint(): void
     {
         $ini = parse_ini_file(self::MODULE_ROOT . '/config/module.ini', true);
-        $this->assertSame('^4.2.0', $ini['info']['omeka_version_constraint']);
+        $this->assertSame('^4.0.0', $ini['info']['omeka_version_constraint']);
         $this->assertArrayHasKey('name', $ini['info']);
         $this->assertArrayHasKey('version', $ini['info']);
     }
