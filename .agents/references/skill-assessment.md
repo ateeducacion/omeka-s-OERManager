@@ -38,5 +38,4 @@ yet), `omeka-s-security` (curation writes, RDF values, ACL, integrity/sealing an
 Not installed: `omeka-s-theme-development`, `omeka-s-rest-api`, `omeka-s-cli` and
 `omeka-s-cli-extension`.
 
-Project rules take precedence; the module targets Omeka S `^4.2.0` and PHP `>=8.4` (the 8.4 floor is
-intentional and was not lowered).
+Project rules take precedence; the module targets Omeka S `^4.0.0` and PHP `>=8.2` (ADR-0030).

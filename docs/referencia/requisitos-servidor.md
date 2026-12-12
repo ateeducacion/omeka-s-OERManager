@@ -9,8 +9,8 @@ Extraído del código (no inventado); verificado en el contenedor de desarrollo 
 
 | Requisito | Valor | Fuente |
 | --- | --- | --- |
-| Omeka-S | `^4.2.0` | `module.ini` `omeka_version_constraint` |
-| PHP | **≥ 8.4** | `module.ini` + `composer.json` (`php: >=8.4`) |
+| Omeka-S | `^4.0.0` | `module.ini` `omeka_version_constraint` |
+| PHP | **≥ 8.2** | `module.ini` + `composer.json` (`php: >=8.2`, ADR-0030) |
 | Módulos Omeka de los que depende | **ninguno** | `Module.php` no declara `$dependencies` |
 | Tablas de base de datos propias | **ninguna** (NFR-002) | usa settings nativos + anotaciones RDF |
 
