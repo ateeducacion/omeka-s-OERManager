@@ -689,7 +689,7 @@ final class CurricularClassifierTest extends TestCase
         $this->assertSame('typesafe/jev-fake', $requests[0]['usage']['model']);
     }
 
-    public function testWithACapCoursesAndTheCriteriaFilterComeFromEveryAnchorAndSubjectsFromTheProposal(): void
+    public function testWithACapTheCriteriaFilterComesFromEveryAnchorAndCourseAndSubjectFromTheProposal(): void
     {
         $resolver = $this->resolver();
         $resolver->leaves['lrmi:assesses'][] = ['id' => 41, 'title' => 'MATCE.2', 'description' => 'Cuenta naturales',
@@ -710,8 +710,10 @@ final class CurricularClassifierTest extends TestCase
 
         $this->assertSame([31], $result['lrmi:teaches']);            // top 1 of the two anchors
         $this->assertSame([40], $result['lrmi:assesses']);
-        $this->assertSame([12, 10], $result['lrmi:educationalLevel']); // both anchors' courses
-        $this->assertSame([22], $result['schema:about']);             // only what is proposed
+        // A course with no proposed leaf (anchor 30, 1º ESO, beyond the cap) would have
+        // no subject to support it (ADR-0016): course and subject come from the proposal.
+        $this->assertSame([12], $result['lrmi:educationalLevel']);
+        $this->assertSame([22], $result['schema:about']);
         $this->assertSame([40, 41], $this->traceStep($classifier, 'Criterios de evaluación')['candidate_ids']);
         $knowledge = $this->traceStep($classifier, 'Saberes básicos');
         $this->assertSame([31, 30], $knowledge['anchor_ids']);
