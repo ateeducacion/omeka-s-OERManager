@@ -11,8 +11,8 @@ use OERManager\Service\Llm\LlmClientInterface;
  * Clasificador curricular bottom-up (ADR-0010). Etapa(s) y materia(s) delimitan
  * el contexto (Fase A) en multi-select, sin fijar curso; el LLM selecciona
  * saberes y criterios por su descripción cruzando etapas/materias/cursos (Fases
- * B/C); los criterios se acotan a los cursos derivados de los saberes elegidos
- * (más precisos; fallback sin saberes → criterios de la materia). Curso
+ * B/C); los criterios se acotan a los cursos de los saberes ancla (más
+ * precisos; fallback sin saberes → criterios de la materia). Curso
  * (lrmi:educationalLevel) y materia (schema:about) se DERIVAN de las hojas
  * elegidas (Fase D) → subgrafo coherente por construcción. La etapa solo acota:
  * nunca se escribe (ADR-0022: navegación).
@@ -108,8 +108,9 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
 
     /**
      * Hojas ancla por dimensión (TASK-062): con Jev y tope, todas las de P(sí) ≥
-     * umbral, aunque solo se propongan las K primeras; de ellas salen el curso
-     * derivado y el filtro de cursos de los criterios. Sin Jev, las elegidas.
+     * umbral, aunque solo se propongan las K primeras; de las de saberes sale el
+     * filtro de cursos de los criterios. El curso escrito sale solo de las hojas
+     * propuestas (ADR-0016). Sin Jev, las elegidas.
      *
      * @var array<string,list<array<string,mixed>>>
      */
@@ -164,6 +165,8 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
         $result = [];
         /** @var array<int,bool> $derivedCourses */
         $derivedCourses = [];
+        /** @var array<int,bool> $anchorCourses cursos de las anclas de saberes: acotan los criterios */
+        $anchorCourses = [];
         /** @var array<int,bool> $subjectIds */
         $subjectIds = [];
 
@@ -185,23 +188,22 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
         $teachesRows = $this->selectRows('Saberes básicos', $teaches, $fine, self::TEACHES, $withJev ? $narrow : null);
         if ($teachesRows) {
             $result[self::TEACHES] = array_map(static fn (array $c): int => (int) $c['id'], $teachesRows);
-            $anchors = $this->anchors[self::TEACHES] ?? $teachesRows;
-            $this->collectLineage($anchors, $teachesRows, $derivedCourses, $subjectIds);
+            $this->collectCourses($this->anchors[self::TEACHES] ?? $teachesRows, $anchorCourses);
+            $this->collectLineage($teachesRows, $derivedCourses, $subjectIds);
         }
 
         // Fase C — Criterios; acotados a los cursos de los saberes elegidos (si los hay).
         $assesses = $this->gatherLeaves(self::ASSESSES, $etapaIds, $subjectNames, $courseIds);
-        if ($derivedCourses) {
+        if ($anchorCourses) {
             $assesses = array_values(array_filter(
                 $assesses,
-                static fn (array $c): bool => isset($derivedCourses[(int) ($c['courseId'] ?? 0)])
+                static fn (array $c): bool => isset($anchorCourses[(int) ($c['courseId'] ?? 0)])
             ));
         }
         $assessesRows = $this->selectRows('Criterios de evaluación', $assesses, $fine, self::ASSESSES);
         if ($assessesRows) {
             $result[self::ASSESSES] = array_map(static fn (array $c): int => (int) $c['id'], $assessesRows);
-            $anchors = $this->anchors[self::ASSESSES] ?? $assessesRows;
-            $this->collectLineage($anchors, $assessesRows, $derivedCourses, $subjectIds);
+            $this->collectLineage($assessesRows, $derivedCourses, $subjectIds);
         }
 
         // Fase D — Derivación: curso y materia = padres reales de las hojas.
@@ -496,26 +498,36 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
     }
 
     /**
-     * Acumula el linaje como conjuntos: cursos de las anclas, materias de las
-     * filas propuestas (TASK-062; sin tope, ambas son las mismas filas).
+     * Acumula el linaje de las filas PROPUESTAS como conjuntos: curso y materia
+     * salen de las mismas hojas, así ningún curso queda sin materia que lo
+     * sostenga (ADR-0016). Las anclas de Jev más allá del tope no escriben curso:
+     * solo acotan los criterios (collectCourses).
      *
-     * @param array<int,array<string,mixed>> $anchorRows
      * @param array<int,array<string,mixed>> $rows
      * @param array<int,bool> $courseIds
      * @param array<int,bool> $subjectIds
      */
-    private function collectLineage(array $anchorRows, array $rows, array &$courseIds, array &$subjectIds): void
+    private function collectLineage(array $rows, array &$courseIds, array &$subjectIds): void
     {
-        foreach ($anchorRows as $c) {
-            $cId = (int) ($c['courseId'] ?? 0);
-            if ($cId > 0) {
-                $courseIds[$cId] = true;
-            }
-        }
+        $this->collectCourses($rows, $courseIds);
         foreach ($rows as $c) {
             $sId = (int) ($c['subjectId'] ?? 0);
             if ($sId > 0) {
                 $subjectIds[$sId] = true;
+            }
+        }
+    }
+
+    /**
+     * @param array<int,array<string,mixed>> $rows
+     * @param array<int,bool> $courseIds
+     */
+    private function collectCourses(array $rows, array &$courseIds): void
+    {
+        foreach ($rows as $c) {
+            $cId = (int) ($c['courseId'] ?? 0);
+            if ($cId > 0) {
+                $courseIds[$cId] = true;
             }
         }
     }
