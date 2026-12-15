@@ -288,6 +288,8 @@ Source: `edition/lomloe.js` and `edition/lomloe.css` of the iDevice.
 - **Data.** The prototype uses illustrative data shaped like the container's curriculum. It writes
   nothing and calls nothing.
 - **Changes.** The owner's changes on the prototype are recorded here before the plan is written.
+- **Approved (2026-12-15).** The owner reviewed version 2 of the prototype and this spec and approved
+  both without changes («me gusta así»).
 
 ## Delivery
 
