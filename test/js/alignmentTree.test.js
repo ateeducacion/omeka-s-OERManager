@@ -367,3 +367,15 @@ test('los estados anteriores, sin «derived», siguen funcionando', () => {
     const state = uncheckLeaf(checkLeaf(legacy, TEACHES, leaf(303)), TEACHES, '303');
     assert.deepEqual(state.values[SUBJECT], []);
 });
+
+/** Final review of 2a, I1: a value removed loses its derivation mark. */
+test('lo que se quita y se vuelve a añadir a propósito ya no cuenta como derivado', () => {
+    let state = checkLeaf(createState({}), ASSESSES, leaf(300));
+    state = removeCourse(state, '3').state;
+    assert.deepEqual(state.derived, { subjects: {}, courses: {} });
+    state = addCourse(state, { id: 3, title: '5º Primaria' });
+    state = addSubject(state, { id: 30, title: 'Medio · 5º Primaria' }, '3');
+    state = uncheckLeaf(checkLeaf(state, ASSESSES, leaf(301)), ASSESSES, '301');
+    assert.deepEqual(state.values[SUBJECT].map((s) => s.id), ['30']);
+    assert.deepEqual(state.values[COURSE].map((c) => c.id), ['3']);
+});

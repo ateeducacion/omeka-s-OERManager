@@ -41,7 +41,7 @@ final class CurModel
     public const EDGE_MATERIA = 'cur:materia';
     public const EDGE_MATERIA_CURSO = 'cur:materiaCurso';
     public const EDGE_BLOQUE = 'cur:bloqueCompetencial';
-    /** A `cur:BloqueCompetencial` groups one `cur:CompetenciaEspecifica` (TASK-090). */
+    /** A `cur:BloqueCompetencial` groups one or more `cur:CompetenciaEspecifica` (TASK-090). */
     public const EDGE_AGRUPA = 'cur:agrupa';
 
     /**
@@ -383,14 +383,22 @@ final class CurModel
     }
 
     /**
-     * The text of a criteria block (TASK-090, spec «Data»): the definition of
-     * the specific competence it groups, else its own definition, else its
-     * scope note. Reads the grouped competence only; writes nothing.
+     * The text of a criteria block (TASK-090, spec «Data»): the definitions of
+     * the specific competences it groups, one per line (59 blocks of the
+     * curriculum group two), else its own definition, else its scope note.
+     * Reads the grouped competences only; writes nothing.
      */
     public static function blockDescription(AbstractResourceEntityRepresentation $item): string
     {
-        $competence = self::target($item, self::EDGE_AGRUPA);
-        $text = null === $competence ? '' : self::definition($competence);
+        $texts = [];
+        foreach ($item->value(self::EDGE_AGRUPA, ['all' => true, 'default' => []]) as $value) {
+            $competence = $value->valueResource();
+            $definition = null === $competence ? '' : self::definition($competence);
+            if ('' !== $definition) {
+                $texts[] = $definition;
+            }
+        }
+        $text = implode("\n", $texts);
         if ('' === $text) {
             $text = self::definition($item);
         }

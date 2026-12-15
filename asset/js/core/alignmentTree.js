@@ -222,7 +222,16 @@ function addValue(state, term, value, extra = {}) {
 
 export function removeValue(state, term, id) {
     const target = key(id);
-    return withValues(state, term, state.values[term].filter((one) => one.id !== target));
+    const next = withValues(state, term, state.values[term].filter((one) => one.id !== target));
+    // TASK-090: a course or subject that leaves the selection loses its
+    // derivation mark, so re-adding it on purpose makes it the curator's.
+    const group = COURSE === term ? 'courses' : (SUBJECT === term ? 'subjects' : null);
+    if (!group || !(next.derived && next.derived[group] && next.derived[group][target])) {
+        return next;
+    }
+    const marks = { ...next.derived[group] };
+    delete marks[target];
+    return { ...next, derived: { ...next.derived, [group]: marks } };
 }
 
 export function addCourse(state, course, extra = {}) {

@@ -349,4 +349,15 @@ final class CurModelTest extends TestCase
         $this->assertSame('Nota de alcance', CurModel::blockDescription($onlyScope));
         $this->assertSame('', CurModel::blockDescription($this->curItem(6, 'cur:BloqueCompetencial', 'BC3', [])));
     }
+
+    /** Final review of 2a, I2: 59 real blocks group two competences; both are shown. */
+    public function testBlockDescriptionJoinsEveryGroupedCompetence(): void
+    {
+        $first = $this->curItem(9, 'cur:CompetenciaEspecifica', 'C1', ['skos:definition' => [$this->value('Primera')]]);
+        $second = $this->curItem(10, 'cur:CompetenciaEspecifica', 'C2', ['skos:definition' => [$this->value('Segunda')]]);
+        $block = $this->curItem(8, 'cur:BloqueCompetencial', 'BC1', [
+            'cur:agrupa' => [$this->value('', $first, 'resource:item'), $this->value('', $second, 'resource:item')],
+        ]);
+        $this->assertSame("Primera\nSegunda", CurModel::blockDescription($block));
+    }
 }
