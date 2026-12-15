@@ -441,36 +441,26 @@ $recatalogAttr = $escape((string) json_encode(
         // recargarse tras confirmar: el re-catalogador repuebla el sidebar entero.
         ?>
         <section class="oer-area oer-area-alignment" data-mode="read">
+            <?php
+            // TASK-090 part 2c: a title «CODE · text» splits into its code chip and text.
+            $split = static function (string $title): array {
+                $at = strpos($title, ' · ');
+                return false === $at ? [$title, ''] : [substr($title, 0, $at), substr($title, $at + strlen(' · '))];
+            };
+            ?>
+            <div class="oer-read-head">
+                <h4 class="oer-read-title"><?php echo $escape($translate('Anclaje curricular')); ?></h4>
+                <div class="oer-anchor-bar"></div>
+            </div>
             <div class="oer-anchor-read">
                 <?php if (PanelAreas::STATE_EMPTY === $anchor['state']): ?>
                 <p class="oer-drawer-empty">
                     <?php echo $escape($translate(PanelAreas::ALIGNMENT_EMPTY_TEXT)); ?>
                 </p>
                 <?php else: ?>
-                <?php foreach ($anchor['alignment']['groups'] as $group): ?>
-                <div class="oer-align-group">
-                    <p class="oer-align-course"><?php echo $escape($group['subjects']
-                        ? sprintf('%s · %s', $group['courseTitle'], implode(', ', $group['subjects']))
-                        : $group['courseTitle']); ?></p>
-                    <?php foreach (['lrmi:teaches' => 'teaches', 'lrmi:assesses' => 'assesses'] as $term => $key): ?>
-                    <p class="oer-align-line"><?php echo $escape(sprintf(
-                        '%s: %s',
-                        $termLabels[$term],
-                        $group[$key] ? implode(' · ', $group[$key]) : '—'
-                    )); ?></p>
-                    <?php endforeach; ?>
-                </div>
-                <?php endforeach; ?>
-                <?php if ($anchor['alignment']['axes']): ?>
-                <p class="oer-align-axes"><?php echo $escape(sprintf(
-                    '%s: %s',
-                    $termLabels['dcterms:relation'],
-                    implode(' · ', $anchor['alignment']['axes'])
-                )); ?></p>
-                <?php endif; ?>
                 <?php if ($anchor['alignment']['orphans']): ?>
                 <div class="oer-align-orphans">
-                    <h5><?php echo $escape($translate('Sin encajar')); ?></h5>
+                    <h5><?php echo $escape($translate('Sin encajar')); ?> · <?php echo count($anchor['alignment']['orphans']); ?></h5>
                     <?php foreach ($anchor['alignment']['orphans'] as $orphan): ?>
                     <p class="oer-align-orphan"><?php
                         $label = $termLabels[$orphan['term']] ?? $orphan['term'];
@@ -480,12 +470,59 @@ $recatalogAttr = $escape((string) json_encode(
                             : sprintf('%s: %s', $label, $orphan['title']));
                     ?></p>
                     <?php endforeach; ?>
+                    <?php // Ruling R1: the fix is a write, so it goes through the editor's review. ?>
+                    <button type="button" class="button oer-read-fix"><?php echo $escape($translate('Resolver en el editor')); ?></button>
+                </div>
+                <?php endif; ?>
+                <?php foreach ($anchor['alignment']['groups'] as $group): ?>
+                <section class="oer-read-course">
+                    <h5 class="oer-read-course-title"><?php echo $escape($group['courseTitle']); ?></h5>
+                    <?php foreach ($group['subjectGroups'] ?? [] as $subject): ?>
+                    <?php
+                    $name = '' === $subject['title']
+                        ? $translate('Otros')
+                        : preg_replace('/ · ' . preg_quote($group['courseTitle'], '/') . '$/u', '', $subject['title']);
+                    $leaves = array_merge(
+                        array_map(static fn (string $one): array => ['C', $one], $subject['assesses']),
+                        array_map(static fn (string $one): array => ['S', $one], $subject['teaches'])
+                    );
+                    ?>
+                    <div class="oer-read-subject">
+                        <div class="oer-read-subject-head">
+                            <span class="oer-read-subject-name"><?php echo $escape($name); ?></span>
+                            <span class="oer-read-counts"><?php echo $escape(sprintf('S %d · C %d', count($subject['teaches']), count($subject['assesses']))); ?></span>
+                        </div>
+                        <?php if ($leaves): ?>
+                        <p class="oer-read-codes">
+                            <?php foreach ($leaves as [$kind, $title]): ?>
+                            <span class="oer-read-code"><?php echo $escape($kind . ' ' . $split($title)[0]); ?></span>
+                            <?php endforeach; ?>
+                        </p>
+                        <details class="oer-read-texts">
+                            <summary><?php echo $escape($translate('Ver textos')); ?></summary>
+                            <ul>
+                                <?php foreach ($leaves as [$kind, $title]): ?>
+                                <?php [$code, $text] = $split($title); ?>
+                                <li><span class="oer-read-code"><?php echo $escape($kind . ' ' . $code); ?></span> <?php echo $escape($text); ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </details>
+                        <?php else: ?>
+                        <p class="oer-read-only"><?php echo $escape($translate('Solo la materia, sin saberes ni criterios')); ?></p>
+                        <?php endif; ?>
+                    </div>
+                    <?php endforeach; ?>
+                </section>
+                <?php endforeach; ?>
+                <?php if ($anchor['alignment']['axes']): ?>
+                <div class="oer-align-axes">
+                    <h5><?php echo $escape($termLabels['dcterms:relation']); ?></h5>
+                    <p><?php foreach ($anchor['alignment']['axes'] as $axis): ?><span class="oer-read-chip"><?php echo $escape($axis); ?></span> <?php endforeach; ?></p>
                 </div>
                 <?php endif; ?>
                 <?php endif; ?>
             </div>
             <div class="oer-anchor-slot" data-recatalog="<?php echo $recatalogAttr; ?>"></div>
-            <div class="oer-anchor-bar"></div>
         </section>
     </div>
 

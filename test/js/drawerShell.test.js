@@ -110,3 +110,11 @@ test('el selector tiene tres columnas y se apila en estrecho', () => {
 test('«Detener la propuesta» solo se ve mientras la IA trabaja', () => {
     assert.match(editorSheet, /\.oer-recatalog-ai:not\(:disabled\) \+ \.oer-recatalog-ai-cancel\s*\{[^}]*display:\s*none/);
 });
+
+test('el modo lectura agrupa curso → materia con códigos y «Ver textos» (2c)', () => {
+    ['oer-read-head', 'oer-read-course', 'oer-read-subject', 'oer-read-codes', 'oer-read-texts', 'oer-read-fix']
+        .forEach((cls) => assert.ok(partial.includes(cls), cls));
+    assert.ok(partial.indexOf('oer-align-orphans') < partial.indexOf('oer-read-course'), '«Sin encajar» first');
+    assert.match(partial, /\$translate\('Ver textos'\)/);
+    assert.match(partial, /\$translate\('Resolver en el editor'\)/);
+});
