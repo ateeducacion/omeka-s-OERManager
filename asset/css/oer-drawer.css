@@ -1,0 +1,16 @@
+/*
+ * The detail drawer's own look (TASK-090, ADR-0032, which extends ADR-0024
+ * from the alignment editor to the whole drawer). Scope: every rule hangs
+ * from #oer-detail-sidebar or .oer-align-editor; the master view and the
+ * batch sidebar keep ADR-0014 (oer-master-view.css).
+ */
+
+/* One width in every tab and mode (spec «Part 1»): the cataloguing editor's
+   width, so switching tab or opening the editor never makes the panel jump.
+   `max-width` keeps it inside a window narrower than 36rem. The core slides
+   the sidebar with `left`; oer-master-view.css pins `right: 0` when active,
+   so only the width is declared here. */
+#oer-detail-sidebar {
+    width: clamp(36rem, 76vw, 82rem);
+    max-width: 100vw;
+}

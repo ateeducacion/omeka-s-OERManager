@@ -25,6 +25,8 @@ $drawerDetailsUrl = $this->url('admin/oer-manager', ['action' => 'drawer-details
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-master-view.css', 'OERManager'));
 // ADR-0024: the alignment editor's own look (fonts load only when it renders).
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-alignment-editor.css', 'OERManager'));
+// TASK-090 / ADR-0032: the detail drawer's width, tokens and shell look.
+$this->headLink()->appendStylesheet($this->assetUrl('css/oer-drawer.css', 'OERManager'));
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-workflow-badge.css', 'OERManager'));
 // TASK-028: única entrada, módulos ES (asset/js/main.js).
 $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'module');
