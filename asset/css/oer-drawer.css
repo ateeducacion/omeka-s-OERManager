@@ -72,3 +72,167 @@
 #oer-detail-sidebar .button {
     box-shadow: none;
 }
+
+/* ---- Header: title, then thumbnail + meta on one compact row ---------- */
+
+/* The admin paints `.sidebar h3` as a grey band; the drawer's title reads as
+   the heading of a white header instead. */
+#oer-detail-sidebar .oer-panel-title {
+    margin: 0;
+    padding: 16px 24px 4px;
+    background: var(--ae-surface);
+    border: 0;
+    color: var(--ae-ink);
+    font-family: var(--ae-sans);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+#oer-detail-sidebar .oer-panel-header {
+    margin: 0;
+    padding: 8px 24px 16px;
+    gap: 16px;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-panel-thumb {
+    width: 48px;
+    height: 48px;
+    border-color: var(--ae-rule);
+    border-radius: 6px;
+}
+
+#oer-detail-sidebar .oer-panel-meta {
+    flex: 1;
+    gap: 4px 14px;
+    font-size: 13px;
+    color: var(--ae-muted);
+}
+
+#oer-detail-sidebar .oer-drawer-edit-link {
+    margin-left: auto;
+    color: var(--ae-accent-ink);
+}
+
+/* ---- Flow bar: state left, quiet actions, one primary at the end ------- */
+
+#oer-detail-sidebar .oer-panel-workflow {
+    margin: 0;
+    padding: 12px 24px;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-workflow-bar {
+    gap: 8px;
+}
+
+#oer-detail-sidebar .oer-workflow-state {
+    margin-right: auto;
+}
+
+/* The forms are flex items of the bar; the publish form goes last. */
+#oer-detail-sidebar .oer-workflow-bar > .oer-drawer-publish-form {
+    order: 2;
+}
+
+#oer-detail-sidebar .oer-dr-primary,
+#oer-detail-sidebar .oer-dr-quiet {
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-family: var(--ae-sans);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 36px;
+}
+
+#oer-detail-sidebar .oer-dr-primary {
+    background: var(--ae-accent);
+    border: 1px solid var(--ae-accent);
+    color: var(--ae-on-accent);
+}
+
+#oer-detail-sidebar .oer-dr-primary:hover {
+    background: var(--ae-added);
+    border-color: var(--ae-added);
+}
+
+#oer-detail-sidebar .oer-dr-quiet {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--ae-muted);
+}
+
+#oer-detail-sidebar .oer-dr-quiet:hover {
+    background: var(--ae-ground);
+    color: var(--ae-ink);
+}
+
+/* The toggle whose reason form is open keeps a visible boundary. */
+#oer-detail-sidebar .oer-dr-quiet[aria-expanded="true"] {
+    border-color: var(--ae-control);
+    color: var(--ae-ink);
+}
+
+#oer-detail-sidebar .oer-dr-primary:focus-visible,
+#oer-detail-sidebar .oer-dr-quiet:focus-visible {
+    outline: 3px solid var(--ae-accent);
+    outline-offset: 2px;
+}
+
+/* ---- Tabs: underline and counts, as the editor's tabs ------------------ */
+
+#oer-detail-sidebar .oer-panel-tabs {
+    margin: 0;
+    padding: 0 24px;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-panel-tabs ul {
+    display: flex;
+    gap: 24px;
+    border: 0;
+}
+
+#oer-detail-sidebar .oer-panel-tabs li,
+#oer-detail-sidebar .oer-panel-tabs li.active {
+    margin: 0;
+    background: none;
+    border: 0;
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 12px 4px 9px;
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    color: var(--ae-muted);
+    font-family: var(--ae-sans);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"][aria-selected="true"] {
+    color: var(--ae-ink);
+    border-bottom-color: var(--ae-accent);
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"]:focus-visible {
+    outline: 3px solid var(--ae-accent);
+    outline-offset: 2px;
+}
+
+#oer-detail-sidebar .oer-panel-tabpanel {
+    padding: 20px 24px;
+}

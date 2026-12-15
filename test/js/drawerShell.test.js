@@ -60,3 +60,20 @@ test('cada regla del drawer cuelga de su raíz', () => {
     selectors.forEach((group) => group.split(',').map((s) => s.trim()).forEach((s) =>
         assert.match(s, /^(#oer-detail-sidebar|\.oer-align-editor)/, s)));
 });
+
+const partial = read('view/oer-manager/admin/index/drawer-details.phtml');
+
+test('«Confirmar y publicar» es la única acción principal de la barra de flujo', () => {
+    assert.match(partial, /<button type="submit" class="button oer-dr-primary"><\?php echo \$escape\(\$translate\('Confirmar y publicar'\)\)/);
+    assert.match(partial, /class="button oer-dr-quiet oer-workflow-reason-toggle"/);
+    assert.match(partial, /<button type="submit" class="button oer-dr-quiet"><\?php echo \$escape\(\$translate\('Reabrir'\)\)/);
+    assert.equal((partial.match(/oer-dr-primary/g) || []).length, 1, 'one primary action');
+});
+
+test('un desplegable de motivo abierto se distingue', () => {
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-dr-quiet\[aria-expanded="true"\]\s*\{/);
+});
+
+test('las pestañas del drawer subrayan la activa con el acento', () => {
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-panel-tabs \[role="tab"\]\[aria-selected="true"\]\s*\{[^}]*border-bottom-color:\s*var\(--ae-accent\)/);
+});
