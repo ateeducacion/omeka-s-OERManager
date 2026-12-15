@@ -254,6 +254,12 @@ export function rows(governance) {
     });
 }
 
+/** TASK-090 part 3, ruling R2: the field the seal's button opens, or null. */
+export function sealFixTerm(governance) {
+    const missing = new Set(rows(governance).filter((row) => row.missing).map((row) => row.term));
+    return [TERMS.LICENCE, TERMS.CREATOR, TERMS.RIGHTS_HOLDER].find((term) => missing.has(term)) || null;
+}
+
 /** TASK-085: the seal's value, as stored (ReaSeal::LABEL). Data, not a UI string: never translated. */
 export const SEAL_LABEL = 'Recurso educativo abierto';
 

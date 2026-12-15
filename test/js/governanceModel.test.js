@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildPayload, validate, licenceState, rows, sealLine, SEAL_LABEL } from '../../asset/js/core/governanceModel.js';
+import { buildPayload, validate, licenceState, rows, sealLine, SEAL_LABEL, sealFixTerm, TERMS } from '../../asset/js/core/governanceModel.js';
 
 // The four tests below are verbatim from the task-10 brief: they pin the wire
 // shape the governance-apply endpoint (built in an earlier task) already
@@ -188,4 +188,11 @@ test('sealLine translates every UI piece but never the seal itself', () => {
   const upper = (text) => text.toUpperCase();
   assert.equal(sealLine({ state: 'granted' }, upper).text, SEAL_LABEL);
   assert.equal(sealLine({ state: 'not_granted', reasons: ['falta x'] }, upper).text, 'SIN SELLO: FALTA X');
+});
+
+test('el sello abre el primer campo que le falta', () => {
+    assert.equal(sealFixTerm({ values: {} }), TERMS.LICENCE);
+    assert.equal(sealFixTerm({ values: { [TERMS.LICENCE]: [{ uri: 'x' }] } }), TERMS.CREATOR);
+    assert.equal(sealFixTerm({ values: { [TERMS.LICENCE]: [{ uri: 'x' }], [TERMS.CREATOR]: [{ value: 'A' }] } }), TERMS.RIGHTS_HOLDER);
+    assert.equal(sealFixTerm({ values: { [TERMS.LICENCE]: [{ uri: 'x' }], [TERMS.CREATOR]: [{ value: 'A' }], [TERMS.RIGHTS_HOLDER]: [{ value: 'G' }] } }), null);
 });
