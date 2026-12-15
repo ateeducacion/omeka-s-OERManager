@@ -279,7 +279,8 @@ Source: `edition/lomloe.js` and `edition/lomloe.css` of the iDevice.
 ## Prototype gate
 
 - **Before any implementation,** a navigable prototype is published as a claude.ai artifact for the
-  owner to approve, as with B8. It shows:
+  owner to approve, as with B8: <https://claude.ai/artifact/Qhq4aK1dFmQ5VAT88bUfwD> (version 2,
+  2026-12-15). It shows:
   - the shell at the single width;
   - Curriculum in read and edit mode, including «Seleccionados» and the competence cards;
   - Governance with one field open;
