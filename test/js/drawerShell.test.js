@@ -146,3 +146,15 @@ test('los códigos siguen el orden de «S n · C n» y el nombre nunca es null (
     assert.ok(partial.indexOf("['S', $one], $subject['teaches']") < partial.indexOf("['C', $one], $subject['assesses']"));
     assert.match(partial, /\$subject\['title'\]\) \?\? \$subject\['title'\]/);
 });
+
+/** TASK-090 part 3: a pencil per governance field, no tab-wide «Editar». */
+test('cada campo de gobernanza tiene su lápiz y no queda el «Editar» general', () => {
+    assert.match(partial, /class="oer-gov-row" data-term=/);
+    assert.match(partial, /class="oer-gov-pen" data-term=/);
+    assert.ok(!partial.includes('oer-governance-edit'), 'no tab-wide edit button');
+    const gov = read('asset/js/ui/governance.js');
+    assert.match(gov, /oer-gov-pen/);
+    assert.match(gov, /function buildForm\(governance, onlyTerm\)/);
+    assert.match(gov, /'Escape' === event\.key/);
+    assert.match(gov, /oer-seal-fix/);
+});

@@ -626,7 +626,25 @@ $recatalogAttr = $escape((string) json_encode(
         data-governance="<?php echo $governanceData; ?>"
         <?php endif; ?>
     >
-        <dl>
+        <?php
+        // TASK-090 part 3: one row per field, each with its own pencil
+        // (governance.js opens that field alone). No pencil without canEdit.
+        $govPen = static function (string $term) use ($escape, $translate, $termLabels, $governance): string {
+            if (empty($governance['canEdit'])) {
+                return '';
+            }
+            return sprintf(
+                '<button type="button" class="oer-gov-pen" data-term="%1$s" aria-label="%2$s" title="%2$s">'
+                . '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+                . ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/>'
+                . '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>',
+                $escape($term),
+                $escape($translate('Editar') . ' ' . mb_strtolower((string) $termLabels[$term]))
+            );
+        };
+        ?>
+        <dl class="oer-gov-rows">
+            <div class="oer-gov-row" data-term="<?php echo $escape(GovernanceFields::LICENCE); ?>">
             <dt><?php echo $escape($termLabels[GovernanceFields::LICENCE]); ?></dt>
             <dd>
                 <?php if ('' === $licenceText): ?>
@@ -643,9 +661,12 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php endif; ?>
                 <?php endif; ?>
             </dd>
+            <?php echo $govPen(GovernanceFields::LICENCE); ?>
+            </div>
 
             <?php foreach ($simpleGovernanceTerms as $term): ?>
             <?php $text = $governanceFieldText($govValues[$term] ?? []); ?>
+            <div class="oer-gov-row" data-term="<?php echo $escape($term); ?>">
             <dt><?php echo $escape($termLabels[$term]); ?></dt>
             <dd>
                 <?php if ('' === $text): ?>
@@ -654,6 +675,8 @@ $recatalogAttr = $escape((string) json_encode(
                 <span class="oer-value"><?php echo $escape($text); ?></span>
                 <?php endif; ?>
             </dd>
+            <?php echo $govPen($term); ?>
+            </div>
             <?php endforeach; ?>
         </dl>
 
@@ -682,16 +705,7 @@ $recatalogAttr = $escape((string) json_encode(
         <p class="oer-governance-notice"><?php echo $escape($translate($notice)); ?></p>
         <?php endforeach; ?>
 
-        <?php // Only hides the button; governanceApplyAction checks the permission again (I2). ?>
-        <?php if (!empty($governance['canEdit'])): ?>
-        <button
-            type="button"
-            class="button oer-governance-edit"
-            data-item-id="<?php echo (int) $identity['id']; ?>"
-        >
-            <?php echo $escape($translate('Editar')); // @translate ?>
-        </button>
-        <?php endif; ?>
+        <?php // The pencils only show; governanceApplyAction checks the permission again (I2). ?>
         <?php // Filled by governance.js from `data-governance` above; empty in read mode. ?>
         <div class="oer-governance-form"></div>
     </section>
