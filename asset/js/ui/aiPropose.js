@@ -255,6 +255,8 @@ export function prefillStoredProposal(config, $panel, $bar, itemId, aiProposal) 
         .text(proposalNotice(aiProposal, (text) => Omeka.jsTranslate(text)));
     const $discard = $('<button>').attr('type', 'button').addClass('button oer-ai-stored-discard')
         .text(Omeka.jsTranslate('Descartar propuesta'));
+    const $review = $('<button>').attr('type', 'button').addClass('button oer-ai-stored-review')
+        .text(Omeka.jsTranslate('Revisar en el editor'));
     const failed = () => {
         $notice.text(Omeka.jsTranslate('No se pudo descartar la propuesta.'));
         $discard.prop('disabled', false);
@@ -272,7 +274,7 @@ export function prefillStoredProposal(config, $panel, $bar, itemId, aiProposal) 
             })
             .fail(failed);
     });
-    const $box = $('<div>').addClass('oer-ai-stored-box').append($notice, $discard);
+    const $box = $('<div>').addClass('oer-ai-stored-box').append($notice, $discard, $review);
     const $declared = buildDeclaredNote(aiProposal.declared);
     if ($declared) {
         $box.append($declared);

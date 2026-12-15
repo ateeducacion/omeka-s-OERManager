@@ -118,3 +118,12 @@ test('el modo lectura agrupa curso → materia con códigos y «Ver textos» (2c
     assert.match(partial, /\$translate\('Ver textos'\)/);
     assert.match(partial, /\$translate\('Resolver en el editor'\)/);
 });
+
+test('la franja de la IA lleva «Revisar en el editor» y el modo lectura su estilo (2c)', () => {
+    const ai = read('asset/js/ui/aiPropose.js');
+    const rec = read('asset/js/ui/recatalog.js');
+    assert.match(ai, /oer-ai-stored-review/);
+    assert.match(rec, /\.oer-read-fix, \.oer-ai-stored-review/);
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-area-alignment\[data-mode="read"\] \.oer-read-subject\s*\{/);
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-area-alignment\[data-mode="edit"\] \.oer-read-title\s*\{[^}]*display:\s*none/);
+});

@@ -158,6 +158,11 @@ export function refusalText(response, fallback) {
 }
 
 export function initRecatalog(config) {
+    // TASK-090 part 2c: the read mode's ways into the editor.
+    $(document).on('click', '.oer-read-fix, .oer-ai-stored-review', function () {
+        $(this).closest('.oer-area-alignment').find('.oer-anchor-edit').trigger('click');
+    });
+
     document.addEventListener(ANCHOR_SLOT, (event) => {
         const { itemId, recatalog, slot, bar } = event.detail;
         // TASK-035: el servidor decide por REA y usuario (RecatalogRule) y lo
