@@ -158,3 +158,26 @@ test('cada campo de gobernanza tiene su lápiz y no queda el «Editar» general'
     assert.match(gov, /'Escape' === event\.key/);
     assert.match(gov, /oer-seal-fix/);
 });
+
+test('abrir un campo de gobernanza no oculta las filas (parte 3)', () => {
+    assert.ok(!/\.oer-area-governance\[data-mode="edit"\] dl/.test(masterCss), 'the old form-swap rule is gone');
+});
+
+test('Esc en un campo de gobernanza no cierra el drawer (parte 3)', () => {
+    const gov = read('asset/js/ui/governance.js');
+    assert.match(gov, /'Escape' === event\.key\) \{\s*event\.preventDefault\(\);\s*event\.stopPropagation\(\);/);
+});
+
+test('el lápiz va dentro del dd y los textos nuevos están registrados (revisión parte 3)', () => {
+    assert.ok(!/<\/dd>\s*<\?php echo \$govPen/.test(partial), 'pen inside dd in the phtml');
+    const gov = read('asset/js/ui/governance.js');
+    assert.match(gov, /dd\.appendChild\(buildPen\(/);
+    const config = read('config/module.config.php');
+    ["'Completar'", "'Editar'", "'Resolver en el editor'", "'Revisar en el editor'"].forEach((s) => assert.ok(config.includes(s), s));
+    assert.ok(!partial.includes('<div class="oer-governance-form"></div>'), 'dead slot removed');
+});
+
+test('la fila abierta no repite la etiqueta ni deja el lápiz suelto (parte 3)', () => {
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-gov-row \.oer-governance-field > label\s*\{[^}]*clip/);
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-gov-row\[data-editing="true"\] \.oer-gov-pen\s*\{[^}]*display:\s*none/);
+});

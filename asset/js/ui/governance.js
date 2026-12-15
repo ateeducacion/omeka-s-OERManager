@@ -297,10 +297,10 @@ function renderReadRows(section, governanceAnswer) {
             warn.textContent = Omeka.jsTranslate('No está en la lista de licencias aprobadas');
             dd.appendChild(warn);
         }
-        wrap.appendChild(dd);
         if (editable) {
-            wrap.appendChild(buildPen(row.term, row.label));
+            dd.appendChild(buildPen(row.term, row.label));
         }
+        wrap.appendChild(dd);
         dl.appendChild(wrap);
     });
 }
@@ -575,8 +575,10 @@ function mountSection(section) {
     $(section).on('click', '.oer-governance-save', submit);
     // Esc cancels the open field (review focus 2).
     $(section).on('keydown', '.oer-governance-edit-form', (event) => {
+        // Only the field closes, not the drawer behind it (drawer.js listens on document).
         if ('Escape' === event.key) {
             event.preventDefault();
+            event.stopPropagation();
             closeForm();
         }
     });

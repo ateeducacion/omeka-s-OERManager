@@ -451,7 +451,7 @@
 
 #oer-detail-sidebar .oer-gov-row {
     display: grid;
-    grid-template-columns: 200px minmax(0, 1fr) 44px;
+    grid-template-columns: 200px minmax(0, 1fr);
     align-items: center;
     gap: 16px;
     padding: 12px 0;
@@ -464,7 +464,12 @@
     font: 600 14px/1.3 var(--ae-sans);
 }
 
+/* The pencil lives in the dd (valid dl content), pushed to the row's end. */
 #oer-detail-sidebar .oer-gov-row dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
     margin: 0;
     font: 400 15px/1.4 var(--ae-sans);
 }
@@ -481,6 +486,7 @@
 }
 
 #oer-detail-sidebar .oer-gov-pen {
+    margin-left: auto;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -513,6 +519,8 @@
 }
 
 #oer-detail-sidebar .oer-gov-row .oer-governance-edit-form {
+    flex: 1 1 100%;
+    order: -1;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -580,4 +588,19 @@
     border-top: 1px solid var(--ae-rule);
     color: var(--ae-muted);
     font-size: 12.5px;
+}
+
+/* The row's dt already names the open field: its own label stays for screen
+   readers only, and the open row's pencil steps aside until it closes. */
+#oer-detail-sidebar .oer-gov-row .oer-governance-field > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] .oer-gov-pen {
+    display: none;
 }

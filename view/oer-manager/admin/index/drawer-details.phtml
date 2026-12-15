@@ -660,8 +660,8 @@ $recatalogAttr = $escape((string) json_encode(
                 </span>
                 <?php endif; ?>
                 <?php endif; ?>
+                <?php echo $govPen(GovernanceFields::LICENCE); ?>
             </dd>
-            <?php echo $govPen(GovernanceFields::LICENCE); ?>
             </div>
 
             <?php foreach ($simpleGovernanceTerms as $term): ?>
@@ -674,8 +674,8 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php else: ?>
                 <span class="oer-value"><?php echo $escape($text); ?></span>
                 <?php endif; ?>
+                <?php echo $govPen($term); ?>
             </dd>
-            <?php echo $govPen($term); ?>
             </div>
             <?php endforeach; ?>
         </dl>
@@ -706,8 +706,6 @@ $recatalogAttr = $escape((string) json_encode(
         <?php endforeach; ?>
 
         <?php // The pencils only show; governanceApplyAction checks the permission again (I2). ?>
-        <?php // Filled by governance.js from `data-governance` above; empty in read mode. ?>
-        <div class="oer-governance-form"></div>
     </section>
     </div>
 
