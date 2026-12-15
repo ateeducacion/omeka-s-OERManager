@@ -1,0 +1,252 @@
+/*
+ * The detail drawer's own look (TASK-090, ADR-0032, which extends ADR-0024
+ * from the alignment editor to the whole drawer). Scope: every rule hangs
+ * from #oer-detail-sidebar or .oer-align-editor; the master view and the
+ * batch sidebar keep ADR-0014 (oer-master-view.css).
+ */
+
+/* One width in every tab and mode (spec «Part 1»): the cataloguing editor's
+   width, so switching tab or opening the editor never makes the panel jump.
+   `max-width` keeps it inside a window narrower than 36rem. The core slides
+   the sidebar with `left`; oer-master-view.css pins `right: 0` when active,
+   so only the width is declared here. */
+#oer-detail-sidebar {
+    width: clamp(36rem, 76vw, 82rem);
+    max-width: 100vw;
+}
+
+@font-face {
+    font-family: "OER Public Sans";
+    src: url("../fonts/public-sans-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "OER Plex Mono";
+    src: url("../fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* ADR-0024 point 3, extended by ADR-0032: declared once, measured by
+   test/js/editorContrast.test.js. The editor keeps the same names. */
+#oer-detail-sidebar,
+.oer-align-editor {
+    --ae-ground: #F4F6F8;
+    --ae-surface: #FFFFFF;
+    --ae-ink: #18212F;
+    --ae-muted: #5B6474;
+    --ae-rule: #DCE1E8;
+    --ae-control: #7C8695;
+    --ae-accent: #0B6B5E;
+    --ae-accent-ink: #0B6B5E;
+    --ae-accent-soft: #E3F2EF;
+    --ae-on-accent: #FFFFFF;
+    --ae-ai: #4A3196;
+    --ae-ai-soft: #EEE9FB;
+    --ae-ai-line: #CFC4F2;
+    --ae-unfit: #7A3A00;
+    --ae-unfit-soft: #FDF0E1;
+    --ae-added: #08493F;
+    --ae-added-soft: #E3F2EF;
+    --ae-removed: #8A2222;
+    --ae-removed-soft: #FBE9E9;
+    --ae-danger: #A12C2C;
+    --ae-sans: "OER Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ae-mono: "OER Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+/* The drawer's ground and type. The admin gives every `button` a shadow and
+   styles bare header/footer (editorMarkup.test.js); the drawer resets the
+   shadow under its own root. */
+#oer-detail-sidebar {
+    background: var(--ae-ground);
+    color: var(--ae-ink);
+    font-family: var(--ae-sans);
+}
+
+/* `:where()` keeps this at the admin's own specificity (0,1,0), so it only
+   cancels the admin's default shadow: the module's rules that draw a control
+   boundary with an inset shadow (.oer-align-editor .button and others) win. */
+:where(#oer-detail-sidebar) :is(button, .button) {
+    box-shadow: none;
+}
+
+/* ---- Header: title, then thumbnail + meta on one compact row ---------- */
+
+/* The admin paints `.sidebar h3` as a grey band; the drawer's title reads as
+   the heading of a white header instead. */
+/* The header rows run edge to edge over the sidebar's 12px padding. */
+#oer-detail-sidebar .oer-panel-title {
+    margin: 0 -12px;
+    padding: 16px 24px 4px;
+    background: var(--ae-surface);
+    border: 0;
+    color: var(--ae-ink);
+    font-family: var(--ae-sans);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* The admin draws `.sidebar h3::after` as a grey band behind the title. */
+#oer-detail-sidebar .oer-panel-title::after {
+    content: none;
+}
+
+#oer-detail-sidebar .oer-panel-header {
+    margin: 0 -12px;
+    padding: 8px 24px 16px;
+    gap: 16px;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-panel-thumb {
+    width: 48px;
+    height: 48px;
+    border-color: var(--ae-rule);
+    border-radius: 6px;
+}
+
+#oer-detail-sidebar .oer-panel-meta {
+    flex: 1;
+    gap: 4px 14px;
+    font-size: 13px;
+    color: var(--ae-muted);
+}
+
+#oer-detail-sidebar .oer-drawer-edit-link {
+    margin-left: auto;
+    color: var(--ae-accent-ink);
+}
+
+/* ---- Flow bar: state left, quiet actions, one primary at the end ------- */
+
+#oer-detail-sidebar .oer-panel-workflow {
+    margin: 0 -12px;
+    padding: 12px 24px;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-workflow-bar {
+    gap: 8px;
+}
+
+#oer-detail-sidebar .oer-workflow-state {
+    margin-right: auto;
+}
+
+#oer-detail-sidebar .oer-dr-primary,
+#oer-detail-sidebar .oer-dr-quiet {
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-family: var(--ae-sans);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 36px;
+}
+
+#oer-detail-sidebar .oer-dr-primary {
+    background: var(--ae-accent);
+    border: 1px solid var(--ae-accent);
+    color: var(--ae-on-accent);
+}
+
+#oer-detail-sidebar .oer-dr-primary:hover {
+    background: var(--ae-added);
+    border-color: var(--ae-added);
+}
+
+#oer-detail-sidebar .oer-dr-quiet {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--ae-muted);
+}
+
+#oer-detail-sidebar .oer-dr-quiet:hover {
+    background: var(--ae-ground);
+    color: var(--ae-ink);
+}
+
+/* The toggle whose reason form is open keeps a visible boundary. */
+#oer-detail-sidebar .oer-dr-quiet[aria-expanded="true"] {
+    border-color: var(--ae-control);
+    color: var(--ae-ink);
+}
+
+#oer-detail-sidebar .oer-dr-primary:focus-visible,
+#oer-detail-sidebar .oer-dr-quiet:focus-visible {
+    outline: 3px solid var(--ae-accent);
+    outline-offset: 2px;
+}
+
+/* ---- Tabs: underline and counts, as the editor's tabs ------------------ */
+
+#oer-detail-sidebar .oer-panel-tabs {
+    height: auto;
+    margin: 0 -12px;
+    padding: 0 24px;
+    border-top: 0;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+/* The admin's `.section-nav::before` draws a double hairline under the tabs. */
+#oer-detail-sidebar .oer-panel-tabs::before {
+    content: none;
+}
+
+#oer-detail-sidebar .oer-panel-tabs ul {
+    display: flex;
+    gap: 24px;
+    border: 0;
+}
+
+#oer-detail-sidebar .oer-panel-tabs li,
+#oer-detail-sidebar .oer-panel-tabs li.active {
+    margin: 0;
+    background: none;
+    border: 0;
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    float: none;
+    height: auto;
+    margin: 0;
+    padding: 12px 4px 9px;
+    line-height: 1.3;
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    color: var(--ae-muted);
+    font-family: var(--ae-sans);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"][aria-selected="true"] {
+    color: var(--ae-ink);
+    border-bottom-color: var(--ae-accent);
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"]:focus-visible {
+    outline: 3px solid var(--ae-accent);
+    outline-offset: 2px;
+}
+
+#oer-detail-sidebar .oer-panel-tabpanel {
+    padding: 20px 24px;
+}
