@@ -98,3 +98,15 @@ test('el orden del teclado coincide con el visual en la barra de flujo (revisió
     assert.ok(partial.indexOf('oer-drawer-publish-form') > partial.indexOf('oer-workflow-reason-toggle'),
         'the publish form comes after the reason toggles in the markup');
 });
+
+const editorSheet = read('asset/css/oer-alignment-editor.css');
+
+test('el selector tiene tres columnas y se apila en estrecho', () => {
+    assert.match(editorSheet, /\.oer-align-editor \.oer-ae-columns\s*\{[^}]*grid-template-columns:\s*236px minmax\(0, 1fr\) 300px/);
+    assert.match(editorSheet, /@container \(max-width: 900px\)\s*\{[\s\S]*?\.oer-align-editor \.oer-ae-columns\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/);
+});
+
+/** R1: «Detener la propuesta» only while a proposal runs. */
+test('«Detener la propuesta» solo se ve mientras la IA trabaja', () => {
+    assert.match(editorSheet, /\.oer-recatalog-ai:not\(:disabled\) \+ \.oer-recatalog-ai-cancel\s*\{[^}]*display:\s*none/);
+});
