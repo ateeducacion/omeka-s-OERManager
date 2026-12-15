@@ -322,18 +322,6 @@ $recatalogAttr = $escape((string) json_encode(
                 <span class="oer-workflow-draft"><?php echo $escape($translate('Borrador')); ?></span>
                 <?php endif; ?>
             </span>
-            <?php if ($canPublish): ?>
-            <?php
-            // «Confirmar y publicar» (ADR-0023 §3): workflowDrawer.js añade la
-            // re-catalogación pendiente del editor abierto, si la hay; el
-            // servidor la escribe primero y no publica si falla.
-            ?>
-            <form method="post" action="<?php echo $escape($publishUrl); ?>" class="oer-workflow-form oer-drawer-workflow-form oer-drawer-publish-form">
-                <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
-                <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
-                <button type="submit" class="button oer-dr-primary"><?php echo $escape($translate('Confirmar y publicar')); ?></button>
-            </form>
-            <?php endif; ?>
             <?php if ($canReopen): ?>
             <form method="post" action="<?php echo $escape($reopenUrl); ?>" class="oer-workflow-form oer-drawer-workflow-form">
                 <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
@@ -347,6 +335,20 @@ $recatalogAttr = $escape((string) json_encode(
                     aria-controls="oer-workflow-reason-<?php echo $escape($key); ?>"><?php echo $escape($toggle); ?></button>
             <?php endif; ?>
             <?php endforeach; ?>
+            <?php if ($canPublish): ?>
+            <?php
+            // TASK-090: last in the markup as on screen, so the Tab order
+            // matches the visual order (WCAG 2.4.3).
+            // «Confirmar y publicar» (ADR-0023 §3): workflowDrawer.js añade la
+            // re-catalogación pendiente del editor abierto, si la hay; el
+            // servidor la escribe primero y no publica si falla.
+            ?>
+            <form method="post" action="<?php echo $escape($publishUrl); ?>" class="oer-workflow-form oer-drawer-workflow-form oer-drawer-publish-form">
+                <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
+                <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
+                <button type="submit" class="button oer-dr-primary"><?php echo $escape($translate('Confirmar y publicar')); ?></button>
+            </form>
+            <?php endif; ?>
         </div>
         <?php foreach ($reasonActions as $key => [$show, $url, , $reasonLabel, $submit, $terms]): ?>
         <?php if ($show): ?>

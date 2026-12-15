@@ -57,8 +57,8 @@ test('cada regla del drawer cuelga de su raíz', () => {
         .replace(/@font-face\s*\{[^}]*\}/g, '')
         .match(/(^|\})\s*([^{}@]+)\{/g)
         .map((s) => s.replace(/^\}?\s*/, '').replace(/\{$/, '').trim());
-    selectors.forEach((group) => group.split(',').map((s) => s.trim()).forEach((s) =>
-        assert.match(s, /^(#oer-detail-sidebar|\.oer-align-editor)/, s)));
+    selectors.forEach((group) => group.split(/,(?![^(]*\))/).map((s) => s.trim()).forEach((s) =>
+        assert.match(s, /^(#oer-detail-sidebar|\.oer-align-editor|:where\(#oer-detail-sidebar\))/, s)));
 });
 
 const partial = read('view/oer-manager/admin/index/drawer-details.phtml');
@@ -76,4 +76,25 @@ test('un desplegable de motivo abierto se distingue', () => {
 
 test('las pestañas del drawer subrayan la activa con el acento', () => {
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-panel-tabs \[role="tab"\]\[aria-selected="true"\]\s*\{[^}]*border-bottom-color:\s*var\(--ae-accent\)/);
+});
+
+test('el reset de botones no gana a los contornos del editor (revisión final I1)', () => {
+    assert.ok(!/#oer-detail-sidebar button,\s*\n#oer-detail-sidebar \.button\s*\{/.test(drawerCss), 'no id-specificity button reset');
+    assert.match(drawerCss, /:where\(#oer-detail-sidebar\) :is\(button, \.button\)\s*\{[^}]*box-shadow:\s*none/);
+});
+
+test('la cabecera es blanca de borde a borde, sin la banda gris del admin (revisión final I2)', () => {
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-panel-title::after\s*\{[^}]*content:\s*none/);
+    ['.oer-panel-title', '.oer-panel-header', '.oer-panel-workflow', '.oer-panel-tabs'].forEach((sel) =>
+        assert.match(drawerCss, new RegExp(`#oer-detail-sidebar \\${sel}\\s*\\{[^}]*margin:\\s*0 -12px`), sel));
+});
+
+test('las pestañas no heredan la doble raya del .section-nav del admin (revisión final M1)', () => {
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-panel-tabs::before\s*\{[^}]*content:\s*none/);
+});
+
+test('el orden del teclado coincide con el visual en la barra de flujo (revisión final M2)', () => {
+    assert.ok(!/order:\s*2/.test(drawerCss), 'no CSS reordering');
+    assert.ok(partial.indexOf('oer-drawer-publish-form') > partial.indexOf('oer-workflow-reason-toggle'),
+        'the publish form comes after the reason toggles in the markup');
 });
