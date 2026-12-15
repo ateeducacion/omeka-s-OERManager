@@ -929,6 +929,10 @@ return [
     // (NFR-005). TASK-064 slice 4 registers the knowledge/criteria tree's;
     // `// @translate` puts them in the template for the catalogues.
     'js_translate_strings' => [
+        'Editar', // @translate
+        'Completar', // @translate
+        'Resolver en el editor', // @translate
+        'Revisar en el editor', // @translate
         'Elige primero la asignatura (materia en curso) para ver sus saberes y criterios.', // @translate
         'La asignatura elegida no es una materia en curso del currículo.', // @translate
         'Alguna asignatura elegida no es una materia en curso del currículo y no tiene árbol.', // @translate

@@ -436,3 +436,171 @@
     color: var(--ae-ink);
     font: 500 13px/1.2 var(--ae-sans);
 }
+
+/* ---- TASK-090 part 3: Governance field by field ------------------------ */
+
+#oer-detail-sidebar .oer-area-governance {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+#oer-detail-sidebar .oer-gov-rows {
+    margin: 0;
+}
+
+#oer-detail-sidebar .oer-gov-row {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-gov-row dt {
+    margin: 0;
+    color: var(--ae-muted);
+    font: 600 14px/1.3 var(--ae-sans);
+}
+
+/* The pencil lives in the dd (valid dl content), pushed to the row's end. */
+#oer-detail-sidebar .oer-gov-row dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font: 400 15px/1.4 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-value-missing {
+    color: var(--ae-muted);
+    font-style: italic;
+}
+
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] dd > .oer-value,
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] dd > .oer-value-missing,
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] dd > .oer-governance-warning {
+    display: none;
+}
+
+#oer-detail-sidebar .oer-gov-pen {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ae-accent-ink);
+    cursor: pointer;
+}
+
+#oer-detail-sidebar .oer-gov-pen:hover {
+    border-color: var(--ae-accent);
+    background: var(--ae-accent-soft);
+}
+
+#oer-detail-sidebar .oer-gov-pen:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background: transparent;
+    border-color: transparent;
+}
+
+#oer-detail-sidebar .oer-gov-pen:focus-visible,
+#oer-detail-sidebar .oer-seal-fix:focus-visible {
+    outline: 3px solid var(--ae-accent);
+    outline-offset: 2px;
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-governance-edit-form {
+    flex: 1 1 100%;
+    order: -1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-governance-form-actions {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-governance-save {
+    background: var(--ae-accent);
+    border: 1px solid var(--ae-accent);
+    border-radius: 6px;
+    color: var(--ae-on-accent);
+    font: 600 14px/1 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-governance-cancel {
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ae-muted);
+    font: 600 14px/1 var(--ae-sans);
+    cursor: pointer;
+}
+
+#oer-detail-sidebar .oer-seal {
+    order: -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--ae-unfit);
+    border-radius: 8px;
+    background: var(--ae-unfit-soft);
+}
+
+#oer-detail-sidebar .oer-seal[data-state="granted"] {
+    border-color: var(--ae-accent);
+    background: var(--ae-accent-soft);
+}
+
+#oer-detail-sidebar .oer-seal-label {
+    font-weight: 700;
+}
+
+#oer-detail-sidebar .oer-seal-fix {
+    margin-left: auto;
+    border-radius: 6px;
+    background: var(--ae-surface);
+    box-shadow: 0 0 0 1px var(--ae-unfit) inset;
+    color: var(--ae-unfit);
+}
+
+#oer-detail-sidebar .oer-governance-notice {
+    order: 10;
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--ae-rule);
+    color: var(--ae-muted);
+    font-size: 12.5px;
+}
+
+/* The row's dt already names the open field: its own label stays for screen
+   readers only, and the open row's pencil steps aside until it closes. */
+#oer-detail-sidebar .oer-gov-row .oer-governance-field > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] .oer-gov-pen {
+    display: none;
+}

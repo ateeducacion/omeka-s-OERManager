@@ -683,11 +683,7 @@
    `.oer-governance-form-error` reuse `--oer-bad`, the same token
    `.oer-workflow-error` already uses for the sibling reject/publish forms.
    ========================================================================== */
-.oer-area-governance[data-mode="edit"] dl,
-.oer-area-governance[data-mode="edit"] .oer-governance-edit,
-.oer-area-governance[data-mode="read"] .oer-governance-form {
-    display: none;
-}
+/* TASK-090 part 3: a governance field opens inside its own row (oer-drawer.css). */
 
 .oer-governance-field {
     margin-bottom: 0.9em;
