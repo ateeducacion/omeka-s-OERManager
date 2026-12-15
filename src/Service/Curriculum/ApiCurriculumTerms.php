@@ -126,7 +126,10 @@ class ApiCurriculumTerms implements CurriculumTerms
                         'parentId' => $selectable ? CurModel::refId($item, $shape['parent']) : 0,
                         'notation' => CurModel::notation($item),
                         'title' => CurModel::label($item),
-                        'definition' => CurModel::definition($item),
+                        // TASK-090: a criteria block reads as its competence.
+                        'definition' => !$selectable && CurModel::BLOQUE_COMPETENCIAL === $class
+                            ? CurModel::blockDescription($item)
+                            : CurModel::definition($item),
                         'selectable' => $selectable,
                     ];
                 }
