@@ -424,3 +424,15 @@
     margin: 0;
     color: var(--ae-muted);
 }
+
+/* «Deshacer la última re-catalogación»: a quiet action beside «Re-catalogar». */
+#oer-detail-sidebar .oer-recatalog-undo-btn {
+    min-height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--ae-surface);
+    box-shadow: 0 0 0 1px var(--ae-control) inset;
+    color: var(--ae-ink);
+    font: 500 13px/1.2 var(--ae-sans);
+}

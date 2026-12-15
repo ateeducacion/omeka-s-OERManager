@@ -127,3 +127,7 @@ test('la franja de la IA lleva «Revisar en el editor» y el modo lectura su est
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-area-alignment\[data-mode="read"\] \.oer-read-subject\s*\{/);
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-area-alignment\[data-mode="edit"\] \.oer-read-title\s*\{[^}]*display:\s*none/);
 });
+
+test('«Deshacer» en la vista de lectura es discreto, no un bloque gris (2c)', () => {
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-recatalog-undo-btn\s*\{[^}]*background:\s*var\(--ae-surface\)/);
+});
