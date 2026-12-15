@@ -471,7 +471,9 @@ $recatalogAttr = $escape((string) json_encode(
                     ?></p>
                     <?php endforeach; ?>
                     <?php // Ruling R1: the fix is a write, so it goes through the editor's review. ?>
+                    <?php if (!empty($recatalogData['allowed'])): ?>
                     <button type="button" class="button oer-read-fix"><?php echo $escape($translate('Resolver en el editor')); ?></button>
+                    <?php endif; ?>
                 </div>
                 <?php endif; ?>
                 <?php foreach ($anchor['alignment']['groups'] as $group): ?>
@@ -481,10 +483,10 @@ $recatalogAttr = $escape((string) json_encode(
                     <?php
                     $name = '' === $subject['title']
                         ? $translate('Otros')
-                        : preg_replace('/ · ' . preg_quote($group['courseTitle'], '/') . '$/u', '', $subject['title']);
+                        : (preg_replace('/ · ' . preg_quote($group['courseTitle'], '/') . '$/u', '', $subject['title']) ?? $subject['title']);
                     $leaves = array_merge(
-                        array_map(static fn (string $one): array => ['C', $one], $subject['assesses']),
-                        array_map(static fn (string $one): array => ['S', $one], $subject['teaches'])
+                        array_map(static fn (string $one): array => ['S', $one], $subject['teaches']),
+                        array_map(static fn (string $one): array => ['C', $one], $subject['assesses'])
                     );
                     ?>
                     <div class="oer-read-subject">

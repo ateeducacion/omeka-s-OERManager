@@ -261,7 +261,7 @@
     margin-bottom: 16px;
 }
 
-#oer-detail-sidebar .oer-area-alignment[data-mode="edit"] .oer-read-title {
+#oer-detail-sidebar .oer-area-alignment[data-mode="edit"] .oer-read-head {
     display: none;
 }
 

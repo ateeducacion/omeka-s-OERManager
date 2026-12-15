@@ -125,9 +125,24 @@ test('la franja de la IA lleva «Revisar en el editor» y el modo lectura su est
     assert.match(ai, /oer-ai-stored-review/);
     assert.match(rec, /\.oer-read-fix, \.oer-ai-stored-review/);
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-area-alignment\[data-mode="read"\] \.oer-read-subject\s*\{/);
-    assert.match(drawerCss, /#oer-detail-sidebar \.oer-area-alignment\[data-mode="edit"\] \.oer-read-title\s*\{[^}]*display:\s*none/);
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-area-alignment\[data-mode="edit"\] \.oer-read-head\s*\{[^}]*display:\s*none/);
 });
 
 test('«Deshacer» en la vista de lectura es discreto, no un bloque gris (2c)', () => {
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-recatalog-undo-btn\s*\{[^}]*background:\s*var\(--ae-surface\)/);
+});
+
+/** Final review of 2c. */
+test('«Resolver en el editor» solo si se puede re-catalogar (I1)', () => {
+    const at = partial.indexOf('oer-read-fix');
+    assert.match(partial.slice(at - 300, at), /if \(!empty\(\$recatalogData\['allowed'\]\)\): \?>/);
+});
+
+test('en edición no queda la cabecera de lectura ni su hueco (M4)', () => {
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-area-alignment\[data-mode="edit"\] \.oer-read-head\s*\{[^}]*display:\s*none/);
+});
+
+test('los códigos siguen el orden de «S n · C n» y el nombre nunca es null (M3, M5)', () => {
+    assert.ok(partial.indexOf("['S', $one], $subject['teaches']") < partial.indexOf("['C', $one], $subject['assesses']"));
+    assert.match(partial, /\$subject\['title'\]\) \?\? \$subject\['title'\]/);
 });
