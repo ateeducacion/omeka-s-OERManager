@@ -35,3 +35,28 @@ test('el panel de lote conserva su ancho', () => {
     assert.ok(!/#oer-detail-sidebar,\s*\n?\s*#oer-batch-sidebar\s*\{/.test(masterCss),
         'the shared width selector no longer includes the detail sidebar');
 });
+
+const editorCss = read('asset/css/oer-alignment-editor.css');
+
+test('los tokens y las fuentes se declaran una sola vez, para todo el drawer', () => {
+    assert.match(drawerCss, /#oer-detail-sidebar,\s*\n\.oer-align-editor\s*\{[^}]*--ae-ink:\s*#18212F;/);
+    assert.equal((drawerCss.match(/@font-face/g) || []).length, 2, 'both bundled fonts');
+    assert.ok(!/@font-face/.test(editorCss), 'the editor sheet no longer declares fonts');
+    assert.ok(!/--ae-ink:\s*#/.test(editorCss), 'the editor sheet no longer declares tokens');
+});
+
+test('las fuentes del drawer son las del módulo, nunca de un CDN', () => {
+    const urls = drawerCss.match(/url\(([^)]+)\)/g) || [];
+    assert.ok(urls.length >= 2);
+    urls.forEach((u) => assert.match(u, /url\("\.\.\/fonts\/[\w.-]+\.woff2"\)/, u));
+});
+
+test('cada regla del drawer cuelga de su raíz', () => {
+    const selectors = drawerCss
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/@font-face\s*\{[^}]*\}/g, '')
+        .match(/(^|\})\s*([^{}@]+)\{/g)
+        .map((s) => s.replace(/^\}?\s*/, '').replace(/\{$/, '').trim());
+    selectors.forEach((group) => group.split(',').map((s) => s.trim()).forEach((s) =>
+        assert.match(s, /^(#oer-detail-sidebar|\.oer-align-editor)/, s)));
+});

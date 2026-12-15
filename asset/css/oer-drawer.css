@@ -14,3 +14,61 @@
     width: clamp(36rem, 76vw, 82rem);
     max-width: 100vw;
 }
+
+@font-face {
+    font-family: "OER Public Sans";
+    src: url("../fonts/public-sans-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "OER Plex Mono";
+    src: url("../fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* ADR-0024 point 3, extended by ADR-0032: declared once, measured by
+   test/js/editorContrast.test.js. The editor keeps the same names. */
+#oer-detail-sidebar,
+.oer-align-editor {
+    --ae-ground: #F4F6F8;
+    --ae-surface: #FFFFFF;
+    --ae-ink: #18212F;
+    --ae-muted: #5B6474;
+    --ae-rule: #DCE1E8;
+    --ae-control: #7C8695;
+    --ae-accent: #0B6B5E;
+    --ae-accent-ink: #0B6B5E;
+    --ae-accent-soft: #E3F2EF;
+    --ae-on-accent: #FFFFFF;
+    --ae-ai: #4A3196;
+    --ae-ai-soft: #EEE9FB;
+    --ae-ai-line: #CFC4F2;
+    --ae-unfit: #7A3A00;
+    --ae-unfit-soft: #FDF0E1;
+    --ae-added: #08493F;
+    --ae-added-soft: #E3F2EF;
+    --ae-removed: #8A2222;
+    --ae-removed-soft: #FBE9E9;
+    --ae-danger: #A12C2C;
+    --ae-sans: "OER Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ae-mono: "OER Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+/* The drawer's ground and type. The admin gives every `button` a shadow and
+   styles bare header/footer (editorMarkup.test.js); the drawer resets the
+   shadow under its own root. */
+#oer-detail-sidebar {
+    background: var(--ae-ground);
+    color: var(--ae-ink);
+    font-family: var(--ae-sans);
+}
+
+#oer-detail-sidebar button,
+#oer-detail-sidebar .button {
+    box-shadow: none;
+}
