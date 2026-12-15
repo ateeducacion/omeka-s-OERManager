@@ -530,6 +530,37 @@ $recatalogAttr = $escape((string) json_encode(
 
     <div <?php echo $panelAttrs('resource'); ?>>
         <?php echo $tabIssues('resource'); ?>
+            <?php $record = $area('record'); ?>
+            <section class="oer-area oer-area-record">
+                <h4><?php echo $escape($translate(PanelAreas::LABELS['record'])); ?></h4>
+                <?php if (PanelAreas::STATE_EMPTY === $record['state']): ?>
+                <p class="oer-drawer-empty"><?php echo $escape($translate('Sin ficha descriptiva.')); ?></p>
+                <?php else: ?>
+                <dl class="oer-rec-list">
+                    <?php foreach ($record['record'] as $term => $text): ?>
+                    <?php
+                    // TASK-090 part 4 (ruling R2): the description and any long
+                    // value are clamped, with «Ver más» to read them whole.
+                    $long = 'dcterms:description' === $term || mb_strlen((string) $text) > 280;
+                    ?>
+                    <div class="oer-rec-row<?php echo $long ? ' oer-rec-long' : ''; ?>">
+                        <dt><?php echo $escape($termLabels[$term] ?? $term); ?></dt>
+                        <dd>
+                            <?php if ($long): ?>
+                            <p class="oer-rec-text"><?php echo $escape($text); ?></p>
+                            <button type="button" class="oer-rec-toggle" aria-expanded="false"
+                                    data-more="<?php echo $escape($translate('Ver más')); ?>"
+                                    data-less="<?php echo $escape($translate('Ver menos')); ?>"><?php echo $escape($translate('Ver más')); ?></button>
+                            <?php else: ?>
+                            <?php echo $escape($text); ?>
+                            <?php endif; ?>
+                        </dd>
+                    </div>
+                    <?php endforeach; ?>
+                </dl>
+                <?php endif; ?>
+            </section>
+
             <?php $media = $area('media'); ?>
             <section class="oer-area oer-area-media">
                 <h4><?php echo $escape($translate(PanelAreas::LABELS['media'])); ?></h4>
@@ -539,7 +570,7 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php else: ?>
                 <ul class="oer-media-list">
                     <?php foreach ($media['media'] as $one): ?>
-                    <li>
+                    <li class="oer-media-card">
                         <?php if (!empty($one['renderedHtml'])): ?>
                         <?php // Renderer nativo de Omeka (MediaRepresentation::render()): HTML de
                         // confianza del propio core, se pinta sin escapar igual que hace
@@ -548,6 +579,9 @@ $recatalogAttr = $escape((string) json_encode(
                         <?php endif; ?>
                         <div class="oer-media-info">
                             <span class="oer-media-name"><?php echo $escape($one['title']); ?></span>
+                            <?php if (str_ends_with(mb_strtolower((string) $one['title']), '.elpx')): ?>
+                            <span class="oer-media-badge"><?php echo $escape($translate('Paquete eXeLearning')); ?></span>
+                            <?php endif; ?>
                             <span class="oer-media-meta"><?php echo $escape(sprintf(
                                 '%s · %d KB',
                                 $one['type'],
@@ -564,20 +598,6 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php endif; ?>
             </section>
 
-            <?php $record = $area('record'); ?>
-            <section class="oer-area oer-area-record">
-                <h4><?php echo $escape($translate(PanelAreas::LABELS['record'])); ?></h4>
-                <?php if (PanelAreas::STATE_EMPTY === $record['state']): ?>
-                <p class="oer-drawer-empty"><?php echo $escape($translate('Sin ficha descriptiva.')); ?></p>
-                <?php else: ?>
-                <dl>
-                    <?php foreach ($record['record'] as $term => $text): ?>
-                    <dt><?php echo $escape($termLabels[$term] ?? $term); ?></dt>
-                    <dd><?php echo $escape($text); ?></dd>
-                    <?php endforeach; ?>
-                </dl>
-                <?php endif; ?>
-            </section>
     </div>
 
     <?php

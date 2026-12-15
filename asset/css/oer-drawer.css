@@ -604,3 +604,176 @@
 #oer-detail-sidebar .oer-gov-row[data-editing="true"] .oer-gov-pen {
     display: none;
 }
+
+/* ---- TASK-090 part 4: Resource and History ---------------------------- */
+
+#oer-detail-sidebar .oer-area-record,
+#oer-detail-sidebar .oer-area-media {
+    margin-bottom: 22px;
+}
+
+#oer-detail-sidebar .oer-area-record h4,
+#oer-detail-sidebar .oer-area-media h4 {
+    margin: 0 0 10px;
+    color: var(--ae-muted);
+    font: 700 12px/1.2 var(--ae-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+#oer-detail-sidebar .oer-rec-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 32px;
+    margin: 0;
+}
+
+#oer-detail-sidebar .oer-rec-row {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-rec-row dt {
+    margin: 0;
+    color: var(--ae-muted);
+    font: 500 13.5px/1.4 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-rec-row dd {
+    margin: 0;
+    font: 400 14px/1.5 var(--ae-sans);
+    overflow-wrap: anywhere;
+}
+
+/* A long value takes the whole width, its label above it. */
+#oer-detail-sidebar .oer-rec-long {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+}
+
+#oer-detail-sidebar .oer-rec-text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+#oer-detail-sidebar .oer-rec-long:not(.is-open) .oer-rec-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    overflow: hidden;
+}
+
+#oer-detail-sidebar .oer-rec-toggle {
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ae-accent-ink);
+    font: 600 13px/1.4 var(--ae-sans);
+    cursor: pointer;
+}
+
+#oer-detail-sidebar .oer-media-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#oer-detail-sidebar .oer-media-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--ae-rule);
+    border-radius: 8px;
+    background: var(--ae-surface);
+}
+
+#oer-detail-sidebar .oer-media-card .oer-media-preview img {
+    display: block;
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+}
+
+#oer-detail-sidebar .oer-media-card .oer-media-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 10px 12px;
+}
+
+#oer-detail-sidebar .oer-media-name {
+    flex: 1 1 100%;
+    font: 600 14px/1.3 var(--ae-sans);
+    overflow-wrap: anywhere;
+}
+
+#oer-detail-sidebar .oer-media-meta {
+    flex: 1;
+    color: var(--ae-muted);
+    font-size: 13px;
+}
+
+#oer-detail-sidebar .oer-media-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--ae-accent-soft);
+    color: var(--ae-accent-ink);
+    font: 600 12px/1.4 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-history-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#oer-detail-sidebar .oer-history-entry {
+    position: relative;
+    padding: 12px 0 12px 24px;
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-history-entry::before {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: 4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ae-accent);
+}
+
+#oer-detail-sidebar .oer-history-header {
+    color: var(--ae-muted);
+    font-size: 13px;
+}
+
+#oer-detail-sidebar .oer-history-what {
+    font-weight: 600;
+}
+
+#oer-detail-sidebar .oer-history-more {
+    margin-top: 12px;
+    border-radius: 6px;
+    background: var(--ae-surface);
+    box-shadow: 0 0 0 1px var(--ae-control) inset;
+    color: var(--ae-ink);
+}
+
+/* The drawer is 76vw wide: two columns need roughly 900px of window. */
+@media (max-width: 900px) {
+    #oer-detail-sidebar .oer-rec-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

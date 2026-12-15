@@ -181,3 +181,14 @@ test('la fila abierta no repite la etiqueta ni deja el lápiz suelto (parte 3)',
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-gov-row \.oer-governance-field > label\s*\{[^}]*clip/);
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-gov-row\[data-editing="true"\] \.oer-gov-pen\s*\{[^}]*display:\s*none/);
 });
+
+/** TASK-090 part 4: Resource reads first, clamps long text, media as cards; history restyled. */
+test('Recurso: información antes que medios, texto largo recortado y medios en tarjetas', () => {
+    assert.ok(partial.indexOf('oer-area-record') < partial.indexOf('oer-area-media'), 'record first');
+    ['oer-rec-row', 'oer-rec-long', 'oer-rec-toggle', 'oer-media-card', 'oer-media-badge'].forEach((cls) => assert.ok(partial.includes(cls), cls));
+    assert.match(partial, /\$translate\('Ver más'\)/);
+    assert.match(read('asset/js/ui/drawerDetails.js'), /oer-rec-toggle/);
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-rec-long:not\(\.is-open\) \.oer-rec-text\s*\{[^}]*-webkit-line-clamp:\s*6/);
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-media-list\s*\{[^}]*grid-template-columns/);
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-history-entry\s*\{/);
+});

@@ -250,6 +250,19 @@ function wireHistory(content, historyUrl) {
 }
 
 export function initDrawerDetails(config) {
+    // TASK-090 part 4: «Ver más» / «Ver menos» on a long Resource value.
+    document.addEventListener('click', (event) => {
+        const toggle = event.target.closest('.oer-rec-toggle');
+        if (!toggle) {
+            return;
+        }
+        const row = toggle.closest('.oer-rec-row');
+        const open = !row.classList.contains('is-open');
+        row.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        toggle.textContent = open ? toggle.dataset.less : toggle.dataset.more;
+    });
+
     // Entrar en edición es un cambio de composición, así que lo lleva este
     // fichero; el botón lo pone el re-catalogador, que es quien sabe si el
     // curador puede tocar el REA. El camino de vuelta NO está aquí: «Cancelar»
