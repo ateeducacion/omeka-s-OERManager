@@ -296,7 +296,10 @@ Source: `edition/lomloe.js` and `edition/lomloe.css` of the iDevice.
 Each part is its own PR, verified in a logged-in browser at 1440 px and below 900 px.
 
 1. **Part 1:** shell, single width, `oer-drawer.css` and ADR-0032.
-2. **Part 2:** Curriculum read mode, the selector and the derivation rule.
+2. **Part 2**, in three PRs (ruling 2026-12-15, so each stays reviewable):
+   - **2a:** the competence descriptions and the derivation rule (data and model);
+   - **2b:** the selector;
+   - **2c:** the read mode.
 3. **Part 3:** Governance field by field.
 4. **Part 4:** Resource and History.
 

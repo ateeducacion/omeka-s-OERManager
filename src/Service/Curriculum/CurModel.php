@@ -30,6 +30,7 @@ final class CurModel
     public const PREF_LABEL = 'skos:prefLabel';
     public const NOTATION = 'skos:notation';
     public const DEFINITION = 'skos:definition';
+    public const SCOPE_NOTE = 'skos:scopeNote';
     public const CHANGE_NOTE = 'skos:changeNote';
     public const BROADER = 'skos:broader';
     public const IS_REPLACED_BY = 'dcterms:isReplacedBy';
@@ -40,6 +41,8 @@ final class CurModel
     public const EDGE_MATERIA = 'cur:materia';
     public const EDGE_MATERIA_CURSO = 'cur:materiaCurso';
     public const EDGE_BLOQUE = 'cur:bloqueCompetencial';
+    /** A `cur:BloqueCompetencial` groups one or more `cur:CompetenciaEspecifica` (TASK-090). */
+    public const EDGE_AGRUPA = 'cur:agrupa';
 
     /**
      * The edge from any term to its course. Replaces the per-file copies of
@@ -377,6 +380,29 @@ final class CurModel
     public static function definition(AbstractResourceEntityRepresentation $item): string
     {
         return self::literal($item, self::DEFINITION);
+    }
+
+    /**
+     * The text of a criteria block (TASK-090, spec «Data»): the definitions of
+     * the specific competences it groups, one per line (59 blocks of the
+     * curriculum group two), else its own definition, else its scope note.
+     * Reads the grouped competences only; writes nothing.
+     */
+    public static function blockDescription(AbstractResourceEntityRepresentation $item): string
+    {
+        $texts = [];
+        foreach ($item->value(self::EDGE_AGRUPA, ['all' => true, 'default' => []]) as $value) {
+            $competence = $value->valueResource();
+            $definition = null === $competence ? '' : self::definition($competence);
+            if ('' !== $definition) {
+                $texts[] = $definition;
+            }
+        }
+        $text = implode("\n", $texts);
+        if ('' === $text) {
+            $text = self::definition($item);
+        }
+        return '' === $text ? self::literal($item, self::SCOPE_NOTE) : $text;
     }
 
     public static function isRetired(AbstractResourceEntityRepresentation $item): bool

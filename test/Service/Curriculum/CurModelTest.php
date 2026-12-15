@@ -319,4 +319,45 @@ final class CurModelTest extends TestCase
         }
         $this->assertSame('', CurModel::block($deep));
     }
+
+    /** TASK-090: a criteria block reads as the competence it groups. */
+    public function testBlockDescriptionPrefersTheGroupedCompetence(): void
+    {
+        $competence = $this->curItem(9, 'cur:CompetenciaEspecifica', 'C1', [
+            'skos:definition' => [$this->value('Generar ideas de proyecto')],
+        ]);
+        $block = $this->curItem(8, 'cur:BloqueCompetencial', 'BC1', [
+            'cur:agrupa' => [$this->value('', $competence, 'resource:item')],
+            'skos:scopeNote' => [$this->value('Con este bloque se comprobará…')],
+        ]);
+        $this->assertSame('Generar ideas de proyecto', CurModel::blockDescription($block));
+    }
+
+    public function testBlockDescriptionFallsBackToDefinitionThenScopeNote(): void
+    {
+        $emptyCompetence = $this->curItem(9, 'cur:CompetenciaEspecifica', 'C1', []);
+        $withDefinition = $this->curItem(8, 'cur:BloqueCompetencial', 'BC1', [
+            'cur:agrupa' => [$this->value('', $emptyCompetence, 'resource:item')],
+            'skos:definition' => [$this->value('Definición del bloque')],
+            'skos:scopeNote' => [$this->value('Nota de alcance')],
+        ]);
+        $this->assertSame('Definición del bloque', CurModel::blockDescription($withDefinition));
+
+        $onlyScope = $this->curItem(7, 'cur:BloqueCompetencial', 'BC2', [
+            'skos:scopeNote' => [$this->value('Nota de alcance')],
+        ]);
+        $this->assertSame('Nota de alcance', CurModel::blockDescription($onlyScope));
+        $this->assertSame('', CurModel::blockDescription($this->curItem(6, 'cur:BloqueCompetencial', 'BC3', [])));
+    }
+
+    /** Final review of 2a, I2: 59 real blocks group two competences; both are shown. */
+    public function testBlockDescriptionJoinsEveryGroupedCompetence(): void
+    {
+        $first = $this->curItem(9, 'cur:CompetenciaEspecifica', 'C1', ['skos:definition' => [$this->value('Primera')]]);
+        $second = $this->curItem(10, 'cur:CompetenciaEspecifica', 'C2', ['skos:definition' => [$this->value('Segunda')]]);
+        $block = $this->curItem(8, 'cur:BloqueCompetencial', 'BC1', [
+            'cur:agrupa' => [$this->value('', $first, 'resource:item'), $this->value('', $second, 'resource:item')],
+        ]);
+        $this->assertSame("Primera\nSegunda", CurModel::blockDescription($block));
+    }
 }
