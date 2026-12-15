@@ -74,3 +74,14 @@ test('«Seleccionados» agrupa curso → materia → hojas, con la materia sin h
     assert.equal(mates.only, true);
     assert.equal(selectedCount(loaded), 3);
 });
+
+/** Final review of 2b, I3: an empty list says why. */
+test('una lista vacía dice si carga, falla, no tiene nada o el filtro no encuentra', async () => {
+    const { listMessage } = await import('../../asset/js/core/selectorModel.js');
+    assert.equal(listMessage(undefined, 0, ''), 'Cargando…');
+    assert.equal(listMessage({ status: 'loading', results: [] }, 0, ''), 'Cargando…');
+    assert.equal(listMessage({ status: 'error', results: [] }, 0, ''), 'No se pudo cargar.');
+    assert.equal(listMessage({ status: 'loaded', results: [] }, 0, ''), 'Sin elementos.');
+    assert.equal(listMessage({ status: 'loaded', results: [{ id: 1 }] }, 0, 'xyz'), 'Ninguna coincide con el filtro.');
+    assert.equal(listMessage({ status: 'loaded', results: [{ id: 1 }] }, 1, ''), '');
+});

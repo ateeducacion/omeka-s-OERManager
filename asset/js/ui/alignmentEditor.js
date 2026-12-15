@@ -7,7 +7,7 @@ import {
 import { treeViews, filterTrees, filterStatus, retiredById, selectableIds, twistyNote } from '../core/leafTreeModel.js';
 import { STAGE, browseKey, browseRequest } from '../core/curriculumBrowse.js';
 import {
-    listResults, stageOfCourse, markedStages, startPoint, barRows, subjectRows, selectedGroups, selectedCount
+    listResults, listMessage, stageOfCourse, markedStages, startPoint, barRows, subjectRows, selectedGroups, selectedCount
 } from '../core/selectorModel.js';
 import { valuesFor } from '../core/anchorData.js';
 import { normalizeSuggestions, suggestionRows } from '../core/aiSuggestions.js';
@@ -136,15 +136,9 @@ function fetchList($panel, dimension, parentId, then) {
 /** Stages, then every stage's courses: enough to place the REA's courses. */
 function loadStages($panel) {
     fetchList($panel, STAGE, '', () => {
-        const view = ui($panel);
-        const stages = listResults(view.lists, STAGE, '');
-        let left = stages.length;
-        stages.forEach((stage) => fetchList($panel, COURSE, String(stage.id), () => {
-            left -= 1;
-            if (left <= 0) {
-                ensureStart($panel);
-            }
-        }));
+        // Each course list that arrives may place the REA's first course; a
+        // failed stage does not hold the others back (final review of 2b, I4).
+        listResults(ui($panel).lists, STAGE, '').forEach((stage) => fetchList($panel, COURSE, String(stage.id), () => ensureStart($panel)));
     });
 }
 
@@ -191,8 +185,9 @@ function goTo($panel, stage, course, subject) {
     renderEditor($panel);
 }
 
-function pill(dimension, row) {
+function pill($panel, dimension, row) {
     return button('oer-ae-pill', row.name, {
+        id: domId($panel, ['pill', dimension, row.id]),
         'data-dimension': dimension, 'data-id': row.id, 'aria-pressed': row.on ? 'true' : 'false'
     }).toggleClass('is-marked', row.marked)
         .append(row.marked ? $('<span>').addClass('oer-ae-dot').attr('aria-hidden', 'true') : null)
@@ -204,12 +199,16 @@ function renderBars($panel) {
     const state = editorState($panel);
     const courseIds = new Set(state.values[COURSE].map((one) => one.id));
     const stages = barRows(listResults(view.lists, STAGE, ''), view.stage, markedStages(view.lists, state));
+    const stageMessage = listMessage(view.lists[browseKey(STAGE, '')], stages.length, '');
     $panel.find(`.oer-ae-bar[data-dimension="${STAGE}"] .oer-ae-pills`).empty()
-        .append(stages.map((row) => pill(STAGE, { ...row, name: row.name.replace(/^Educación /, '') })));
+        .append(stageMessage ? $('<span>').addClass('oer-ae-muted').text(t(stageMessage)) : null)
+        .append(stages.map((row) => pill($panel, STAGE, { ...row, name: row.name.replace(/^Educación /, '') })));
     const courses = view.stage ? barRows(listResults(view.lists, COURSE, view.stage), view.course, courseIds) : [];
     $panel.find(`.oer-ae-bar[data-dimension="${COURSE}"] .oer-ae-pills`).empty()
-        .append(courses.length ? courses.map((row) => pill(COURSE, row))
-            : $('<span>').addClass('oer-ae-muted').text(view.stage ? t('Cargando…') : t('Elige una etapa.')));
+        .append(courses.length ? courses.map((row) => pill($panel, COURSE, row))
+            : $('<span>').addClass('oer-ae-muted').text(view.stage
+                ? t(listMessage(view.lists[browseKey(COURSE, view.stage)], 0, '') || 'Cargando…')
+                : t('Elige una etapa.')));
 }
 
 function renderSubjects($panel) {
@@ -233,7 +232,9 @@ function renderSubjects($panel) {
         $list.append($('<li>').append($button.append($meta)));
     });
     if (!rows.length) {
-        $list.append($('<li>').addClass('oer-ae-muted').text(view.course ? t('Cargando…') : t('Elige un curso.')));
+        $list.append($('<li>').addClass('oer-ae-muted').text(view.course
+            ? t(listMessage(view.lists[browseKey(SUBJECT, view.course)], 0, view.subjectFilter) || 'Cargando…')
+            : t('Elige un curso.')));
     }
 }
 
@@ -255,13 +256,14 @@ function renderSelected($panel, layout) {
             .append($('<h6>').addClass('oer-ae-label').text(course.title));
         course.subjects.forEach((subject) => {
             $course.append(button('oer-ae-sel-subject', subject.name, {
-                'data-course': course.id, 'data-id': subject.id
+                id: domId($panel, ['sel', subject.id]), 'data-course': course.id, 'data-id': subject.id
             }));
             const $leaves = $('<ul>').addClass('oer-ae-sel-leaves');
             subject.leaves.forEach((one) => {
                 $leaves.append($('<li>').addClass('oer-ae-sel-leaf')
                     .append($('<span>').addClass('oer-ae-code').attr('aria-hidden', 'true').text(one.kind))
                     .append(button('oer-ae-sel-go', one.title, {
+                        id: domId($panel, ['sel', subject.id, one.id]),
                         'data-course': course.id, 'data-subject': subject.id, 'data-term': one.term
                     }))
                     .append(one.ai ? $('<span>').addClass('oer-ae-ai-mark').text(t('IA')) : null)
@@ -843,6 +845,8 @@ export function initAlignmentEditor(config) {
         if (term) {
             view.tab = term;
         }
+        // Focus follows the jump: the subject, once the column shows it (I2).
+        view.focus = domId($panel, ['subj', subject]);
         goTo($panel, stageOfCourse(view.lists, course), course, subject);
     });
 
@@ -906,10 +910,9 @@ export function initAlignmentEditor(config) {
         const $panel = panelOf(this);
         ui($panel).filters[$input.attr('data-fkey')] = String($input.val() || '');
         const $box = $input.closest('.oer-align-leaves');
-        const subject = placement(editorState($panel)).courses
-            .flatMap((course) => course.subjects)
-            .find((one) => one.id === String($box.attr('data-subject')));
-        if (!subject) {
+        // The detail's subject, chosen or not (final review of 2b, I1).
+        const subject = detailSubject($panel, placement(editorState($panel)));
+        if (!subject || subject.id !== String($box.attr('data-subject'))) {
             return;
         }
         const id = $input.attr('id');

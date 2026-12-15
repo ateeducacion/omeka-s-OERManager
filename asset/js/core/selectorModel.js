@@ -108,3 +108,24 @@ export function selectedCount(state) {
     const alone = state.values[SUBJECT].filter((subject) => !leavesOf(state, subject.id).length).length;
     return leaves + alone;
 }
+
+/**
+ * Why a bar or the subject column is empty (final review of 2b, I3): still
+ * loading, failed, nothing there, or nothing matching the filter. '' when it
+ * has rows. Untranslated: the UI passes it through jsTranslate.
+ */
+export function listMessage(entry, shown, filter) {
+    if (shown > 0) {
+        return '';
+    }
+    if (!entry || 'loading' === entry.status) {
+        return 'Cargando…';
+    }
+    if ('error' === entry.status) {
+        return 'No se pudo cargar.';
+    }
+    if (filter && (entry.results || []).length) {
+        return 'Ninguna coincide con el filtro.';
+    }
+    return 'Sin elementos.';
+}

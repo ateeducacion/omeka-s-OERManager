@@ -267,7 +267,9 @@ export function initDrawerDetails(config) {
         section.dataset.mode = 'edit';
         // El foco sigue a la composición: quien llegó al botón con el teclado
         // se quedaría mirando un botón que acaba de desaparecer.
-        const first = section.querySelector('.oer-ae-pill[aria-pressed="true"], .oer-ae-pill, .oer-ae-subject-filter');
+        // The pills load asynchronously; the active stage first when it is there (M1).
+        const first = section.querySelector('.oer-ae-pill[aria-pressed="true"]')
+            || section.querySelector('.oer-ae-pill, .oer-ae-subject-filter');
         if (first) {
             first.focus();
         }
