@@ -71,7 +71,7 @@ export function createState(current) {
     values[COURSE].forEach((course) => {
         courseTitles[course.id] = course.title;
     });
-    return { values, initial, courseOf: {}, subjectOf: {}, courseTitles, loaded: {} };
+    return { values, initial, courseOf: {}, subjectOf: {}, courseTitles, loaded: {}, derived: { subjects: {}, courses: {} } };
 }
 
 /** What a `curriculum-tree` answer teaches: each subject's course and leaves. */
@@ -283,6 +283,99 @@ export function removeCourse(state, courseId) {
             next = result.state;
             removed += 1 + result.removed;
         });
+    return { state: next, removed };
+}
+
+/*
+ * TASK-090 (spec «Derivation rule»): in the selector a curator checks leaves,
+ * and their course and subject follow. Only what derivation added in this
+ * session is ever taken away again; a value the REA already had, or one the
+ * curator added on purpose, stays until the curator removes it.
+ */
+
+function derivedOf(state) {
+    const derived = state.derived || {};
+    return { subjects: { ...(derived.subjects || {}) }, courses: { ...(derived.courses || {}) } };
+}
+
+function hasValue(state, term, id) {
+    return state.values[term].some((one) => one.id === key(id));
+}
+
+/** Checks a leaf found under a subject; adds that subject and its course when missing. */
+export function checkLeaf(state, term, leaf, extra = {}) {
+    const derived = derivedOf(state);
+    const subjectId = key(leaf && leaf.subjectId);
+    const courseId = key(leaf && leaf.courseId);
+    let next = state;
+    if (ID.test(courseId) && !hasValue(next, COURSE, courseId)) {
+        next = addCourse(next, { id: courseId, title: leaf.courseTitle }, extra);
+        derived.courses[courseId] = true;
+    }
+    if (ID.test(subjectId) && !hasValue(next, SUBJECT, subjectId)) {
+        next = addSubject(next, { id: subjectId, title: leaf.subjectTitle }, courseId, extra);
+        derived.subjects[subjectId] = true;
+    }
+    next = setLeaf(next, term, leaf, true, extra);
+    return { ...next, derived };
+}
+
+function leavesOf(state, subjectId) {
+    return LEAF_TERMS.reduce((sum, term) => sum + state.values[term].filter((one) => state.subjectOf[one.id] === subjectId).length, 0);
+}
+
+function subjectsOf(state, courseId) {
+    return state.values[SUBJECT].filter((one) => state.courseOf[one.id] === courseId).length;
+}
+
+/** Drops a course left with no subject, if derivation added it. */
+function pruneCourse(state, courseId, derived, onlyDerived) {
+    if (!courseId || subjectsOf(state, courseId) || (onlyDerived && !derived.courses[courseId])) {
+        return state;
+    }
+    delete derived.courses[courseId];
+    return removeValue(state, COURSE, courseId);
+}
+
+/** Unchecks a leaf; a derived subject left with no leaf goes, and then its derived course. */
+export function uncheckLeaf(state, term, leafId) {
+    const derived = derivedOf(state);
+    const subjectId = state.subjectOf[key(leafId)];
+    let next = removeValue(state, term, leafId);
+    if (subjectId && derived.subjects[subjectId] && !leavesOf(next, subjectId)) {
+        const courseId = next.courseOf[subjectId];
+        next = removeValue(next, SUBJECT, subjectId);
+        delete derived.subjects[subjectId];
+        next = pruneCourse(next, courseId, derived, true);
+    }
+    return { ...next, derived };
+}
+
+/** «Añadir solo la materia»: the subject and its course, chosen on purpose. */
+export function addSubjectOnly(state, subject, course) {
+    const derived = derivedOf(state);
+    const courseId = key(course && course.id);
+    let next = state;
+    if (ID.test(courseId) && !hasValue(next, COURSE, courseId)) {
+        next = addCourse(next, course);
+    }
+    next = addSubject(next, subject, courseId);
+    delete derived.subjects[key(subject && subject.id)];
+    delete derived.courses[courseId];
+    return { ...next, derived };
+}
+
+/** «Quitar materia» in the selector: its leaves go, and its course if left empty. */
+export function dropSubject(state, subjectId) {
+    const derived = derivedOf(state);
+    const target = key(subjectId);
+    const courseId = state.courseOf[target];
+    const result = removeSubject(state, target);
+    delete derived.subjects[target];
+    let next = pruneCourse(result.state, courseId, derived, false);
+    // The subject itself, its leaves, and the course if it went with it.
+    const removed = 1 + result.removed + (next.values[COURSE].length < result.state.values[COURSE].length ? 1 : 0);
+    next = { ...next, derived };
     return { state: next, removed };
 }
 

@@ -4,7 +4,8 @@ import {
     COURSE, SUBJECT, TEACHES, ASSESSES, RELATION, CURRICULAR_TERMS, LEAF_TERMS,
     changedTerms, alignmentPairs, mergeProposal, groupedDiff, changeCounts, aiCount, focusSubject, setDelta, diffCounts,
     createState, learnTrees, learnSubject, subjectName, placement, summaryText, treeBatches,
-    addCourse, addSubject, setLeaf, removeValue, removeSubject, removeCourse
+    addCourse, addSubject, setLeaf, removeValue, removeSubject, removeCourse,
+    checkLeaf, uncheckLeaf, addSubjectOnly, dropSubject
 } from '../../asset/js/core/alignmentTree.js';
 
 const t = (text) => text;
@@ -278,3 +279,91 @@ test('el resumen de la revisión suma el diff del servidor, eje incluido', () =>
     assert.deepEqual(diffCounts(null), { added: 0, removed: 0 });
 });
 
+// --- TASK-090: course and subject derived from the checked leaves ---
+
+const leaf = (id, subjectId = '30', courseId = '3') => ({
+    id, title: 'Hoja ' + id, subjectId, subjectTitle: 'Medio · 5º Primaria', courseId, courseTitle: '5º Primaria'
+});
+
+test('marcar una hoja añade su materia y su curso', () => {
+    const state = checkLeaf(createState({}), ASSESSES, leaf(300));
+    assert.deepEqual(state.values[ASSESSES].map((l) => l.id), ['300']);
+    assert.deepEqual(state.values[SUBJECT].map((s) => s.id), ['30']);
+    assert.deepEqual(state.values[COURSE].map((c) => c.id), ['3']);
+    assert.equal(state.courseOf['30'], '3');
+    assert.equal(state.subjectOf['300'], '30');
+    assert.equal(state.courseTitles['3'], '5º Primaria');
+    assert.deepEqual(state.derived, { subjects: { 30: true }, courses: { 3: true } });
+});
+
+test('la hoja de la IA marca como IA también lo que deriva', () => {
+    const state = checkLeaf(createState({}), TEACHES, leaf(301), { ai: true, why: 'Jev' });
+    assert.equal(state.values[TEACHES][0].ai, true);
+    assert.equal(state.values[TEACHES][0].why, 'Jev');
+    assert.equal(state.values[SUBJECT][0].ai, true);
+    assert.equal(state.values[COURSE][0].ai, true);
+});
+
+/** Review Focus 2. */
+test('desmarcar la última hoja de una materia derivada la quita, y su curso vacío', () => {
+    let state = checkLeaf(createState({}), ASSESSES, leaf(300));
+    state = checkLeaf(state, TEACHES, leaf(301));
+    state = uncheckLeaf(state, ASSESSES, '300');
+    assert.deepEqual(state.values[SUBJECT].map((s) => s.id), ['30'], 'one leaf left');
+    state = uncheckLeaf(state, TEACHES, '301');
+    assert.deepEqual(state.values[SUBJECT], []);
+    assert.deepEqual(state.values[COURSE], []);
+});
+
+/** Review Focus 1: never drop what the REA already had. */
+test('una materia que el REA ya tenía no se quita al desmarcar', () => {
+    let state = createState({ [COURSE]: [{ id: 3, title: '5º Primaria' }], [SUBJECT]: [{ id: 30, title: 'Medio · 5º Primaria' }] });
+    state = checkLeaf(state, ASSESSES, leaf(300));
+    assert.deepEqual(state.derived, { subjects: {}, courses: {} }, 'nothing derived: both were there');
+    state = uncheckLeaf(state, ASSESSES, '300');
+    assert.deepEqual(state.values[SUBJECT].map((s) => s.id), ['30']);
+    assert.deepEqual(state.values[COURSE].map((c) => c.id), ['3']);
+});
+
+/** Review Focus 3. */
+test('un curso derivado se queda mientras tenga otra materia', () => {
+    let state = checkLeaf(createState({}), ASSESSES, leaf(300, '30'));
+    state = checkLeaf(state, ASSESSES, leaf(310, '31'));
+    state = uncheckLeaf(state, ASSESSES, '300');
+    assert.deepEqual(state.values[SUBJECT].map((s) => s.id), ['31']);
+    assert.deepEqual(state.values[COURSE].map((c) => c.id), ['3']);
+});
+
+/** Review Focus 4. */
+test('una hoja sin curso conocido no inventa curso', () => {
+    const state = checkLeaf(createState({}), TEACHES, { id: 302, title: 'H', subjectId: '30', subjectTitle: 'M' });
+    assert.deepEqual(state.values[SUBJECT].map((s) => s.id), ['30']);
+    assert.deepEqual(state.values[COURSE], []);
+});
+
+test('«Añadir solo la materia» añade materia y curso, y desmarcar no la quita', () => {
+    let state = addSubjectOnly(createState({}), { id: 30, title: 'Medio · 5º Primaria' }, { id: 3, title: '5º Primaria' });
+    assert.deepEqual(state.values[SUBJECT].map((s) => s.id), ['30']);
+    assert.deepEqual(state.values[COURSE].map((c) => c.id), ['3']);
+    state = checkLeaf(state, ASSESSES, leaf(300));
+    state = uncheckLeaf(state, ASSESSES, '300');
+    assert.deepEqual(state.values[SUBJECT].map((s) => s.id), ['30'], 'added on its own: kept');
+});
+
+test('quitar una materia se lleva sus hojas y su curso si queda vacío', () => {
+    let state = checkLeaf(createState({}), ASSESSES, leaf(300, '30'));
+    state = checkLeaf(state, ASSESSES, leaf(310, '31'));
+    let result = dropSubject(state, '30');
+    assert.deepEqual(result.state.values[COURSE].map((c) => c.id), ['3'], 'another subject keeps it');
+    assert.equal(result.removed, 2);
+    result = dropSubject(result.state, '31');
+    assert.deepEqual(result.state.values[COURSE], []);
+    assert.deepEqual(result.state.values[ASSESSES], []);
+});
+
+test('los estados anteriores, sin «derived», siguen funcionando', () => {
+    const legacy = { ...createState({}) };
+    delete legacy.derived;
+    const state = uncheckLeaf(checkLeaf(legacy, TEACHES, leaf(303)), TEACHES, '303');
+    assert.deepEqual(state.values[SUBJECT], []);
+});
