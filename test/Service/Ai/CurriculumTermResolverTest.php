@@ -41,6 +41,16 @@ final class CurriculumTermResolverTest extends TestCase
         self::assertSame($families, (new CurriculumTermResolver($search))->listSubjectFamilies(2));
     }
 
+    /** ADR-0033: the hint is resolved by the curriculum search, unchanged. */
+    public function testHintIsResolvedByTheCurriculumSearch(): void
+    {
+        $hint = ['etapaIds' => [1], 'subjectNames' => ['Matemáticas (ESO)'], 'courseIds' => [13]];
+        $search = $this->createMock(CurriculumSearch::class);
+        $search->expects(self::once())->method('anchorHint')->with([13], [70])->willReturn($hint);
+
+        self::assertSame($hint, (new CurriculumTermResolver($search))->describeHint([13], [70]));
+    }
+
     public function testLeavesShowTheirNotationAsCodeAndTheirDefinitionAsText(): void
     {
         $search = $this->createMock(CurriculumSearch::class);
