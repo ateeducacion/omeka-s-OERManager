@@ -216,7 +216,7 @@ foreach ($items as $item) {
     }
 }
 check(
-    'ningún REA del catálogo resuelve la miniatura a cadena vacía',
+    'ningún recursos educativos del catálogo resuelve la miniatura a cadena vacía',
     [] === $emptyStringThumbnails,
     'ids con cadena vacía: ' . implode(', ', $emptyStringThumbnails)
 );
@@ -238,7 +238,7 @@ foreach ($items as $item) {
     }
 }
 if (null === $withMediaExample) {
-    skip('un REA con medios trae nombre/tipo/tamaño no vacíos', 'ningún REA del catálogo tiene medios');
+    skip('un REA con medios trae nombre/tipo/tamaño no vacíos', 'ningún recursos educativos del catálogo tiene medios');
 } else {
     $allFilled = true;
     foreach ($withMediaExample['media'] as $one) {
@@ -285,7 +285,7 @@ foreach ($items as $item) {
 }
 check(
     'groups + axes + orphans suma exactamente los valores de alineamiento enlazados, en los ' . count($items)
-        . ' REA del catálogo',
+        . ' recursos educativos del catálogo',
     [] === $mismatches,
     implode(' · ', $mismatches)
 );
@@ -375,7 +375,7 @@ foreach ($items as $item) {
     }
 }
 if (0 === $allMediaChecked) {
-    skip('cada medio del catálogo trae renderedHtml no vacío', 'ningún REA del catálogo tiene medios');
+    skip('cada medio del catálogo trae renderedHtml no vacío', 'ningún recursos educativos del catálogo tiene medios');
 } else {
     check(
         sprintf('los %d medios del catálogo traen renderedHtml no vacío', $allMediaChecked),

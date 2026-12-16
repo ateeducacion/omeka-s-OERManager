@@ -357,7 +357,7 @@ export function buildAlignmentEditor(config, $panel, recatalog) {
             .append(button('button oer-ae-back oer-ae-quiet', t('Seguir editando')))
             .append($('<div>')
                 .append($('<h4>').attr({ id: reviewHeadingId, tabindex: '-1' }).addClass('oer-ae-title').text(t('Revisar los cambios')))
-                .append($('<p>').addClass('oer-ae-muted').text(t('Nada se escribe en el REA hasta que confirmes.')))))
+                .append($('<p>').addClass('oer-ae-muted').text(t('Nada se escribe en el recurso educativo hasta que confirmes.')))))
         .append($('<div>').addClass('oer-ae-review-grid')
             .append($('<div>').addClass('oer-ae-review-body'))
             .append($('<aside>').addClass('oer-ae-review-aside')

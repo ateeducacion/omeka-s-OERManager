@@ -85,7 +85,7 @@ export function proposalNotice(aiProposal, translate = (text) => text) {
     const [year, month, day] = aiProposal.created.slice(0, 10).split('-');
     let text = translate('Propuesta IA del %s.').replace('%s', `${day}/${month}/${year}`);
     if (aiProposal.changed) {
-        text += ' ' + translate('El REA ha cambiado desde la propuesta.');
+        text += ' ' + translate('El recurso educativo ha cambiado desde la propuesta.');
     }
     return text;
 }

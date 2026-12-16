@@ -385,7 +385,7 @@ function resourceRow(entry, index, count) {
   const name = entry.kind === 'url' ? entry.url : entry.name;
   const meta = entry.kind === 'url' ? t('Enlace · ya no se admite: quítalo y sube el fichero')
     : entry.kind === 'upload' ? [formatBytes(entry.size), t('subido')].filter(Boolean).join(' · ')
-      : isLink ? t('Enlace del REA') : [formatBytes(entry.size), t('guardado en el REA')].filter(Boolean).join(' · ');
+      : isLink ? t('Enlace del recurso educativo') : [formatBytes(entry.size), t('guardado en el recurso educativo')].filter(Boolean).join(' · ');
   return h('li', { class: 'oer-wz-res' + (index === 0 ? ' is-main' : '') + (entry.error ? ' is-error' : ''), 'data-wz-res': '' },
     h('span', { class: 'oer-wz-badge' + (isLink ? ' is-soft' : '') }, icon(isLink ? 'link' : 'file')),
     h('div', { class: 'oer-wz-file-text' },
@@ -409,7 +409,7 @@ function stepResource() {
       h('p', {}, ui.uploadError.message))));
   }
   if (list.length) {
-    parts.push(h('ol', { class: 'oer-wz-reslist', 'aria-label': t('Ficheros del REA') },
+    parts.push(h('ol', { class: 'oer-wz-reslist', 'aria-label': t('Ficheros del recurso educativo') },
       list.map((entry, i) => resourceRow(entry, i, list.length))));
   }
   if (ui.prefilled) {
@@ -912,7 +912,7 @@ function stepReview() {
   if (ui.duplicates && ui.duplicates.length) {
     parts.push(h('div', { role: 'region', 'aria-label': t('Puede que ya esté en la Mediateca') }, notice('', 'copy',
       h('p', { class: 'oer-wz-notice-title' }, t('Puede que ya esté en la Mediateca')),
-      h('p', {}, t('Hay otro REA con el mismo título o con un fichero del mismo nombre. Ábrelo para comprobarlo. Si es distinto, puedes proponer el tuyo igualmente.')),
+      h('p', {}, t('Hay otro recurso educativo con el mismo título o con un fichero del mismo nombre. Ábrelo para comprobarlo. Si es distinto, puedes proponer el tuyo igualmente.')),
       h('ul', {}, ui.duplicates.map((d) => h('li', {}, h('a', { href: d.url, target: '_blank', rel: 'noopener' }, d.title),
         h('span', { class: 'oer-wz-help' }, d.reason === 'name' ? t('mismo nombre de fichero') : t('mismo título'))))))));
   }

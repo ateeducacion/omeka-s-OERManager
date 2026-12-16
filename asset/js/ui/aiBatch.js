@@ -10,12 +10,12 @@ import { batchTarget } from './governanceBatch.js';
 const JOB_KEY = 'oer-ai-batch-job';
 const POLL_MS = 3000;
 const ERROR_TEXT = {
-    empty: 'La selección no contiene REA.',
+    empty: 'La selección no contiene recursos educativos.',
     too_many: 'La selección supera el máximo permitido por lote; acota el filtro.',
-    class_unresolved: 'No se encuentra la clase de REA en esta instalación.',
+    class_unresolved: 'No se encuentra la clase de recurso educativo en esta instalación.',
     computed_truncated: 'El filtro de integridad o de anclaje supera el tope de cálculo; combínalo con otro filtro.',
     running: 'Ya hay un lote de IA en marcha. Espera a que termine.',
-    nothing: 'Ningún REA de la selección necesita propuesta.',
+    nothing: 'Ningún recurso educativo de la selección necesita propuesta.',
     ai_disabled: 'La IA no está configurada.',
     dispatch: 'No se pudo iniciar el lote.',
     csrf: 'La sesión ha caducado. Recarga la página.',

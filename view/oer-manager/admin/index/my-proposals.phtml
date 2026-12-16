@@ -41,7 +41,7 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager my-proposals')
 
 <?php if ($canWizard): ?>
 <div id="page-actions">
-    <a class="button oer-wizard-add" href="<?php echo $escape($wizardUrl); ?>"><?php echo $escape($translate('Añadir REA')); ?></a>
+    <a class="button oer-wizard-add" href="<?php echo $escape($wizardUrl); ?>"><?php echo $escape($translate('Añadir recurso educativo')); ?></a>
 </div>
 <?php endif; ?>
 
@@ -122,7 +122,7 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager my-proposals')
     </tbody>
 </table>
 <?php else: ?>
-<p class="no-resources"><?php echo $translate('No tienes REA propios en tus sitios.'); ?></p>
+<p class="no-resources"><?php echo $translate('No tienes recursos educativos propios en tus sitios.'); ?></p>
 <?php endif; ?>
 
 <?php // Same sidebar as the master view (ADR-0017 §1): the core fills it. ?>

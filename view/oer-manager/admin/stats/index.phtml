@@ -39,8 +39,10 @@ $allYears = array_sum(array_column($years, 'count'));
 $i18n = [
     'subject' => $this->translate('Materia'),
     'notApplicable' => $this->translate('No existe en este curso'),
-    'gap' => $this->translate('Sin REA'),
-    'rea' => $this->translate('REA'),
+    'gap' => $this->translate('Sin recursos educativos'),
+    // TASK-089: the count unit, singular and plural («1 recurso educativo», «3 recursos educativos»).
+    'reaOne' => $this->translate('recurso educativo'),
+    'rea' => $this->translate('recursos educativos'),
     'layoutSaveFailed' => $this->translate('No se pudo guardar la disposición; se mantiene mientras no recargues la página.'),
 ];
 // Movable cards and collapsible stages of «Conteo por dimensión» (TASK-047 revision, 2026-10-11).
@@ -68,7 +70,7 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
 <?php if ($truncated): ?>
 <div class="messages">
     <ul class="warning">
-        <li><?php echo $this->translate('El catálogo supera el tope de agregación: las estadísticas se calculan sobre los primeros REA hasta el tope.'); ?></li>
+        <li><?php echo $this->translate('El catálogo supera el tope de agregación: las estadísticas se calculan sobre los primeros recursos educativos hasta el tope.'); ?></li>
     </ul>
 </div>
 <?php endif; ?>
@@ -88,8 +90,8 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
         <?php endforeach; ?>
     </select>
     <button type="submit" class="oer-stats-apply"><?php echo $this->translate('Aplicar'); ?></button>
-    <span class="oer-stats-scope"><?php echo $this->escapeHtml(sprintf($this->translate('%d REA en estas estadísticas'), $total)); ?></span>
-    <span class="oer-stats-hint"><?php echo $this->translate('Fecha de alta del REA en el catálogo (o:created), no la de su producción.'); ?></span>
+    <span class="oer-stats-scope"><?php echo $this->escapeHtml(sprintf($this->translate('%d recursos educativos en estas estadísticas'), $total)); ?></span>
+    <span class="oer-stats-hint"><?php echo $this->translate('Fecha de alta del recurso educativo en el catálogo (o:created), no la de su producción.'); ?></span>
 </form>
 
 <section class="oer-stats-section oer-stats-coverage">
@@ -103,12 +105,12 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
     </div>
     <p class="oer-stats-legend">
         <span class="oer-heat-legend oer-heat-na">·</span> <?php echo $this->translate('la materia no existe en ese curso'); ?>
-        <span class="oer-heat-legend oer-heat-gap">0</span> <?php echo $this->translate('existe y no tiene REA'); ?>
+        <span class="oer-heat-legend oer-heat-gap">0</span> <?php echo $this->translate('existe y no tiene recursos educativos'); ?>
         <span class="oer-heat-legend oer-heat-1">1</span><span class="oer-heat-legend oer-heat-3">…</span><span class="oer-heat-legend oer-heat-5">n</span>
-        <?php echo $this->translate('REA enlazados a la materia de ese curso'); ?>
+        <?php echo $this->translate('Recursos educativos enlazados a la materia de ese curso'); ?>
     </p>
     <?php if (!$hasUniverse): ?>
-    <p class="oer-stats-note"><?php echo $this->translate('No se distinguen los huecos: no se encuentra el conjunto de ítems del currículo (configuración del módulo), así que solo se muestran las materias que usa algún REA.'); ?></p>
+    <p class="oer-stats-note"><?php echo $this->translate('No se distinguen los huecos: no se encuentra el conjunto de ítems del currículo (configuración del módulo), así que solo se muestran las materias que usa algún recurso educativo.'); ?></p>
     <?php endif; ?>
     <?php if (($statsData['coverage']['unplaced'] ?? 0) > 0): ?>
     <p class="oer-stats-note"><?php echo $this->escapeHtml(sprintf(
@@ -171,7 +173,7 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
             </div>
             <p>
                 <?php echo $this->escapeHtml(sprintf(
-                    $this->translate('%s%% de los REA sin incidencias de integridad (%d de %d).'),
+                    $this->translate('%s%% de los recursos educativos sin incidencias de integridad (%d de %d).'),
                     $completeness['okPercent'],
                     $completeness['ok'],
                     $completeness['total']

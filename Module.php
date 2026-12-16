@@ -326,7 +326,7 @@ class Module extends AbstractModule implements InitProviderInterface
         if ($isAdd) {
             // Spec §6.1: every new REA is born private.
             echo $this->governedNote($view->escapeHtml(
-                $view->translate('Los REA se crean privados; se publican al curarlos.') // @translate
+                $view->translate('Los recursos educativos se crean privados; se publican al curarlos.') // @translate
             ));
         }
     }
@@ -370,10 +370,11 @@ class Module extends AbstractModule implements InitProviderInterface
             return;
         }
         if (Service\Workflow\Actor::CURATOR === $kind) {
-            $note = 'Los cambios de visibilidad o propietario de los REA de la selección se omitirán.'; // @translate
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+            $note = 'Los cambios de visibilidad o propietario de los recursos educativos de la selección se omitirán.'; // @translate
         } else {
             // @translate
-            $note = 'Los REA de la selección siguen el flujo de curación: '
+            $note = 'Los recursos educativos de la selección siguen el flujo de curación: '
                 . 'se omitirán y quedarán en el registro del trabajo.';
         }
         echo $this->governedNote($view->escapeHtml($view->translate($note)));
@@ -713,7 +714,7 @@ class Module extends AbstractModule implements InitProviderInterface
         $entityId = null === $entity->getId() ? null : (int) $entity->getId();
         $isRea = $isLearningResource || $wasLearningResource;
         if ($guard->rejects($before, $after, $isRea, $identity?->getRole(), $scope->covers($entityId))) {
-            $message = 'El estado y el motivo del flujo de curación de un REA solo cambian con '
+            $message = 'El estado y el motivo del flujo de curación de un recurso educativo solo cambian con '
                 . 'sus acciones (proponer, rechazar, publicar…), no a mano.'; // @translate
             $event->getParam('errorStore')->addError(Service\Workflow\WorkflowStatus::STATUS_TERM, $message);
         }
@@ -775,7 +776,7 @@ class Module extends AbstractModule implements InitProviderInterface
             'type' => \Omeka\Form\Element\Columns::class,
             'options' => [
                 'element_group' => 'columns',
-                'label' => 'Columnas de la vista maestra de REA', // @translate
+                'label' => 'Columnas de la vista maestra de recursos educativos', // @translate
                 'columns_context' => 'admin',
                 'columns_resource_type' => 'oer_items',
                 'columns_user_id' => $userId,
@@ -786,7 +787,7 @@ class Module extends AbstractModule implements InitProviderInterface
             'type' => \Omeka\Form\Element\BrowseDefaults::class,
             'options' => [
                 'element_group' => 'browse_defaults',
-                'label' => 'Orden por defecto de la vista maestra de REA', // @translate
+                'label' => 'Orden por defecto de la vista maestra de recursos educativos', // @translate
                 'browse_defaults_context' => 'admin',
                 'browse_defaults_resource_type' => 'oer_items',
                 'browse_defaults_user_id' => $userId,

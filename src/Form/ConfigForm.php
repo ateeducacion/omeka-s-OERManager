@@ -172,7 +172,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Number',
             'options' => [
                 'label' => 'CustomVocab de motivos de descarte', // @translate
-                'info' => 'ID del CustomVocab de términos con los motivos para descartar un REA. '
+                'info' => 'ID del CustomVocab de términos con los motivos para descartar un recurso educativo. '
                     . 'El módulo NO lo crea. Si se deja vacío, el motivo se escribe a mano.', // @translate
             ],
             'attributes' => [
@@ -186,9 +186,9 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => GovernanceSettings::REA_TEMPLATE_ID,
             'type' => 'Number',
             'options' => [
-                'label' => 'Plantilla de los REA (resource_template)', // @translate
-                'info' => 'ID de la plantilla propia de los REA. Sirve para distinguirla de '
-                    . 'cualquier otra plantilla al comprobar la integridad: un REA con otra '
+                'label' => 'Plantilla de los recursos educativos (resource_template)', // @translate
+                'info' => 'ID de la plantilla propia de los recursos educativos. Sirve para distinguirla de '
+                    . 'cualquier otra plantilla al comprobar la integridad: un recurso educativo con otra '
                     . 'plantilla se valida con la regla mínima y se avisa.', // @translate
             ],
             'attributes' => [
@@ -204,8 +204,9 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Number',
             'options' => [
                 'label' => 'Sitio REA (id)', // @translate
-                'info' => 'ID del sitio al que pertenece todo REA y sobre el que el equipo '
-                    . 'tiene permiso. Un REA fuera de él se avisa como «REA sin sitio REA». '
+                'info' => 'ID del sitio al que pertenece todo recurso educativo y sobre el que el equipo '
+                    // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+                    . 'tiene permiso. Un recurso educativo fuera de él se avisa como «Recurso educativo sin sitio REA». '
                     . 'Vacío: el aviso no se evalúa.', // @translate
             ],
             'attributes' => [
@@ -237,7 +238,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Text',
             'options' => [
                 'label' => 'Titular de derechos por defecto (dcterms:rightsHolder)', // @translate
-                'info' => 'Valor que se propone al rellenar la ficha de un REA.', // @translate
+                'info' => 'Valor que se propone al rellenar la ficha de un recurso educativo.', // @translate
             ],
             'attributes' => [
                 'id' => GovernanceSettings::DEFAULT_RIGHTS_HOLDER,
@@ -252,7 +253,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'options' => [
                 'label' => 'Licencia por defecto del asistente (URI)', // @translate
                 'info' => 'URI de una licencia del vocabulario de licencias. El asistente para '
-                    . 'añadir REA la propone cuando el fichero no declara ninguna. '
+                    . 'añadir recursos educativos la propone cuando el fichero no declara ninguna. '
                     . 'Vacío: sin licencia por defecto.', // @translate
             ],
             'attributes' => [

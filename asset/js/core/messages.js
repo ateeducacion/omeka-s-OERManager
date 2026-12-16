@@ -13,8 +13,8 @@ const MESSAGES = {
     invalid: 'Hay destinos inválidos en la propuesta.',
     unexpected: 'Error inesperado; inténtalo de nuevo.',
     // Reversibilidad (TASK-007).
-    'no-event': 'Este REA no tiene ninguna re-catalogación registrada que deshacer.',
-    stale: 'El REA cambió después de esa re-catalogación: deshacer descartaría lo hecho luego.',
+    'no-event': 'Este recurso educativo no tiene ninguna re-catalogación registrada que deshacer.',
+    stale: 'El recurso educativo cambió después de esa re-catalogación: deshacer descartaría lo hecho luego.',
     unchanged: 'No había cambios que aplicar.'
 };
 
