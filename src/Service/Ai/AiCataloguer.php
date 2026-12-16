@@ -47,6 +47,8 @@ final class AiCataloguer
      *     declares, resolved in the curriculum by ProposeRunner (`alignment`: ids per dimension,
      *     `unresolved`: what the curriculum lacked). When it resolves any dimension it IS the
      *     curricular proposal and the curricular model is not called; the axes still use it.
+     * @param array{courses?:list<int>, subjects?:list<int>} $hint the REA's own course and
+     *     course-subject ids, the classifier's starting point (decision 2026-12-16).
      * @return array<string,mixed>
      */
     public function propose(
@@ -54,7 +56,8 @@ final class AiCataloguer
         array $files,
         array $images = [],
         ?ProgressReporter $progress = null,
-        ?array $declared = null
+        ?array $declared = null,
+        array $hint = []
     ): array {
         $declaredAlignment = self::declaredAlignment($declared);
         $progress ??= new NullProgressReporter();
@@ -98,6 +101,10 @@ final class AiCataloguer
         $visionDescriptions = $this->vision->describe($images, $rescuable);
         $lap('vision_ms');
         $context = new ItemContext($metadataText, $media->text(), '', $visionDescriptions);
+        if ($hint) {
+            // Decision 2026-12-16: the REA's own anchoring as the starting point.
+            $context = $context->withHint($hint['courses'] ?? [], $hint['subjects'] ?? []);
+        }
 
         // Destilación (ADR-0011): el modelo barato produce una ficha fiel que usan
         // los pasos gruesos; los pasos finos conservan el crudo de medios.

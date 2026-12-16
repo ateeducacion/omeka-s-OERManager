@@ -8,6 +8,7 @@ use OERManager\Service\Curriculum\CurModel;
 use OERManager\Service\Curriculum\CurriculumTerms;
 use OERManager\Service\CurriculumSearch;
 use OERManager\Test\Support\RepresentationFactory;
+use Omeka\Api\Exception\NotFoundException;
 use Omeka\Api\Manager;
 use Omeka\Settings\Settings;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -303,5 +304,35 @@ final class CurriculumSearchIntegrationTest extends TestCase
             'cur:materia',
             'Matemáticas (ESO)'
         )], $this->queries);
+    }
+
+    /** ADR-0033: the REA's own course subjects and courses, read by id; an unreadable id is skipped. */
+    public function testAnchorHintReadsTheIdsAndSkipsWhatCannotBeRead(): void
+    {
+        $stage = $this->stage(1, 'ESO', 'Educación Secundaria Obligatoria');
+        $course = $this->curItem(13, CurModel::CURSO, '3º ESO', ['cur:etapa' => $this->link($stage)]);
+        $materia = $this->curItem(70, CurModel::MATERIA, 'Matemáticas (ESO)');
+        $subject = $this->curItem(130, CurModel::MATERIA_CURSO, 'Matemáticas 3º ESO', [
+            'cur:etapa' => $this->link($stage),
+            'cur:curso' => $this->link($course),
+            'cur:materia' => $this->link($materia),
+        ]);
+        $byId = [13 => $course, 130 => $subject];
+        $read = [];
+        $this->api->method('read')->willReturnCallback(function ($resource, $id) use ($byId, &$read) {
+            $this->assertSame('items', $resource);
+            $read[] = $id;
+            if (!isset($byId[$id])) {
+                throw new NotFoundException('missing');
+            }
+            return $this->response($byId[$id]);
+        });
+
+        $this->assertSame(
+            ['etapaIds' => [1], 'subjectNames' => ['Matemáticas (ESO)'], 'courseIds' => [13]],
+            $this->search->anchorHint([13], [130, 999])
+        );
+        $this->assertSame([130, 999, 13], $read);
+        $this->assertSame([], $this->queries, 'read by id, never searched');
     }
 }

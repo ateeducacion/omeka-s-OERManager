@@ -1,0 +1,110 @@
+# python3 -I scripts/compare.py <blind> <alt>... (10 000 resamples over REA, seed 1)
+2026-12-16-hint-blind.json: 13 REA, 39 runs, failed 0, total $0.6459
+  per proposal: cost $0.0166, LLM calls 9.3, wall 17.7s (median 17.5s), curricular 12.3s
+  lrmi:teaches           P 0.309  R 0.465  F1 0.371
+  lrmi:assesses          P 0.336  R 0.722  F1 0.459
+  lrmi:educationalLevel  P 0.619  R 1.000  F1 0.765
+  schema:about           P 0.600  R 1.000  F1 0.750
+  course_exact: "18/39"
+  course_in_cycle: "39/39"
+  declared_leaves_hit: "85/153"
+  cycle_leaves_hit: "95/153"
+2026-12-16-hint-truth.json: 13 REA, 39 runs, failed 0, total $0.5604
+  per proposal: cost $0.0144, LLM calls 6.0, wall 14.0s (median 13.5s), curricular 8.5s
+  lrmi:teaches           P 0.419  R 0.626  F1 0.502
+  lrmi:assesses          P 0.395  R 0.870  F1 0.543
+  lrmi:educationalLevel  P 1.000  R 1.000  F1 1.000
+  schema:about           P 1.000  R 1.000  F1 1.000
+  course_exact: "39/39"
+  course_in_cycle: "39/39"
+  declared_leaves_hit: "109/153"
+  cycle_leaves_hit: "109/153"
+2026-12-16-hint-wrong.json: 13 REA, 38 runs, failed 1, total $0.5381
+  per proposal: cost $0.0142, LLM calls 6.9, wall 19.7s (median 13.6s), curricular 14.2s
+  lrmi:teaches           P 0.150  R 0.177  F1 0.163
+  lrmi:assesses          P 0.149  R 0.208  F1 0.173
+  lrmi:educationalLevel  P 0.927  R 1.000  F1 0.962
+  schema:about           P 0.293  R 0.316  F1 0.304
+  course_exact: "35/38"
+  course_in_cycle: "38/38"
+  declared_leaves_hit: "28/149"
+  cycle_leaves_hit: "28/149"
+2026-12-16-hint-truth-strict.json: 13 REA, 39 runs, failed 0, total $0.5856
+  per proposal: cost $0.0150, LLM calls 7.0, wall 15.2s (median 15.2s), curricular 9.5s
+  lrmi:teaches           P 0.426  R 0.636  F1 0.510
+  lrmi:assesses          P 0.417  R 0.889  F1 0.568
+  lrmi:educationalLevel  P 1.000  R 1.000  F1 1.000
+  schema:about           P 1.000  R 1.000  F1 1.000
+  hint: confirmed 39, rejected 0, unchecked 0, fell back 0 of 39
+  course_exact: "39/39"
+  course_in_cycle: "39/39"
+  declared_leaves_hit: "111/153"
+  cycle_leaves_hit: "111/153"
+2026-12-16-hint-wrong-strict.json: 13 REA, 38 runs, failed 1, total $0.5845
+  per proposal: cost $0.0154, LLM calls 8.8, wall 21.0s (median 18.9s), curricular 15.4s
+  lrmi:teaches           P 0.281  R 0.392  F1 0.328
+  lrmi:assesses          P 0.295  R 0.585  F1 0.392
+  lrmi:educationalLevel  P 0.633  R 1.000  F1 0.776
+  schema:about           P 0.533  R 0.842  F1 0.653
+  hint: confirmed 7, rejected 31, unchecked 0, fell back 32 of 38
+  course_exact: "20/38"
+  course_in_cycle: "38/38"
+  declared_leaves_hit: "69/150"
+  cycle_leaves_hit: "79/150"
+
+
+2026-12-16-hint-truth.json vs 2026-12-16-hint-blind.json: 13 paired REA
+  lrmi:teaches           dF1 +0.131  95% [+0.055, +0.209]  P(better) 1.00  REA won/lost 7/0
+                         dP  +0.110  95% [+0.046, +0.180]  P(better) 1.00
+                         dR  +0.162  95% [+0.069, +0.253]  P(better) 1.00
+  lrmi:assesses          dF1 +0.085  95% [-0.022, +0.206]  P(better) 0.92  REA won/lost 3/2
+                         dP  +0.059  95% [-0.022, +0.152]  P(better) 0.91
+                         dR  +0.148  95% [-0.019, +0.333]  P(better) 0.95
+  lrmi:educationalLevel  dF1 +0.235  95% [+0.133, +0.322]  P(better) 1.00  REA won/lost 7/0
+                         dP  +0.381  95% [+0.235, +0.487]  P(better) 1.00
+                         dR  +0.000  95% [+0.000, +0.000]  P(better) 0.00
+  schema:about           dF1 +0.250  95% [+0.133, +0.339]  P(better) 1.00  REA won/lost 7/0
+                         dP  +0.400  95% [+0.235, +0.506]  P(better) 1.00
+                         dR  +0.000  95% [+0.000, +0.000]  P(better) 0.00
+
+2026-12-16-hint-wrong.json vs 2026-12-16-hint-blind.json: 13 paired REA
+  lrmi:teaches           dF1 -0.208  95% [-0.332, -0.098]  P(better) 0.00  REA won/lost 2/8
+                         dP  -0.158  95% [-0.262, -0.061]  P(better) 0.00
+                         dR  -0.288  95% [-0.464, -0.152]  P(better) 0.00
+  lrmi:assesses          dF1 -0.286  95% [-0.437, -0.145]  P(better) 0.00  REA won/lost 1/8
+                         dP  -0.188  95% [-0.311, -0.086]  P(better) 0.00
+                         dR  -0.515  95% [-0.733, -0.296]  P(better) 0.00
+  lrmi:educationalLevel  dF1 +0.197  95% [+0.095, +0.290]  P(better) 1.00  REA won/lost 6/0
+                         dP  +0.308  95% [+0.159, +0.435]  P(better) 1.00
+                         dR  +0.000  95% [+0.000, +0.000]  P(better) 0.00
+  schema:about           dF1 -0.446  95% [-0.647, -0.246]  P(better) 0.00  REA won/lost 0/9
+                         dP  -0.307  95% [-0.509, -0.129]  P(better) 0.00
+                         dR  -0.684  95% [-0.921, -0.432]  P(better) 0.00
+
+2026-12-16-hint-truth-strict.json vs 2026-12-16-hint-blind.json: 13 paired REA
+  lrmi:teaches           dF1 +0.139  95% [+0.073, +0.208]  P(better) 1.00  REA won/lost 9/0
+                         dP  +0.117  95% [+0.061, +0.179]  P(better) 1.00
+                         dR  +0.172  95% [+0.091, +0.256]  P(better) 1.00
+  lrmi:assesses          dF1 +0.109  95% [+0.006, +0.214]  P(better) 0.99  REA won/lost 4/0
+                         dP  +0.081  95% [+0.006, +0.159]  P(better) 0.99
+                         dR  +0.167  95% [+0.000, +0.333]  P(better) 0.96
+  lrmi:educationalLevel  dF1 +0.235  95% [+0.133, +0.322]  P(better) 1.00  REA won/lost 7/0
+                         dP  +0.381  95% [+0.235, +0.487]  P(better) 1.00
+                         dR  +0.000  95% [+0.000, +0.000]  P(better) 0.00
+  schema:about           dF1 +0.250  95% [+0.133, +0.339]  P(better) 1.00  REA won/lost 7/0
+                         dP  +0.400  95% [+0.235, +0.506]  P(better) 1.00
+                         dR  +0.000  95% [+0.000, +0.000]  P(better) 0.00
+
+2026-12-16-hint-wrong-strict.json vs 2026-12-16-hint-blind.json: 13 paired REA
+  lrmi:teaches           dF1 -0.043  95% [-0.130, +0.018]  P(better) 0.11  REA won/lost 4/3
+                         dP  -0.027  95% [-0.094, +0.020]  P(better) 0.16
+                         dR  -0.073  95% [-0.203, +0.010]  P(better) 0.05
+  lrmi:assesses          dF1 -0.066  95% [-0.154, -0.007]  P(better) 0.00  REA won/lost 0/4
+                         dP  -0.041  95% [-0.096, -0.005]  P(better) 0.00
+                         dR  -0.137  95% [-0.333, -0.011]  P(better) 0.00
+  lrmi:educationalLevel  dF1 +0.011  95% [-0.025, +0.072]  P(better) 0.60  REA won/lost 1/1
+                         dP  +0.014  95% [-0.034, +0.102]  P(better) 0.60
+                         dR  +0.000  95% [+0.000, +0.000]  P(better) 0.00
+  schema:about           dF1 -0.097  95% [-0.247, -0.007]  P(better) 0.00  REA won/lost 0/3
+                         dP  -0.067  95% [-0.191, -0.003]  P(better) 0.01
+                         dR  -0.158  95% [-0.395, +0.000]  P(better) 0.00

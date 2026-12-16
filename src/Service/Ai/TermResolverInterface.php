@@ -54,4 +54,16 @@ interface TermResolverInterface
      * @return array<int,array{id:int,title:string,notation?:string,description:string,block:string,courseId:int,courseTitle:string,subjectId:int}>
      */
     public function listLeaves(string $dimension, int $etapaId, string $subjectName, array $courseIds = []): array;
+
+    /**
+     * The REA's own course and course-subject ids as the classifier's starting
+     * point (decision 2026-12-16): the stages, the subject names (`cur:Materia`)
+     * and the courses they resolve to in the curriculum. Ids that are not a
+     * `cur:Curso` or `cur:MateriaCurso` are ignored. Read only.
+     *
+     * @param list<int> $courseIds
+     * @param list<int> $subjectIds
+     * @return array{etapaIds:list<int>, subjectNames:list<string>, courseIds:list<int>}
+     */
+    public function describeHint(array $courseIds, array $subjectIds): array;
 }

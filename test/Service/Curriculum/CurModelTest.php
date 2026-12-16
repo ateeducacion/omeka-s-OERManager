@@ -360,4 +360,31 @@ final class CurModelTest extends TestCase
         ]);
         $this->assertSame("Primera\nSegunda", CurModel::blockDescription($block));
     }
+
+    /** Decision 2026-12-16: the REA's subjects and courses as the classifier's starting point. */
+    public function testAnchorHintResolvesSubjectsAndCourses(): void
+    {
+        $stage = $this->curItem(1, 'cur:Etapa', 'Primaria');
+        $course5 = $this->curItem(15, 'cur:Curso', '5º Primaria', ['cur:etapa' => [$this->value('', $stage, 'resource:item')]]);
+        $course6 = $this->curItem(16, 'cur:Curso', '6º Primaria', ['cur:etapa' => [$this->value('', $stage, 'resource:item')]]);
+        $materia = $this->curItem(40, 'cur:Materia', 'Conocimiento del Medio (Primaria)', [
+            'skos:prefLabel' => [$this->value('Conocimiento del Medio (Primaria)')],
+        ]);
+        $subject = $this->curItem(151, 'cur:MateriaCurso', 'Medio · 5º Primaria', [
+            'cur:etapa' => [$this->value('', $stage, 'resource:item')],
+            'cur:curso' => [$this->value('', $course5, 'resource:item')],
+            'cur:materia' => [$this->value('', $materia, 'resource:item')],
+        ]);
+        $notACourse = $this->curItem(99, 'cur:Materia', 'X', []);
+
+        $this->assertSame(
+            ['etapaIds' => [1], 'subjectNames' => ['Conocimiento del Medio (Primaria)'], 'courseIds' => [15]],
+            CurModel::anchorHint([$subject], [$course5, $course6, $notACourse])
+        );
+        $this->assertSame(
+            ['etapaIds' => [1], 'subjectNames' => [], 'courseIds' => [15, 16]],
+            CurModel::anchorHint([], [$course5, $course6, $notACourse])
+        );
+        $this->assertSame(['etapaIds' => [], 'subjectNames' => [], 'courseIds' => []], CurModel::anchorHint([$notACourse], []));
+    }
 }

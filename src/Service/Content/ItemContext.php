@@ -25,13 +25,40 @@ final class ItemContext
         private string $metadata,
         private string $mediaText,
         private string $ficha = '',
-        private array $visionDescriptions = []
+        private array $visionDescriptions = [],
+        private array $hint = ['courses' => [], 'subjects' => []]
     ) {
     }
 
     public function withFicha(string $ficha): self
     {
-        return new self($this->metadata, $this->mediaText, $ficha, $this->visionDescriptions);
+        return new self($this->metadata, $this->mediaText, $ficha, $this->visionDescriptions, $this->hint);
+    }
+
+    /**
+     * The REA's own course and course-subject ids (decision 2026-12-16): the
+     * classifier's starting point, with a blind fallback. Ids, not text: they
+     * are resolved in the curriculum, never shown to a model as instructions.
+     *
+     * @param list<int> $courses
+     * @param list<int> $subjects
+     */
+    public function withHint(array $courses, array $subjects): self
+    {
+        $ids = static fn (array $list): array => array_values(array_unique(array_filter(
+            array_map('intval', $list),
+            static fn (int $id): bool => $id > 0
+        )));
+        return new self($this->metadata, $this->mediaText, $this->ficha, $this->visionDescriptions, [
+            'courses' => $ids($courses),
+            'subjects' => $ids($subjects),
+        ]);
+    }
+
+    /** @return array{courses:list<int>, subjects:list<int>} */
+    public function hint(): array
+    {
+        return $this->hint;
     }
 
     /** Texto para pasos gruesos: la ficha, o los metadatos si aún no hay ficha. */

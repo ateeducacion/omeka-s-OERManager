@@ -28,6 +28,8 @@ final class FakeTermResolver implements TermResolverInterface
     public array $leaves = [];
     /** @var array<int,array<string,mixed>> */
     public array $calls = [];
+    /** @var array{etapaIds:list<int>,subjectNames:list<string>,courseIds:list<int>} */
+    public array $hints = ['etapaIds' => [], 'subjectNames' => [], 'courseIds' => []];
 
     /** @param array<string,array<int,array<string,mixed>>> $byDimension */
     public function __construct(array $byDimension = [])
@@ -58,5 +60,11 @@ final class FakeTermResolver implements TermResolverInterface
             $leaves,
             static fn (array $leaf): bool => in_array((int) ($leaf['courseId'] ?? 0), $courseIds, true)
         ));
+    }
+
+    public function describeHint(array $courseIds, array $subjectIds): array
+    {
+        $this->calls[] = ['hint' => [$courseIds, $subjectIds]];
+        return $this->hints;
     }
 }
