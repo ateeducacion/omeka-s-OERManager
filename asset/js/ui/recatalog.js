@@ -205,7 +205,7 @@ export function initRecatalog(config) {
     });
 
     $(document).on('click', '.oer-recatalog-undo-btn', function () {
-        if (!window.confirm(Omeka.jsTranslate('¿Deshacer la última re-catalogación de este REA?'))) {
+        if (!window.confirm(Omeka.jsTranslate('¿Deshacer la última re-catalogación de este recurso educativo?'))) {
             return;
         }
         // `[data-item-id]` y no `.oer-recatalog`: desde TASK-033 el deshacer

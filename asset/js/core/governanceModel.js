@@ -282,7 +282,7 @@ export function sealLine(seal, translate = (text) => text) {
     if (seal.state === 'stale') {
         return {
             state: seal.state,
-            text: translate('Pendiente: se actualizará al guardar el REA o al recalcular los valores derivados.'),
+            text: translate('Pendiente: se actualizará al guardar el recurso educativo o al recalcular los valores derivados.'),
         };
     }
     const reasons = (seal.reasons || []).map(translate).join('; ');

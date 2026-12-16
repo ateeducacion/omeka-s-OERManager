@@ -19,8 +19,8 @@ test('lee la decisión y el prellenado que sirve drawer-details', () => {
 });
 
 test('una negativa trae su motivo y nunca abre el editor', () => {
-    const raw = JSON.stringify({ allowed: false, reason: 'REA descartado.', current: {} });
-    assert.deepEqual(parseRecatalog(raw), { allowed: false, reason: 'REA descartado.', current: {}, aiProposal: null });
+    const raw = JSON.stringify({ allowed: false, reason: 'Recurso educativo descartado.', current: {} });
+    assert.deepEqual(parseRecatalog(raw), { allowed: false, reason: 'Recurso educativo descartado.', current: {}, aiProposal: null });
 });
 
 test('sin datos o con datos rotos, cerrado: nunca una excepción', () => {
@@ -88,6 +88,6 @@ test('proposalNotice dates the proposal and warns when the REA changed', () => {
     assert.equal(proposalNotice({ created: '2026-11-25T10:31:07+00:00', changed: false }), 'Propuesta IA del 25/11/2026.');
     assert.equal(
         proposalNotice({ created: '2026-11-25T10:31:07+00:00', changed: true }),
-        'Propuesta IA del 25/11/2026. El REA ha cambiado desde la propuesta.'
+        'Propuesta IA del 25/11/2026. El recurso educativo ha cambiado desde la propuesta.'
     );
 });

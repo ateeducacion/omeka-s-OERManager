@@ -74,7 +74,7 @@ final class CurricularSummaryTest extends TestCase
     }
 
     /**
-     * 7 de los 19 REA del catálogo real tienen un curso que ninguna materia
+     * 7 de los 19 recursos educativos del catálogo real tienen un curso que ninguna materia
      * cubre. Perderlos en silencio sería peor que la celda que se sustituye.
      */
     public function testOrphanCoursesSurvive(): void

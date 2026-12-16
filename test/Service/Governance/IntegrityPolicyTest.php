@@ -351,7 +351,7 @@ final class IntegrityPolicyTest extends TestCase
         $issue = $issues[array_search('missing_downloadable', array_column($issues, 'code'), true)];
         $this->assertSame('o:media', $issue['field']);
         $this->assertSame('warning', $issue['severity']);
-        $this->assertSame('El REA no tiene ningún fichero descargable.', $issue['message']);
+        $this->assertSame('El recurso educativo no tiene ningún fichero descargable.', $issue['message']);
     }
 
     /** ADR-0028 §1-3: the gate lists what blocks; everything else only warns. */

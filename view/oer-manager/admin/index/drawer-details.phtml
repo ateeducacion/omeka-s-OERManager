@@ -118,7 +118,7 @@ $governanceFieldText = static function (array $entries): string {
 // materia sostiene. Los textos se redactan para ser ciertos en ambos.
 $orphanReasons = [
     'course-without-subject' => $translate('ninguna materia lo sostiene'),
-    'course-not-declared' => $translate('sin un curso que lo agrupe en este REA'),
+    'course-not-declared' => $translate('sin un curso que lo agrupe en este recurso educativo'),
 ];
 
 $severityLabels = [
@@ -415,7 +415,7 @@ $recatalogAttr = $escape((string) json_encode(
         );
     };
     ?>
-    <nav class="section-nav oer-panel-tabs" aria-label="<?php echo $escape($translate('Secciones del REA')); ?>">
+    <nav class="section-nav oer-panel-tabs" aria-label="<?php echo $escape($translate('Secciones del recurso educativo')); ?>">
     <ul role="tablist">
         <?php foreach ($panelTabs as $key => $label): ?>
         <?php $tabCount = $panelIssues['counts'][$key] ?? []; ?>
@@ -709,7 +709,7 @@ $recatalogAttr = $escape((string) json_encode(
             if (ReaSeal::GRANTED === $seal['state']) {
                 $sealText = ReaSeal::LABEL;
             } elseif (ReaSeal::STALE === $seal['state']) {
-                $sealText = $translate('Pendiente: se actualizará al guardar el REA o al recalcular los valores derivados.'); // @translate
+                $sealText = $translate('Pendiente: se actualizará al guardar el recurso educativo o al recalcular los valores derivados.'); // @translate
             } else {
                 $sealReasons = implode('; ', array_map($translate, $seal['reasons']));
                 $sealText = $translate('Sin sello') . ('' === $sealReasons ? '' : ': ' . $sealReasons); // @translate

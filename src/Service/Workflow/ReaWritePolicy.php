@@ -35,18 +35,23 @@ final class ReaWritePolicy
 
     /** @var array<string, string> */
     public const MESSAGES = [
-        self::STATE => 'Este REA está en revisión o publicado: solo el equipo curador puede cambiarlo.', // @translate
-        self::PROPOSED => 'Has propuesto este REA. Si necesitas cambiarlo, retira la propuesta.', // @translate
-        self::NOT_OWNER => 'Solo puedes cambiar los REA de los que eres propietario.', // @translate
-        self::DISCARDED => 'REA descartado: no se puede cambiar hasta reabrirlo.', // @translate
-        self::ROLE => 'Este REA sigue el flujo de curación: solo lo cambian los perfiles REA.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        self::VISIBILITY_CODE => 'La visibilidad de un REA la decide el flujo de curación: usa «Confirmar y publicar» o «Despublicar».', // @translate
-        self::LEAVE_CODE => 'Solo el equipo curador puede quitar a un REA su clase o el sitio REA.', // @translate
+        self::STATE => 'Este recurso educativo está en revisión o publicado: solo el equipo curador puede cambiarlo.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        self::ENTER_PUBLIC_CODE => 'Un ítem público no puede pasar a ser REA: hazlo privado antes, o pídeselo a un administrador.', // @translate
-        self::OWNER_CODE => 'Solo un administrador puede cambiar el propietario de un REA.', // @translate
-        self::DELETE_CODE => 'Solo puedes eliminar tus REA en borrador; los demás se descartan.', // @translate
+        self::PROPOSED => 'Has propuesto este recurso educativo. Si necesitas cambiarlo, retira la propuesta.', // @translate
+        self::NOT_OWNER => 'Solo puedes cambiar los recursos educativos de los que eres propietario.', // @translate
+        self::DISCARDED => 'Recurso educativo descartado: no se puede cambiar hasta reabrirlo.', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        self::ROLE => 'Este recurso educativo sigue el flujo de curación: solo lo cambian los perfiles de recursos educativos.', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        self::VISIBILITY_CODE => 'La visibilidad de un recurso educativo la decide el flujo de curación: usa «Confirmar y publicar» o «Despublicar».', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        self::LEAVE_CODE => 'Solo el equipo curador puede quitar a un recurso educativo su clase o el sitio REA.', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        self::ENTER_PUBLIC_CODE => 'Un ítem público no puede pasar a ser recurso educativo: hazlo privado antes, o pídeselo a un administrador.', // @translate
+        self::OWNER_CODE => 'Solo un administrador puede cambiar el propietario de un recurso educativo.', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        self::DELETE_CODE => 'Solo puedes eliminar tus recursos educativos en borrador; los demás se descartan.', // @translate
     ];
 
     /** @var list<string> every action this policy knows; anything else is refused for everyone */

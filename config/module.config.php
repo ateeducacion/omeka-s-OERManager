@@ -1027,7 +1027,7 @@ return [
         'Sin cambios', // @translate
         'Revisar cambios', // @translate
         'Revisar los cambios', // @translate
-        'Nada se escribe en el REA hasta que confirmes.', // @translate
+        'Nada se escribe en el recurso educativo hasta que confirmes.', // @translate
         'Seguir editando', // @translate
         'Resumen', // @translate
         'Se añaden', // @translate
@@ -1050,7 +1050,8 @@ return [
         'Propuesto', // @translate
         // TASK-085: the drawer's seal line, repainted after a governance save.
         'Sin sello', // @translate
-        'Pendiente: se actualizará al guardar el REA o al recalcular los valores derivados.', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        'Pendiente: se actualizará al guardar el recurso educativo o al recalcular los valores derivados.', // @translate
         Service\Seal\ReaSeal::MISSING_LICENCE,
         Service\Seal\ReaSeal::NOT_OPEN,
         Service\Seal\ReaSeal::MISSING_CREATOR,

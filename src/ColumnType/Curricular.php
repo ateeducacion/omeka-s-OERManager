@@ -140,7 +140,7 @@ class Curricular implements ColumnTypeInterface
             $flags[] = $translate('Anclaje incompleto'); // @translate
         }
         if ($hasOrphan) {
-            $flags[] = $translate('Hay cursos que ninguna materia del REA sostiene'); // @translate
+            $flags[] = $translate('Hay cursos que ninguna materia del recurso educativo sostiene'); // @translate
         }
         if ($hasLiteral) {
             $flags[] = $translate('Hay un valor literal donde debería haber un enlace al item-término'); // @translate

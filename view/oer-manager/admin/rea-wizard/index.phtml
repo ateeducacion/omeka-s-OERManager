@@ -32,7 +32,7 @@ $msgids = [
     'Más adelante', // @translate
     'Paso %d de 4', // @translate
     'Sube los ficheros de tu recurso. Puedes añadir varios: el primero de la lista es el principal.', // @translate
-    'Ficheros del REA', // @translate
+    'Ficheros del recurso educativo', // @translate
     'Enlace · ya no se admite: quítalo y sube el fichero', // @translate
     'El asistente solo admite ficheros: quita el enlace y sube el fichero del recurso en el paso «Tu recurso».', // @translate
     'Sube un fichero', // @translate
@@ -44,7 +44,7 @@ $msgids = [
     'Sustituir el recurso', // @translate
     'Mantener el actual', // @translate
     'Enlace a otra web', // @translate
-    'Fichero actual del REA', // @translate
+    'Fichero actual del recurso educativo', // @translate
     'subido', // @translate
     'Hemos rellenado algunos datos a partir del fichero. Revísalos en el paso siguiente.', // @translate
     'No podemos usar «%s»', // @translate
@@ -95,7 +95,7 @@ $msgids = [
     'Está todo lo necesario para proponerlo.', // @translate
     'Completar', // @translate
     'Puede que ya esté en la Mediateca', // @translate
-    'Hay otro REA con el mismo título o con un fichero del mismo nombre. Ábrelo para comprobarlo. Si es distinto, puedes proponer el tuyo igualmente.', // @translate
+    'Hay otro recurso educativo con el mismo título o con un fichero del mismo nombre. Ábrelo para comprobarlo. Si es distinto, puedes proponer el tuyo igualmente.', // @translate
     'mismo título', // @translate
     'mismo nombre de fichero', // @translate
     'Cambiar', // @translate
@@ -178,8 +178,8 @@ $json = static fn ($value): string => (string) json_encode(
 );
 $resumed = null !== $config && null !== ($config['item'] ?? null);
 $pageTitle = $resumed
-    ? (string) ($config['item']['values']['dcterms:title'][0] ?? $translate('Tu REA'))
-    : $translate('Añadir REA');
+    ? (string) ($config['item']['values']['dcterms:title'][0] ?? $translate('Tu recurso educativo'))
+    : $translate('Añadir recurso educativo');
 $icon = static fn (string $paths): string =>
     '<svg class="oer-wz-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' . $paths . '</svg>';
 
@@ -205,7 +205,7 @@ if (null !== $config) {
         <?php echo $icon('<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>'); ?>
         <?php echo $escape($translate('Lo que escribes se guarda en este equipo')); ?>
     </p>
-    <nav aria-label="<?php echo $escapeAttr($translate('Pasos para añadir el REA')); ?>">
+    <nav aria-label="<?php echo $escapeAttr($translate('Pasos para añadir el recurso educativo')); ?>">
         <ol class="oer-wz-steps" data-wz-steps></ol>
     </nav>
     <?php endif; ?>

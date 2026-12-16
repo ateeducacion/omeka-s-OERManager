@@ -58,7 +58,8 @@ test('renderHeatmap distingue n/a, hueco (0) y conteo sin depender del color', (
     const html = renderHeatmap(coverage);
     assert.match(html, /class="oer-heat-na"[^>]*><span aria-hidden="true">·<\/span><span class="oer-visually-hidden">No existe en este curso</);
     assert.match(html, /class="oer-heat-gap"[^>]*>0</);
-    assert.match(html, /class="oer-heat-5" title="Matemáticas · 1º Primaria: 7 REA">7</);
+    assert.match(html, /class="oer-heat-5" title="Matemáticas · 1º Primaria: 7 recursos educativos">7</);
+    assert.match(html, /title="Matemáticas · 2º ESO: 1 recurso educativo">1</); // TASK-089: singular
 });
 
 test('renderHeatmap escapa etiquetas y no falla vacío', () => {

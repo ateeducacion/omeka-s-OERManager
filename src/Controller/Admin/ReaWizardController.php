@@ -49,7 +49,7 @@ class ReaWizardController extends AbstractActionController
     /** The wizard's whole state is small: a few fields and some hundred ids. */
     private const MAX_STATE_BYTES = 262144;
 
-    public const NOT_FOUND_MESSAGE = 'No se encuentra ese REA o no puedes continuarlo.'; // @translate
+    public const NOT_FOUND_MESSAGE = 'No se encuentra ese recurso educativo o no puedes continuarlo.'; // @translate
 
     /** @var array<string,string> error code => message */
     public const MESSAGES = [
@@ -63,17 +63,17 @@ class ReaWizardController extends AbstractActionController
         'upload_expired' => 'El fichero subido ya no está disponible. Vuelve a subirlo en el paso «Tu recurso».', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
         'link_refused' => 'El asistente solo admite ficheros: quita el enlace y sube el fichero del recurso en el paso «Tu recurso».', // @translate
-        'invalid' => 'El catálogo no ha aceptado el REA.', // @translate
+        'invalid' => 'El catálogo no ha aceptado el recurso educativo.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        'media' => 'El REA se ha guardado como borrador, pero el catálogo no ha aceptado algún fichero. Lo verás marcado en el paso «Tu recurso».', // @translate
-        'denied' => 'No tienes permiso para guardar este REA.', // @translate
+        'media' => 'El recurso educativo se ha guardado como borrador, pero el catálogo no ha aceptado algún fichero. Lo verás marcado en el paso «Tu recurso».', // @translate
+        'denied' => 'No tienes permiso para guardar este recurso educativo.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        'governance' => 'El REA se ha guardado como borrador, pero la licencia o la autoría no son válidas.', // @translate
-        'anchoring' => 'El REA se ha guardado como borrador, pero el anclaje no es válido.', // @translate
+        'governance' => 'El recurso educativo se ha guardado como borrador, pero la licencia o la autoría no son válidas.', // @translate
+        'anchoring' => 'El recurso educativo se ha guardado como borrador, pero el anclaje no es válido.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        'incomplete' => 'El REA se ha guardado como borrador, pero le falta algo para poder proponerlo.', // @translate
+        'incomplete' => 'El recurso educativo se ha guardado como borrador, pero le falta algo para poder proponerlo.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        'invalid_transition' => 'El REA se ha guardado, pero no se puede proponer en su estado actual.', // @translate
+        'invalid_transition' => 'El recurso educativo se ha guardado, pero no se puede proponer en su estado actual.', // @translate
         'unexpected' => 'No se pudo guardar. Vuelve a intentarlo dentro de un momento.', // @translate
         'no_file' => 'No se ha recibido ningún fichero.', // @translate
         'too_large' => 'El fichero es demasiado grande para el catálogo.', // @translate
@@ -260,7 +260,7 @@ class ReaWizardController extends AbstractActionController
             return new JsonModel($result + ['message' => self::MESSAGES[$code] ?? self::MESSAGES['unexpected']]);
         }
         $message = $result['proposed']
-            ? 'Has propuesto el REA. El equipo de curación lo revisará.' // @translate
+            ? 'Has propuesto el recurso educativo. El equipo de curación lo revisará.' // @translate
             : 'Borrador guardado. Pulsa «Continuar» cuando quieras seguir.'; // @translate
         $this->messenger()->addSuccess($message);
         return new JsonModel($result + [

@@ -899,7 +899,7 @@ class ModuleRuntimeTest extends TestCase
 
     public function testAddFormLocksAndExplainsForReaTemplateOnly(): void
     {
-        $note = 'Los REA se crean privados; se publican al curarlos.';
+        $note = 'Los recursos educativos se crean privados; se publican al curarlos.';
         // The REA template in the query: non-admin actors get the lock and the notice.
         foreach (['rea_proponente' => true, 'editor' => true, 'global_admin' => false] as $role => $locked) {
             $module = $this->governedModule($role, []);
@@ -921,7 +921,7 @@ class ModuleRuntimeTest extends TestCase
 
     public function testBatchNoticeAppearsWhenASelectedItemIsGoverned(): void
     {
-        $note = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        $note = 'Los recursos educativos de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
         $cases = [
             'one governed' => [[$this->itemRep(1), $this->itemRep(7)], true],
             'none governed' => [[$this->itemRep(1), $this->itemRep(2)], false],
@@ -939,8 +939,8 @@ class ModuleRuntimeTest extends TestCase
     /** R10: no notice for global_admin; curators are told only visibility and owner changes are dropped. */
     public function testBatchNoticeIsWordedPerRole(): void
     {
-        $curator = 'Los cambios de visibilidad o propietario de los REA de la selección se omitirán.';
-        $other = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        $curator = 'Los cambios de visibilidad o propietario de los recursos educativos de la selección se omitirán.';
+        $other = 'Los recursos educativos de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
         foreach (['global_admin' => '', 'rea_curador' => $curator, 'rea_proponente' => $other, 'editor' => $other] as $role => $note) {
             $view = new \Laminas\View\Renderer\PhpRenderer();
             $view->vars['resources'] = [$this->itemRep(7)];
@@ -953,7 +953,7 @@ class ModuleRuntimeTest extends TestCase
 
     public function testBatchNoticeOnAllShowsUnlessTheQueryExcludesReaClass(): void
     {
-        $note = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        $note = 'Los recursos educativos de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
         $api = $this->createMock(Manager::class);
         $api->method('search')->willReturn(new Response([$this->itemRep(42)]));
         foreach ([[[], true], [['resource_class_id' => ['42']], true], [['resource_class_id' => ['5']], false]] as [$query, $shown]) {

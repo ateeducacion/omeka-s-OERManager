@@ -41,7 +41,7 @@ final class WizardIngester implements IngesterInterface
 
     public function getLabel()
     {
-        return 'Fichero subido con el asistente de REA'; // @translate
+        return 'Fichero subido con el asistente para añadir recursos educativos'; // @translate
     }
 
     public function getRenderer()
@@ -77,7 +77,7 @@ final class WizardIngester implements IngesterInterface
     public function form(PhpRenderer $view, array $options = [])
     {
         return '<p>' . $view->translate(
-            'Este tipo de medio solo se usa desde el asistente para añadir REA.' // @translate
+            'Este tipo de medio solo se usa desde el asistente para añadir recursos educativos.' // @translate
         ) . '</p>';
     }
 }

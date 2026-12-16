@@ -37,12 +37,13 @@ final class RecatalogRule
 
     /** @var array<string, string> refusal code => message */
     public const MESSAGES = [
-        self::ROLE => 'Tu perfil no permite re-catalogar REA.', // @translate
-        self::DISCARDED => 'REA descartado: no se puede re-catalogar hasta reabrirlo.', // @translate
-        self::NO_UPDATE => 'No tienes permiso para editar este REA.', // @translate
-        self::NOT_OWNER => 'Solo puedes re-catalogar los REA de los que eres propietario.', // @translate
+        self::ROLE => 'Tu perfil no permite re-catalogar recursos educativos.', // @translate
+        self::DISCARDED => 'Recurso educativo descartado: no se puede re-catalogar hasta reabrirlo.', // @translate
+        self::NO_UPDATE => 'No tienes permiso para editar este recurso educativo.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-        self::STATUS => 'Solo puedes re-catalogar tus REA en borrador o rechazados; en este estado lo hace el equipo curador.', // @translate
+        self::NOT_OWNER => 'Solo puedes re-catalogar los recursos educativos de los que eres propietario.', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        self::STATUS => 'Solo puedes re-catalogar tus recursos educativos en borrador o rechazados; en este estado lo hace el equipo curador.', // @translate
     ];
 
     /** Profile of a user role for this rule, or null if the role does not re-catalogue. */

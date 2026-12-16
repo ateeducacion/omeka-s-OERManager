@@ -149,7 +149,7 @@ final class IntegrityPolicy
                 'severity' => 'warning',
                 'code' => 'missing_license',
                 'field' => self::LICENSE_TERM,
-                'message' => 'El REA no tiene licencia asignada.', // @translate
+                'message' => 'El recurso educativo no tiene licencia asignada.', // @translate
             ];
         }
 
@@ -223,7 +223,8 @@ final class IntegrityPolicy
                 'severity' => 'warning',
                 'code' => 'published_out_of_flow',
                 'field' => WorkflowStatus::STATUS_TERM,
-                'message' => 'Publicado fuera del flujo: el REA es público sin el estado Publicado.', // @translate
+                // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+                'message' => 'Publicado fuera del flujo: el recurso educativo es público sin el estado Publicado.', // @translate
             ];
         }
 
@@ -234,7 +235,7 @@ final class IntegrityPolicy
                 'severity' => 'warning',
                 'code' => 'missing_rea_site',
                 'field' => 'o:site',
-                'message' => 'El REA no está en el sitio REA: el equipo no podrá editarlo.', // @translate
+                'message' => 'El recurso educativo no está en el sitio REA: el equipo no podrá editarlo.', // @translate
             ];
         }
 
@@ -245,7 +246,7 @@ final class IntegrityPolicy
                 'severity' => 'warning',
                 'code' => 'missing_downloadable',
                 'field' => 'o:media',
-                'message' => 'El REA no tiene ningún fichero descargable.', // @translate
+                'message' => 'El recurso educativo no tiene ningún fichero descargable.', // @translate
             ];
         }
 
