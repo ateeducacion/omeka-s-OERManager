@@ -255,7 +255,6 @@ class CurriculumSearch
         return CurModel::termsQuery($schemeId, $classId, $text, $limit);
     }
 
-    /** @return iterable */
     /**
      * Decision 2026-12-16: the REA's own course subjects and courses, read by
      * id and resolved by CurModel::anchorHint(). An id that cannot be read is
@@ -281,6 +280,7 @@ class CurriculumSearch
         return CurModel::anchorHint($read($subjectIds), $read($courseIds));
     }
 
+    /** @return iterable */
     private function search(array $query): iterable
     {
         return $this->api->search('items', $query)->getContent();

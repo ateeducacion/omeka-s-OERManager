@@ -825,6 +825,12 @@ foreach (array_values(array_unique($ids)) as $id) {
             'timings' => $debug['timings'] ?? [],
             'usage' => EvaluationMetrics::usage($debug),
             'leaf_steps' => leafSteps($debug['curricular'] ?? []),
+            // Decision 2026-12-16: whether the hint was confirmed by the blind subject choice and used.
+            'hint_step' => array_intersect_key(
+                current(array_filter((array) ($debug['curricular'] ?? []),
+                    static fn ($s): bool => 'hint' === ($s['step'] ?? null))) ?: [],
+                ['confirmed' => 1, 'fallback' => 1]
+            ),
         ];
         $result += scoreRun($result, $truth, $scorer, $api);
         $row['runs'][] = $result;

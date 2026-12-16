@@ -143,9 +143,10 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
         if ($hint['courses'] || $hint['subjects']) {
             $mark = count($this->trace);
             $resolved = $this->resolver->describeHint($hint['courses'], $hint['subjects']);
-            $result = $this->classifyWithin($context, $resolved);
+            $confirmed = $this->confirmHintedSubjects($context, $resolved);
+            $result = false === $confirmed ? [] : $this->classifyWithin($context, $resolved);
             $found = !empty($result[self::TEACHES]) || !empty($result[self::ASSESSES]);
-            $step = ['step' => 'hint', 'used' => true, 'fallback' => !$found,
+            $step = ['step' => 'hint', 'used' => true, 'confirmed' => $confirmed, 'fallback' => !$found,
                 'courses' => $hint['courses'], 'subjects' => $hint['subjects']];
             if ($found) {
                 $this->trace[] = $step;
@@ -160,6 +161,26 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
             $this->anchors = [];
         }
         return $this->classifyBlind($context);
+    }
+
+    /**
+     * Decision 2026-12-16 (strict fallback): a hinted subject is trusted only
+     * when the blind subject choice, made among all the subjects of the
+     * hint's stages and without being told the hint, includes it. A wrong
+     * subject still finds leaves inside itself, so "nothing found" alone
+     * cannot catch it. Null when the hint has no subject to check.
+     *
+     * @param array{etapaIds:list<int>, subjectNames:list<string>, courseIds:list<int>} $resolved
+     */
+    private function confirmHintedSubjects(ItemContext $context, array $resolved): ?bool
+    {
+        $hinted = array_values(array_map('strval', $resolved['subjectNames'] ?? []));
+        $etapaIds = array_values(array_map('intval', $resolved['etapaIds'] ?? []));
+        if (!$hinted || !$etapaIds) {
+            return null;
+        }
+        $chosen = $this->pickSubjectNames($this->gatherFamilies($etapaIds), $context->coarseText());
+        return (bool) array_intersect($hinted, $chosen);
     }
 
     /**
