@@ -53,4 +53,9 @@ final class CurriculumTermResolver implements TermResolverInterface
             return $leaf;
         }, $this->search->searchLeaves($dimension, $etapaId, $subjectName, self::ENUM_LIMIT, $courseIds));
     }
+
+    public function describeHint(array $courseIds, array $subjectIds): array
+    {
+        return $this->search->anchorHint($courseIds, $subjectIds);
+    }
 }

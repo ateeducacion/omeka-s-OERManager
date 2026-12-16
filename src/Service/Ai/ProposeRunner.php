@@ -28,7 +28,8 @@ final class ProposeRunner
         private AiCataloguer $cataloguer,
         private MediaSourceInterface $mediaSource,
         ?callable $declaredReader = null,
-        ?callable $declaredResolver = null
+        ?callable $declaredResolver = null,
+        private bool $useExistingAnchor = true
     ) {
         $this->declaredReader = null === $declaredReader ? null : \Closure::fromCallable($declaredReader);
         $this->declaredResolver = null === $declaredResolver ? null : \Closure::fromCallable($declaredResolver);
@@ -44,7 +45,9 @@ final class ProposeRunner
             $files,
             $this->mediaSource->imagesFor($itemId),
             $progress,
-            $this->declared($files)
+            $this->declared($files),
+            // Decision 2026-12-16: the REA's own courses and subjects start the search.
+            $this->useExistingAnchor ? self::existingAnchor($item) : []
         );
 
         $payload = [
@@ -61,6 +64,28 @@ final class ProposeRunner
             $payload['suggestions'] = $proposal['suggestions'];
         }
         return $payload;
+    }
+
+    /**
+     * The REA's own course and course-subject ids (resource values only; a
+     * literal is not an anchor). Ids, never text: the classifier resolves them
+     * in the curriculum and searches inside them first.
+     *
+     * @return array{courses:list<int>, subjects:list<int>}
+     */
+    private static function existingAnchor(ItemRepresentation $item): array
+    {
+        $ids = static function (string $term) use ($item): array {
+            $out = [];
+            foreach ($item->value($term, ['all' => true, 'default' => []]) as $value) {
+                $target = $value->valueResource();
+                if (null !== $target) {
+                    $out[] = (int) $target->id();
+                }
+            }
+            return $out;
+        };
+        return ['courses' => $ids('lrmi:educationalLevel'), 'subjects' => $ids('schema:about')];
     }
 
     /**

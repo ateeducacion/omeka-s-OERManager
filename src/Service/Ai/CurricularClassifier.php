@@ -139,6 +139,62 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
         $this->gathered = [];
         $this->anchors = [];
 
+        $hint = $context->hint();
+        if ($hint['courses'] || $hint['subjects']) {
+            $mark = count($this->trace);
+            $resolved = $this->resolver->describeHint($hint['courses'], $hint['subjects']);
+            $result = $this->classifyWithin($context, $resolved);
+            $found = !empty($result[self::TEACHES]) || !empty($result[self::ASSESSES]);
+            $step = ['step' => 'hint', 'used' => true, 'fallback' => !$found,
+                'courses' => $hint['courses'], 'subjects' => $hint['subjects']];
+            if ($found) {
+                $this->trace[] = $step;
+                return $result;
+            }
+            // Nothing inside the hint: forget that attempt and search blind.
+            array_splice($this->trace, $mark);
+            $this->trace[] = $step;
+            $this->justifications = [];
+            $this->suggestions = [];
+            $this->gathered = [];
+            $this->anchors = [];
+        }
+        return $this->classifyBlind($context);
+    }
+
+    /**
+     * Decision 2026-12-16: the REA's own subjects (or, without them, its
+     * courses) delimit the search instead of the stage and subject steps.
+     *
+     * @param array{etapaIds:list<int>, subjectNames:list<string>, courseIds:list<int>} $resolved
+     * @return array<string,int[]>
+     */
+    private function classifyWithin(ItemContext $context, array $resolved): array
+    {
+        $etapaIds = array_values(array_map('intval', $resolved['etapaIds'] ?? []));
+        $courseIds = array_values(array_map('intval', $resolved['courseIds'] ?? []));
+        $subjectNames = array_values(array_map('strval', $resolved['subjectNames'] ?? []));
+        if (!$etapaIds) {
+            return [];
+        }
+        $coarse = $context->coarseText();
+        if (!$subjectNames) {
+            // Only courses: choose the subject among those courses' subjects.
+            $families = array_filter(
+                $this->gatherFamilies($etapaIds),
+                static fn (array $family): bool => (bool) array_intersect(array_keys($family['courses']), $courseIds)
+            );
+            $subjectNames = $this->pickSubjectNames($families, $coarse);
+            if (!$subjectNames) {
+                return [];
+            }
+        }
+        return $this->classifyLeaves($etapaIds, $subjectNames, $courseIds, $coarse, $context->fineText());
+    }
+
+    /** @return array<string,int[]> */
+    private function classifyBlind(ItemContext $context): array
+    {
         // Pasos gruesos (etapa/materia/bloque) con la ficha; pasos finos
         // (saberes/criterios) con ficha + crudo de medios (ADR-0011).
         $coarse = $context->coarseText();
@@ -162,6 +218,24 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
         // escriben; el curso escrito se deriva en la Fase D.
         $courseIds = $this->pickCourseIds($families, $subjectNames, $coarse);
 
+        return $this->classifyLeaves($etapaIds, $subjectNames, $courseIds, $coarse, $fine);
+    }
+
+    /**
+     * Fases B–D: knowledge, criteria and the course and subject derived from them.
+     *
+     * @param int[] $etapaIds
+     * @param string[] $subjectNames
+     * @param int[] $courseIds
+     * @return array<string,int[]>
+     */
+    private function classifyLeaves(
+        array $etapaIds,
+        array $subjectNames,
+        array $courseIds,
+        string $coarse,
+        string $fine
+    ): array {
         $result = [];
         /** @var array<int,bool> $derivedCourses */
         $derivedCourses = [];

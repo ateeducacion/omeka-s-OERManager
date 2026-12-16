@@ -450,6 +450,66 @@ final class CurModel
         return '';
     }
 
+    /**
+     * Decision 2026-12-16: what the REA's own course subjects and courses
+     * resolve to, as the AI classifier's starting point. A course subject
+     * gives its stage, its subject name (`cur:Materia`, the name the
+     * classifier groups by) and its course; with subjects, their courses
+     * bound the search; with only courses, those courses do. Anything that is
+     * not a `cur:MateriaCurso` or a `cur:Curso` is ignored. Pure.
+     *
+     * @param list<AbstractResourceEntityRepresentation> $subjects
+     * @param list<AbstractResourceEntityRepresentation> $courses
+     * @return array{etapaIds:list<int>, subjectNames:list<string>, courseIds:list<int>}
+     */
+    public static function anchorHint(array $subjects, array $courses): array
+    {
+        $stages = [];
+        $names = [];
+        $subjectCourses = [];
+        foreach ($subjects as $subject) {
+            if (self::MATERIA_CURSO !== self::classTerm($subject)) {
+                continue;
+            }
+            $materia = self::target($subject, self::EDGE_MATERIA);
+            $name = null === $materia ? '' : self::label($materia);
+            $stage = self::refId($subject, self::EDGE_ETAPA);
+            $course = self::refId($subject, self::EDGE_CURSO);
+            if ('' === $name || $stage <= 0) {
+                continue;
+            }
+            $stages[$stage] = true;
+            $names[$name] = true;
+            if ($course > 0) {
+                $subjectCourses[$course] = true;
+            }
+        }
+        $onlyCourses = [];
+        foreach ($courses as $course) {
+            if (self::CURSO !== self::classTerm($course)) {
+                continue;
+            }
+            $stage = self::refId($course, self::EDGE_ETAPA);
+            if ($stage <= 0) {
+                continue;
+            }
+            $onlyCourses[(int) $course->id()] = $stage;
+        }
+        if ($names) {
+            $courseIds = array_keys($subjectCourses);
+        } else {
+            $courseIds = array_keys($onlyCourses);
+            foreach ($onlyCourses as $stage) {
+                $stages[$stage] = true;
+            }
+        }
+        return [
+            'etapaIds' => array_keys($stages),
+            'subjectNames' => array_keys($names),
+            'courseIds' => $courseIds,
+        ];
+    }
+
     /** First resource an edge points at, or null. */
     public static function target(
         AbstractResourceEntityRepresentation $item,

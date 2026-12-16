@@ -687,7 +687,10 @@ return [
                     [new Service\Ai\DeclaredAlignmentResolver(
                         $container->get('Omeka\ApiManager'),
                         $container->get(Service\Curriculum\CurriculumTerms::class)
-                    ), 'resolve']
+                    ), 'resolve'],
+                    // Decision 2026-12-16: on unless the setting is explicitly '0'.
+                    '0' !== (string) $container->get('Omeka\Settings')
+                        ->get(Service\Llm\LlmSettings::USE_EXISTING_ANCHOR, '1')
                 );
             },
             // Canal de estado/resultado del propose asíncrono (fichero privado, TASK-020).
