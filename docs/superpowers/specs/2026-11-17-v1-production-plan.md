@@ -107,3 +107,5 @@ became ADR-0027 addendum 1 (TASK-085 done), and the publish gate is
 **Update (2026-12-18):** the owner closed TASK-065. Its work was delivered (PR #89) and TASK-090 later redesigned the drawer. The curators' trial of the queue, which closed milestone 2 through TASK-065, now runs inside TASK-030 with real users of each role; «Curators who try the queue» is needed by then.
 
 **Update (2026-12-18), TASK-072:** the import source is Recursos Digitales (4 245 entries, 1 805 candidates), migrated lot by lot under `memoria-rea-ate` T-607. The module imports the `lote.json` of each lot through its own workflow (owner decision). No lot is loaded before TASK-086, so the critical path becomes TASK-086 → pilot lot (Patrimonio de Canarias) on the TASK-071 copy → TASK-011 on the imported lots → TASK-030 → TASK-073.
+
+**Update (2026-12-18), import process:** local tests to refine the migration → a partial test migration on the PRE server → the final migration in production, lot by lot as lots are decided, into the resources channel site still to be defined.
