@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Service\Import;
 
+use OERManager\Media\Ingester\WizardIngester;
 use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\Governance\IntegrityPolicy;
 use OERManager\Service\GovernanceService;
@@ -178,7 +179,8 @@ class LotImporter
     /**
      * Security review of 2026-12-18: the URL policy applies to every redirect hop, not only to the URL in the
      * file, and the size must be announced and within the limit, so a server cannot lead the download to
-     * another host or past the cap. Omeka's ingester then fetches the final URL. A dry run fetches nothing,
+     * another host or past the cap. The import then downloads the final URL itself, once, without redirects
+     * and capped while reading (LotFetcher::download), and ingests the local copy. A dry run fetches nothing,
      * so it checks only the URL in the file.
      *
      * @param array<string,mixed> $options
@@ -267,7 +269,12 @@ class LotImporter
                 $vetted = $this->vet($record['thumbnail'], $options, false);
                 if (isset($vetted['url'])) {
                     $title = $resolved['values']['dcterms:title'][0];
-                    $thumbnail = $this->fetcher->thumbnail($vetted['url'], $title, $this->ownerId);
+                    $file = $this->fetcher->download($vetted['url'], $options['maxBytes']);
+                    try {
+                        $thumbnail = $this->fetcher->thumbnail($file, $title, $this->ownerId);
+                    } finally {
+                        @unlink($file['path']);
+                    }
                 } else {
                     $warnings[] = 'thumbnail_refused';
                 }
@@ -296,7 +303,7 @@ class LotImporter
                     $mediaRows[] = $medium['row'];
                     continue;
                 }
-                $mediaRow = $this->createMedium($id, $medium['entry'], $warnings);
+                $mediaRow = $this->createMedium($id, $medium['entry'], $options['maxBytes'], $warnings);
                 $mediaRows[] = $mediaRow;
                 if ('created' === $mediaRow['outcome'] && 'resource' === $medium['entry']['role']) {
                     $resourceMedia++;
@@ -351,7 +358,7 @@ class LotImporter
      * @param list<string> $warnings
      * @return array<string,mixed>
      */
-    private function createMedium(int $itemId, array $entry, array &$warnings): array
+    private function createMedium(int $itemId, array $entry, int $maxBytes, array &$warnings): array
     {
         $row = ['url' => $entry['url'], 'role' => $entry['role']];
         if ('scorm' === $entry['kind']) {
@@ -359,15 +366,23 @@ class LotImporter
             // offers a path the command line can use, the package is loaded as a downloadable ZIP.
             $warnings[] = 'scorm_as_zip';
         }
-        $data = ['o:item' => ['o:id' => $itemId], 'o:ingester' => 'url', 'ingest_url' => $entry['url']];
-        if ('' !== $entry['title']) {
-            $data['dcterms:title'] = [$this->literal('dcterms:title', $entry['title'])];
-        }
+        $token = null;
         try {
+            // Downloaded once by the import and ingested from the local copy (no second request).
+            $token = $this->fetcher->stage($this->fetcher->download($entry['url'], $maxBytes));
+            $data = ['o:item' => ['o:id' => $itemId], 'o:ingester' => WizardIngester::NAME,
+                WizardIngester::TOKEN_KEY => $token, 'o:source' => $entry['url']];
+            if ('' !== $entry['title']) {
+                $data['dcterms:title'] = [$this->literal('dcterms:title', $entry['title'])];
+            }
             $medium = (int) $this->api->create('media', $data)->getContent()->id();
             return $row + ['outcome' => 'created', 'medium' => $medium];
-        } catch (ValidationException $e) {
+        } catch (ValidationException | \RuntimeException $e) {
             return $row + ['outcome' => 'failed', 'reason' => self::reason($e)];
+        } finally {
+            if (null !== $token) {
+                $this->fetcher->unstage($token);
+            }
         }
     }
 

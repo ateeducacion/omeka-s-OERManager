@@ -484,9 +484,15 @@ return [
             },
             Service\Import\OmekaLotFetcher::class => function ($container) {
                 $config = $container->get('Config');
+                $auth = $container->get('Omeka\AuthenticationService');
                 return new Service\Import\OmekaLotFetcher(
                     static fn () => $container->get('Omeka\HttpClient'),
-                    $container->get('Omeka\File\Downloader'),
+                    $container->get('Omeka\File\TempFileFactory'),
+                    $container->get(Service\Wizard\WizardUploadStore::class),
+                    static function () use ($auth): ?int {
+                        $identity = $auth->getIdentity();
+                        return $identity ? (int) $identity->getId() : null;
+                    },
                     $container->get('Omeka\EntityManager'),
                     $container->get('Omeka\ApiManager'),
                     [

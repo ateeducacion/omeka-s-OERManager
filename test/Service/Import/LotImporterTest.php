@@ -146,7 +146,19 @@ final class LotImporterTest extends TestCase
             {
                 return $this->t->probeFor($url);
             }
-            public function thumbnail(string $url, string $name, int $ownerId): int
+            public function download(string $url, int $maxBytes): array
+            {
+                return $this->t->downloadFor($url);
+            }
+            public function stage(array $file): string
+            {
+                return 'token-' . basename($file['path']);
+            }
+            public function unstage(string $token): void
+            {
+                $this->t->unstaged[] = $token;
+            }
+            public function thumbnail(array $file, string $name, int $ownerId): int
             {
                 return 300;
             }
@@ -183,6 +195,18 @@ final class LotImporterTest extends TestCase
     public array $probes = [];
     /** @var list<string> */
     public array $probed = [];
+    /** @var list<string> */
+    public array $unstaged = [];
+    /** @var array<string,string> url => reason the download fails with */
+    public array $downloadFails = [];
+
+    public function downloadFor(string $url): array
+    {
+        if (isset($this->downloadFails[$url])) {
+            throw new \RuntimeException($this->downloadFails[$url]);
+        }
+        return ['path' => '/tmp/' . basename((string) parse_url($url, PHP_URL_PATH)), 'name' => 'f', 'mediaType' => 'x'];
+    }
 
     public function probeFor(string $url): array
     {
@@ -277,9 +301,13 @@ final class LotImporterTest extends TestCase
 
         $media = $this->createsOf('media');
         $this->assertCount(2, $media, 'the disallowed host and the http URL are refused');
-        $this->assertSame('url', $media[0]['o:ingester']);
-        $this->assertSame(self::HOST . 'lamina.pdf', $media[0]['ingest_url']);
-        $this->assertSame(self::HOST . 'paquete.zip', $media[1]['ingest_url'], 'SCORM as a downloadable ZIP');
+        // Downloaded once, by the import, and ingested from the local copy: Omeka makes no request of its own.
+        $this->assertSame('oermanager_wizard', $media[0]['o:ingester']);
+        $this->assertSame('token-lamina.pdf', $media[0]['wizard_token']);
+        $this->assertSame(self::HOST . 'lamina.pdf', $media[0]['o:source']);
+        $this->assertArrayNotHasKey('ingest_url', $media[0]);
+        $this->assertSame('token-paquete.zip', $media[1]['wizard_token'], 'SCORM as a downloadable ZIP');
+        $this->assertSame(['token-lamina.pdf', 'token-paquete.zip'], $this->unstaged);
 
         $templates = array_values(array_filter($this->commits, static fn (array $c): bool => isset($c[2]['o:resource_template'])));
         $this->assertSame(['o:id' => 4], $templates[0][2]['o:resource_template']);
@@ -401,9 +429,9 @@ final class LotImporterTest extends TestCase
 
         $row = $result['resources'][0];
         $this->assertSame('created', $row['media'][0]['outcome']);
-        $this->assertSame(self::HOST . 'real/a.pdf', $this->createsOf('media')[0]['ingest_url'], 'the final URL is ingested');
+        $this->assertSame(self::HOST . 'real/a.pdf', $this->createsOf('media')[0]['o:source'], 'the final URL is fetched');
         $this->assertSame(['refused', 'redirect: not https'], [$row['media'][1]['outcome'], $row['media'][1]['reason']]);
-        $this->assertSame(self::HOST . 'relative/c.pdf', $this->createsOf('media')[1]['ingest_url']);
+        $this->assertSame(self::HOST . 'relative/c.pdf', $this->createsOf('media')[1]['o:source']);
         $this->assertSame(['refused', 'too many redirects'], [$row['media'][3]['outcome'], $row['media'][3]['reason']]);
     }
 
@@ -424,6 +452,20 @@ final class LotImporterTest extends TestCase
         $this->assertSame('HTTP 404', $row['media'][1]['reason']);
         $this->assertArrayNotHasKey('o:thumbnail', $this->createsOf('items')[0]);
         $this->assertContains('thumbnail_refused', $row['warnings']);
+    }
+
+    public function testADownloadThatChangesAfterTheProbeFailsThatMediumOnly(): void
+    {
+        $this->downloadFails = [self::HOST . 'lamina.pdf' => 'redirect at download time'];
+        $result = $this->importer()->import(self::parsed(self::record(['media' => [
+            ['url' => self::HOST . 'lamina.pdf', 'role' => 'resource', 'kind' => 'file'],
+            ['url' => self::HOST . 'otro.pdf', 'role' => 'resource', 'kind' => 'file'],
+        ]])), self::options());
+
+        $row = $result['resources'][0];
+        $this->assertSame('created', $row['outcome']);
+        $this->assertSame(['failed', 'redirect at download time'], [$row['media'][0]['outcome'], $row['media'][0]['reason']]);
+        $this->assertSame('created', $row['media'][1]['outcome']);
     }
 
     public function testATemplateTheItemDoesNotMeetIsLeftOutAndWarned(): void

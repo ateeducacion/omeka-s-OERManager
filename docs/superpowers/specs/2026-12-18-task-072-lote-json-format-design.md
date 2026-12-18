@@ -216,8 +216,13 @@ The `oer:import-lot` command can now be implemented. Only loading real lots in p
 
 An automated security review of the first push found three issues, fixed before merging:
 
-- **Redirects (SSRF).** The URL policy checked only the URL in the file, and Omeka's HTTP client follows redirects. Now every medium and thumbnail is probed with a HEAD request that does not follow redirects. Each hop, up to three, is checked against the policy, and Omeka ingests the final URL.
+- **Redirects (SSRF).** The URL policy checked only the URL in the file, and Omeka's HTTP client follows redirects. Now every medium and thumbnail is probed with a HEAD request that does not follow redirects. Each hop, up to three, is checked against the policy, and the final URL is the one downloaded.
 - **Size cap.** A server that announced no size, or the thumbnail, bypassed `--max-mb`. Now a medium or thumbnail without an announced size, or with a non-2xx answer, is refused, and the thumbnail goes through the same checks.
 - **Links (XSS).** `links` were written as `schema:url` values, which the views render as `href`, without checking the scheme. Now a link that is not http(s) (`javascript:`, `data:`) is dropped and reported.
 
-**Residual risk.** Omeka's ingester fetches the final URL itself and would still follow a redirect if the server answers differently between the probe and the download. The allowed hosts are the Consejería's own servers, named by the operator, which keeps that risk low. Changing Omeka's global HTTP client settings would affect the whole installation, so it is not done here.
+**Follow-up (same day).** A second pass flagged the gap between the probe and Omeka's own download (TOCTOU).
+It is closed: the import now downloads each medium and thumbnail itself, once, with curl. The download is https
+only, does not follow redirects (a redirect at download time fails that medium) and stops past `--max-mb` while
+reading. The local copy is then staged in `WizardUploadStore` and ingested by the module's own `oermanager_wizard`
+ingester, which makes no request. The core `url` ingester is no longer used, and the ingester's label now
+covers both uses.
