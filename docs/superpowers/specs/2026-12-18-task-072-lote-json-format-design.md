@@ -195,3 +195,19 @@ Package rules decided upstream that the command must honour (guidelines § 6):
 - **Exports of an `.elpx` that is in the same entry:** left out of the lot.
 
 The `oer:import-lot` command can now be implemented. Only loading real lots in production waits for TASK-086.
+
+## Addendum 2 (2026-12-18): implementation
+
+`oer:import-lot` is implemented on branch `feature/task-072-import-lot`:
+
+- **Classes:** `LotFile` (contract), `LotUrlPolicy` (https and allowed hosts), `LotImporter` (the steps), `LotLookup`/`OmekaLotLookup` (read-only catalogue lookups) and `LotFetcher`/`OmekaLotFetcher` (sizes and thumbnails). The command is `Cli\ImportLotCommand`.
+- **Order of the steps:** the same as the wizard (ReaWizardSave): item, governance, anchoring and axes, media, template, «Proponer». The wizard's minimum rule is not applied, because the initial import lands in Propuesto whatever it lacks (ADR-0023 §3). What it lacks is reported in `blocks_publishing`.
+- **Command options:** the details differ from section 5.
+  - `--allow-host` takes a comma-separated list; an entry starting with a dot allows its subdomains.
+  - `--max-mb` caps each medium (default 100). The size is read with a HEAD request; a server that announces none is not capped.
+  - `--as` must be a `rea_curador` or a global administrator.
+  - The result goes next to the lot: `lote.json` → `resultado.json`, `lote-02.json` → `resultado-02.json`.
+  - The command exits 1 when a record fails.
+- **SCORM:** the LearningObject ingester accepts only an HTTP upload (`Uploader` requires `is_uploaded_file`). Owner decision: ask for a path the command line can use (ateeducacion/OmekaS-LearningObject#41). Until then a `kind: scorm` medium is loaded with the core `url` ingester as a downloadable ZIP and reported as `scorm_as_zip`.
+- **Thumbnail:** the assets API also needs an HTTP upload. The thumbnail is downloaded with `Omeka\File\Downloader`, validated with the core's asset rules and stored as `AssetAdapter` stores an upload.
+- **Tests:** host tests for every class and the command. The container check `test/container/import-lot-check.php` runs the real services as a dry run and is read only (9 OK). The `omeka-s-cli` in the development container (0.14.1) has no extension commands, so the command itself has not run there yet.

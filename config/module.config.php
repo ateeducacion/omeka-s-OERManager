@@ -451,6 +451,50 @@ return [
                     $container->get('Omeka\Settings')
                 );
             },
+            // TASK-072: what oer:import-lot asks the catalogue (read only) and fetches from the network.
+            Service\Import\OmekaLotLookup::class => function ($container) {
+                $settings = $container->get('Omeka\Settings');
+                return new Service\Import\OmekaLotLookup(
+                    $container->get('Omeka\ApiManager'),
+                    $container->get(Service\Curriculum\CurriculumTerms::class),
+                    $container->get('OERManager\Service\Governance\VocabEntries\Licence'),
+                    $container->get(Service\ResourceTypeVocab::class),
+                    Service\GovernanceSettings::parseId(
+                        $settings->get(Service\GovernanceSettings::RESOURCE_TYPE_VOCAB_ID)
+                    ),
+                    Service\GovernanceSettings::parseId($settings->get(Service\CurriculumSearch::AXIS_SETTING))
+                );
+            },
+            // A factory: the owner (oer:import-lot --as) is known only when the command runs.
+            Service\Import\LotImporter::FACTORY => function ($container) {
+                return static fn (int $ownerId): Service\Import\LotImporter => new Service\Import\LotImporter(
+                    $container->get('Omeka\ApiManager'),
+                    $container->get(Service\Curation\CurationWriter::class),
+                    $container->get(Service\GovernanceService::class),
+                    $container->get(Service\RecatalogService::class),
+                    $container->get(Service\Workflow\WorkflowService::class),
+                    $container->get(Service\IntegrityChecker::class),
+                    $container->get(Service\Import\OmekaLotLookup::class),
+                    $container->get(Service\Import\OmekaLotFetcher::class),
+                    $ownerId,
+                    Service\GovernanceSettings::parseId(
+                        $container->get('Omeka\Settings')->get(Service\GovernanceSettings::REA_TEMPLATE_ID)
+                    )
+                );
+            },
+            Service\Import\OmekaLotFetcher::class => function ($container) {
+                $config = $container->get('Config');
+                return new Service\Import\OmekaLotFetcher(
+                    static fn () => $container->get('Omeka\HttpClient'),
+                    $container->get('Omeka\File\Downloader'),
+                    $container->get('Omeka\EntityManager'),
+                    $container->get('Omeka\ApiManager'),
+                    [
+                        'allowed_media_types' => $config['api_assets']['allowed_media_types'] ?? [],
+                        'allowed_extensions' => $config['api_assets']['allowed_extensions'] ?? [],
+                    ]
+                );
+            },
             // Deshacer por ámbito (TASK-028 rebanada 3b): el ledger compartido
             // (ADR-0020) mezcla eventos de re-catalogación y de gobernanza; el
             // router lee el ámbito del propio evento y delega en el servicio
@@ -1167,6 +1211,7 @@ return [
             Cli\StatsExportCommand::class,
             Cli\ConfigExportCommand::class,
             Cli\ConfigImportCommand::class,
+            Cli\ImportLotCommand::class,
         ],
     ],
 ];
