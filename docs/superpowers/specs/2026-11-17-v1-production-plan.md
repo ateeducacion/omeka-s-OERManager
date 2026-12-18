@@ -103,3 +103,5 @@ that TASK-085 needs. TASK-089 is unblocked; TASK-087 stays after 1.0, now as the
 **Update (2026-12-07):** both owner decisions of milestone 0 are taken: the authorship and licensor study
 became ADR-0027 addendum 1 (TASK-085 done), and the publish gate is
 [ADR-0028](../../decisions/0028-publish-gate-technical-validation.md) (TASK-084 done).
+
+**Update (2026-12-18):** the owner closed TASK-065. Its work was delivered (PR #89) and TASK-090 later redesigned the drawer. The curators' trial of the queue, which closed milestone 2 through TASK-065, now runs inside TASK-030 with real users of each role; «Curators who try the queue» is needed by then.
