@@ -1,0 +1,176 @@
+# TASK-072: the `lote.json` format for importing a migration lot
+
+**Status:** proposal of 2026-12-18, to be agreed with `memoria-rea-ate` (T-607) before implementing the import
+command. Owner decision of 2026-12-18: OERManager imports `lote.json` through its own workflow
+([backlog](../../backlog.md), TASK-072).
+
+## 1. Why a contract
+
+`scripts/migracion/lote.py` (memoria, branch `t-607-migracion-wordpress`) writes one record per resource. Today
+the file mixes three things:
+
+- the values that would be loaded;
+- hints for people (`*_pista`, `pistas_tematica`, `licencia_pista`);
+- the results of the pre-check (`estado`, `bytes`, `contenido`, `destino`).
+
+`cargar.py` adds Formidable knowledge (`TIPOS`, licence labels) and writes `curation:status` itself.
+
+The import command must read only what it is meant to write, and must treat the file as untrusted data. So the
+format separates the two sides:
+
+- **The memoria repository maps the source.** Formidable columns, LOMCE → LOMLOE, formats → resource types and
+  licence codes → URIs are decided there, in its correspondence tables.
+- **OERManager maps to Omeka.** Property ids, data types, CustomVocab ids, visibility, workflow state, item set and
+  site are decided here, from the module's settings. The module knows nothing about Formidable.
+
+## 2. Rules the import applies to every value
+
+1. **Nothing is invented.** A value the module cannot resolve is dropped and reported. Examples: a licence URI
+   outside the approved vocabulary, a resource type that is not a term of the configured vocabulary, a
+   curriculum identifier with no current `cur:` term. The record is still imported without that value.
+2. **The workflow is the module's.** The file never carries `curation:status`, `curation:note`, `o:is_public`,
+   owner, site or Omeka ids. Each resource is created private and in Borrador. It then goes through the real
+   «Proponer» transition (`WorkflowService::propose`), whose curation event names the importing user.
+3. **Visibility is the module's.** Every value is public except `dcterms:provenance` and the import key, which
+   are private.
+4. **Idempotent.** `key` identifies a record across runs. If an item of the REA class already carries it, the
+   record is skipped and reported, never duplicated or overwritten.
+5. **Fetching is bounded.** Media and the thumbnail are fetched only over `https`, only from hosts the operator
+   allows on the command line, and up to the instance's upload limit. Everything else is refused per medium; the
+   rest of the record is kept.
+
+## 3. File
+
+A JSON object in UTF-8:
+
+```json
+{
+  "format": "oermanager-lot/1",
+  "lot": {
+    "key": "rd-patrimonio-01",
+    "title": "Migración Recursos Digitales · Patrimonio de Canarias (piloto)",
+    "description": "Lote piloto de la migración desde Recursos Digitales (T-607)."
+  },
+  "resources": [ { "...": "one record per resource, section 4" } ]
+}
+```
+
+- **`format`** (required) is the contract version. The module refuses a version it does not know.
+- **`lot.key`** (required, `[a-z0-9-]{1,64}`) names the lot's item set. The item set is created private on the
+  first run and reused on later runs, found by this key in its `dcterms:identifier`. `title` is required,
+  `description` optional.
+- **`resources`** (required) holds 1 to 500 records. A larger lot is split.
+
+The pre-check report (`informe.md`) and the hints stay in the memoria repository. They are not part of the file.
+
+## 4. Record
+
+| Key | Type | Required | Written as | Notes |
+| --- | --- | --- | --- | --- |
+| `key` | string | yes | `dcterms:identifier` (private) | Import key, unique in the file, `source:id` (`formidable:1234`). Drives idempotency |
+| `identifiers` | string[] | no | `dcterms:identifier` | Other public identifiers (`formidable-clave:…`) |
+| `dcterms:title` | string | yes | literal | — |
+| `dcterms:description` | string | no | literal | Plain text. HTML and external links are already removed upstream |
+| `dcterms:abstract` | string | no | literal | — |
+| `dcterms:creator` | string[] | no | literal | People, or the body for a collective work (ADR-0027 addendum 1) |
+| `dcterms:publisher` | string | no | publisher vocabulary term if it matches, else literal | Matched like the wizard does (`oermanager_publisher_vocab_id`) |
+| `dcterms:rightsHolder` | string | no | literal | Absent until known: no seal without it |
+| `dcterms:license` | URI | no | URI of the licence vocabulary (`oermanager_licence_vocab_id`) | Exact URI with version. Outside the vocabulary: dropped, reported (`missing_license` blocks publishing, ADR-0028) |
+| `dcterms:provenance` | string | no | literal (private) | Origin, default licence version, anchoring origin |
+| `dcterms:language` | string | no | literal | — |
+| `dcterms:created` | `YYYY-MM-DD` | no | literal | Date in the source |
+| `lrmi:learningResourceType` | string | no | term of `oermanager_resource_type_vocab_id` | One term, exact label. The REA template admits one. The choice among several source formats is made upstream |
+| `schema:targetPopulation` | string[] | no | literal | — |
+| `lrmi:educationalLevel` | string[] | no | link to the `cur:Curso` with that `dcterms:identifier` | Declared anchoring (as ADR-0029). Current terms only |
+| `schema:about` | string[] | no | link to the `cur:MateriaCurso` with that `dcterms:identifier` | Declared anchoring. A subject whose course is not among `lrmi:educationalLevel` is still written; integrity grades it (ADR-0016) |
+| `dcterms:relation` | string[] | no | link to the term of the configured axes set | Thematic axes by term identifier, once TASK-086 exists; at most three |
+| `links` | object[] | no | `schema:url` (URI with label) | `{ "url": "https://…", "label": "…" }`. Internal links to keep only |
+| `thumbnail` | URL | no | asset, item thumbnail | Not a medium, so it never counts as the downloadable |
+| `media` | object[] | no | media, in order | See below |
+
+**`media` entries:**
+
+```json
+{ "url": "https://www3.gobiernodecanarias.org/…/actividad.zip", "role": "resource",
+  "kind": "scorm", "title": "Actividad interactiva" }
+```
+
+- **`role`:** `resource` (the resource itself) or `gallery` (screenshots, loaded after the resource's files).
+  The import reports a record whose only media are `gallery`, because OERManager cannot tell a screenshot from
+  the resource (`missing_downloadable` passes).
+- **`kind`:** `file`, loaded with the `url` ingester, or `scorm`, downloaded and uploaded with the
+  `LearningObject` ingester when that module is active. Without it, the medium is refused and reported.
+- **`title`:** optional. It defaults to the file name.
+
+Unknown keys are ignored and listed once in the result, so the memoria repository can add fields without
+breaking the import.
+
+## 5. Command and result
+
+```text
+omeka-s-cli oer:import-lot <lote.json> --site <id> --as <user email> --allow-host <host>… [--dry-run]
+```
+
+It is an `omeka-s-cli` command like `oer:integrity-check` and `oer:resync-derived` (README).
+
+- **`--site`:** the target site. For phase 3 this is the resources channel site still to be defined; locally
+  and on PRE, the test site.
+- **`--as`:** a user with the curator role. That user owns the items and is the contributor of the «Proponer»
+  event. Never run it anonymously.
+- **`--dry-run`:** validates and resolves everything, fetches nothing, writes nothing, and produces the same
+  result.
+
+The result is written next to the input as `resultado.json` and summarised on screen:
+
+```json
+{
+  "format": "oermanager-lot-result/1", "lot": "rd-patrimonio-01", "item_set": 812, "dry_run": false,
+  "resources": [
+    { "key": "formidable:1234", "outcome": "created", "item": 9051,
+      "dropped": [ { "field": "schema:about", "value": "asig:XX99", "reason": "no current cur: term" } ],
+      "media": [ { "url": "https://…/actividad.zip", "outcome": "created", "medium": 33120 } ],
+      "blocks_publishing": [ "missing_license" ], "warnings": [ "only_gallery_media" ] }
+  ]
+}
+```
+
+- **`outcome`:** `created`, `skipped` (key already present), `failed` (with a reason; nothing is left half
+  created) or, in a dry run, `would_create`.
+- **`blocks_publishing`:** comes from `IntegrityPolicy::PUBLISH_GATE_BLOCKS` on the created item. It is the real
+  gate, not an estimate. The memoria's lot report can be rebuilt from this file.
+
+## 6. What changes in the memoria repository
+
+1. `lote.py` writes the object of section 3 instead of a bare array. It moves the hints and the pre-check
+   fields to its own report, or to a side file.
+2. Field renames:
+   - `origen.id_formidable` → `key` (`formidable:N`);
+   - `schema:about_candidatos` → `schema:about`;
+   - `miniatura` → `thumbnail`;
+   - `medios` → `media` (`papel` → `role`, with `recurso`/`galeria` → `resource`/`gallery`; `paquete: scorm`
+     → `kind: scorm`);
+   - `enlaces` with `destino: se conserva` → `links`.
+3. The resource type is resolved upstream to one exact term. This is the `TIPOS` table and the choice by first
+   file that `cargar.py` does today.
+4. `cargar.py` is retired once the command exists. Until then it is only for the local instance.
+
+## 7. To agree before implementing
+
+1. **The field names of section 4.** English structural keys and RDF terms as keys, as proposed, or Spanish
+   keys as `lote.py` uses today.
+2. **A key that already exists.** The proposal skips and reports. Updating a record on a rerun would need its
+   own rules (what to overwrite, the curator's edits since) and is left out.
+3. **The lot size cap** (500 per file), and whether PRE needs a larger one.
+4. **Themes.** `dcterms:relation` stays optional until TASK-086 delivers the vocabulary. No lot is loaded in
+   production without it.
+
+## 8. Tests the implementation needs
+
+- **Contract:** the version is refused when unknown; required keys; unknown keys listed once.
+- **Resolution:** each vocabulary and `cur:` lookup, with dropped values reported, never invented.
+- **Workflow:** the item is private, in the lot's item set and site, and Propuesto through `propose()` with its
+  curation event; the file cannot set status, visibility or owner.
+- **Idempotency:** a rerun skips every record; the lot's item set is reused.
+- **Fetching:** a disallowed host, `http`, an oversize file and a non-SCORM `scorm` medium are each refused
+  without losing the record.
+- **Dry run:** no write and no fetch, with the same result as a real run.
