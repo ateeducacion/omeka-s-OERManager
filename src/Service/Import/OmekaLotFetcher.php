@@ -34,16 +34,23 @@ class OmekaLotFetcher implements LotFetcher
     ) {
     }
 
-    public function contentLength(string $url): ?int
+    public function probe(string $url): array
     {
         try {
             $client = ($this->client)();
+            $client->setOptions(['maxredirects' => 0]);
             $client->setUri($url)->setMethod(Request::METHOD_HEAD);
             $response = $client->send();
-            $header = $response->getHeaders()->get('Content-Length');
-            return false === $header || !$response->isSuccess() ? null : (int) $header->getFieldValue();
+            $headers = $response->getHeaders();
+            $location = $headers->get('Location');
+            $length = $headers->get('Content-Length');
+            return [
+                'status' => $response->getStatusCode(),
+                'location' => false === $location ? null : trim($location->getFieldValue()),
+                'size' => false === $length ? null : (int) $length->getFieldValue(),
+            ];
         } catch (\Throwable $e) {
-            return null;
+            return ['status' => 0, 'location' => null, 'size' => null];
         }
     }
 

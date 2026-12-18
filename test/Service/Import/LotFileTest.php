@@ -114,6 +114,19 @@ final class LotFileTest extends TestCase
             'resources[].o:site'], $parsed['unknown']);
     }
 
+    public function testALinkThatIsNotHttpIsDroppedNotWritten(): void
+    {
+        $parsed = LotFile::parse(self::lot(['key' => 'formidable:1', 'dcterms:title' => 'T', 'links' => [
+            ['url' => 'javascript:alert(1)', 'label' => 'x'],
+            ['url' => 'data:text/html,<b>x</b>'],
+            ['url' => 'https://www3.gobiernodecanarias.org/ok', 'label' => 'Bien'],
+        ]]));
+        $record = $parsed['records'][0];
+        $this->assertSame([], $record['errors']);
+        $this->assertSame([['url' => 'https://www3.gobiernodecanarias.org/ok', 'label' => 'Bien']], $record['links']);
+        $this->assertSame(['javascript:alert(1)', 'data:text/html,<b>x</b>'], array_column($record['dropped'], 'value'));
+    }
+
     public function testUnknownKeysAreListedOnceAndAxesAreCappedAtThree(): void
     {
         $parsed = LotFile::parse(self::lot(

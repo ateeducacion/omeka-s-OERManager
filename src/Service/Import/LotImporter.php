@@ -28,6 +28,8 @@ class LotImporter
 {
     public const RESULT_FORMAT = 'oermanager-lot-result/1';
     /** Service name of the factory `fn (int $ownerId): LotImporter` (module.config.php). */
+    /** Redirect hops followed, each checked against the URL policy. */
+    private const MAX_REDIRECTS = 3;
     public const FACTORY = 'OERManager\\Service\\Import\\LotImporter\\Factory';
 
     private const LITERAL_TERMS = ['dcterms:title', 'dcterms:description', 'dcterms:abstract', 'dcterms:language',
@@ -161,22 +163,76 @@ class LotImporter
         $out = [];
         foreach ($media as $entry) {
             $row = ['url' => $entry['url'], 'role' => $entry['role']];
-            $reason = $options['policy']->refusal($entry['url']);
-            // A dry run fetches nothing, not even the announced size.
-            if (null === $reason && !$dryRun) {
-                $size = $this->fetcher->contentLength($entry['url']);
-                if (null !== $size && $size > $options['maxBytes']) {
-                    $reason = 'larger than the limit';
-                }
-            }
-            if (null !== $reason) {
+            $vetted = $this->vet($entry['url'], $options, $dryRun);
+            if (isset($vetted['refusal'])) {
                 $out[] = ['entry' => $entry, 'allowed' => false,
-                    'row' => $row + ['outcome' => 'refused', 'reason' => $reason]];
+                    'row' => $row + ['outcome' => 'refused', 'reason' => $vetted['refusal']]];
                 continue;
             }
+            $entry['url'] = $vetted['url'];
             $out[] = ['entry' => $entry, 'allowed' => true, 'row' => $row + ['outcome' => 'would_create']];
         }
         return $out;
+    }
+
+    /**
+     * Security review of 2026-12-18: the URL policy applies to every redirect hop, not only to the URL in the
+     * file, and the size must be announced and within the limit, so a server cannot lead the download to
+     * another host or past the cap. Omeka's ingester then fetches the final URL. A dry run fetches nothing,
+     * so it checks only the URL in the file.
+     *
+     * @param array<string,mixed> $options
+     * @return array{url:string}|array{refusal:string}
+     */
+    private function vet(string $url, array $options, bool $dryRun): array
+    {
+        $refusal = $options['policy']->refusal($url);
+        if (null !== $refusal) {
+            return ['refusal' => $refusal];
+        }
+        if ($dryRun) {
+            return ['url' => $url];
+        }
+        for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {
+            $probe = $this->fetcher->probe($url);
+            $status = $probe['status'];
+            if ($status >= 300 && $status < 400 && null !== $probe['location'] && '' !== $probe['location']) {
+                $url = self::resolveLocation($url, $probe['location']);
+                $refusal = $options['policy']->refusal($url);
+                if (null !== $refusal) {
+                    return ['refusal' => 'redirect: ' . $refusal];
+                }
+                continue;
+            }
+            if ($status < 200 || $status >= 300) {
+                return ['refusal' => 'HTTP ' . $status];
+            }
+            if (null === $probe['size']) {
+                return ['refusal' => 'size not announced'];
+            }
+            if ($probe['size'] > $options['maxBytes']) {
+                return ['refusal' => 'larger than the limit'];
+            }
+            return ['url' => $url];
+        }
+        return ['refusal' => 'too many redirects'];
+    }
+
+    private static function resolveLocation(string $base, string $location): string
+    {
+        if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $location)) {
+            return $location;
+        }
+        $parts = parse_url($base);
+        $origin = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '');
+        if (str_starts_with($location, '//')) {
+            return ($parts['scheme'] ?? 'https') . ':' . $location;
+        }
+        if (str_starts_with($location, '/')) {
+            return $origin . $location;
+        }
+        $dir = rtrim(str_replace('\\', '/', dirname($parts['path'] ?? '/')), '/');
+        return $origin . $dir . '/' . $location;
     }
 
     /** @param array{key:string,title:string,description:string} $lot */
@@ -208,9 +264,10 @@ class LotImporter
         $id = null;
         try {
             if (null !== $record['thumbnail']) {
-                if (null === $options['policy']->refusal($record['thumbnail'])) {
+                $vetted = $this->vet($record['thumbnail'], $options, false);
+                if (isset($vetted['url'])) {
                     $title = $resolved['values']['dcterms:title'][0];
-                    $thumbnail = $this->fetcher->thumbnail($record['thumbnail'], $title, $this->ownerId);
+                    $thumbnail = $this->fetcher->thumbnail($vetted['url'], $title, $this->ownerId);
                 } else {
                     $warnings[] = 'thumbnail_refused';
                 }

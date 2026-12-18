@@ -142,9 +142,9 @@ final class LotImporterTest extends TestCase
             public function __construct(private LotImporterTest $t)
             {
             }
-            public function contentLength(string $url): ?int
+            public function probe(string $url): array
             {
-                return $this->t->sizeFor($url);
+                return $this->t->probeFor($url);
             }
             public function thumbnail(string $url, string $name, int $ownerId): int
             {
@@ -179,9 +179,15 @@ final class LotImporterTest extends TestCase
         return $this->lotSet;
     }
 
-    public function sizeFor(string $url): ?int
+    /** @var array<string,array{status:int,location:?string,size:?int}> */
+    public array $probes = [];
+    /** @var list<string> */
+    public array $probed = [];
+
+    public function probeFor(string $url): array
     {
-        return $this->sizes[$url] ?? 1000;
+        $this->probed[] = $url;
+        return $this->probes[$url] ?? ['status' => 200, 'location' => null, 'size' => $this->sizes[$url] ?? 1000];
     }
 
     /** @param array<string,mixed> ...$resources */
@@ -376,6 +382,48 @@ final class LotImporterTest extends TestCase
         $this->assertSame('refused', $row['media'][0]['outcome']);
         $this->assertSame('larger than the limit', $row['media'][0]['reason']);
         $this->assertContains('only_gallery_media', $row['warnings']);
+    }
+
+    public function testRedirectsAreFollowedHopByHopAndAnUnsafeHopIsRefused(): void
+    {
+        $this->probes = [
+            self::HOST . 'a.pdf' => ['status' => 302, 'location' => self::HOST . 'real/a.pdf', 'size' => null],
+            self::HOST . 'b.pdf' => ['status' => 301, 'location' => 'http://169.254.169.254/latest/meta-data/', 'size' => null],
+            self::HOST . 'c.pdf' => ['status' => 302, 'location' => '/relative/c.pdf', 'size' => null],
+            self::HOST . 'loop.pdf' => ['status' => 302, 'location' => self::HOST . 'loop.pdf', 'size' => null],
+        ];
+        $result = $this->importer()->import(self::parsed(self::record(['thumbnail' => null, 'media' => [
+            ['url' => self::HOST . 'a.pdf', 'role' => 'resource', 'kind' => 'file'],
+            ['url' => self::HOST . 'b.pdf', 'role' => 'resource', 'kind' => 'file'],
+            ['url' => self::HOST . 'c.pdf', 'role' => 'resource', 'kind' => 'file'],
+            ['url' => self::HOST . 'loop.pdf', 'role' => 'resource', 'kind' => 'file'],
+        ]])), self::options());
+
+        $row = $result['resources'][0];
+        $this->assertSame('created', $row['media'][0]['outcome']);
+        $this->assertSame(self::HOST . 'real/a.pdf', $this->createsOf('media')[0]['ingest_url'], 'the final URL is ingested');
+        $this->assertSame(['refused', 'redirect: not https'], [$row['media'][1]['outcome'], $row['media'][1]['reason']]);
+        $this->assertSame(self::HOST . 'relative/c.pdf', $this->createsOf('media')[1]['ingest_url']);
+        $this->assertSame(['refused', 'too many redirects'], [$row['media'][3]['outcome'], $row['media'][3]['reason']]);
+    }
+
+    public function testAnUnknownSizeOrAFailedProbeIsRefusedAndTheThumbnailIsCheckedToo(): void
+    {
+        $this->probes = [
+            self::HOST . 'sin-tamano.pdf' => ['status' => 200, 'location' => null, 'size' => null],
+            self::HOST . 'roto.pdf' => ['status' => 404, 'location' => null, 'size' => null],
+            self::HOST . 't.jpg' => ['status' => 200, 'location' => null, 'size' => 500 * 1024 * 1024],
+        ];
+        $result = $this->importer()->import(self::parsed(self::record(['media' => [
+            ['url' => self::HOST . 'sin-tamano.pdf', 'role' => 'resource', 'kind' => 'file'],
+            ['url' => self::HOST . 'roto.pdf', 'role' => 'resource', 'kind' => 'file'],
+        ]])), self::options());
+
+        $row = $result['resources'][0];
+        $this->assertSame('size not announced', $row['media'][0]['reason']);
+        $this->assertSame('HTTP 404', $row['media'][1]['reason']);
+        $this->assertArrayNotHasKey('o:thumbnail', $this->createsOf('items')[0]);
+        $this->assertContains('thumbnail_refused', $row['warnings']);
     }
 
     public function testATemplateTheItemDoesNotMeetIsLeftOutAndWarned(): void

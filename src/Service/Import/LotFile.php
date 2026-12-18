@@ -176,6 +176,11 @@ final class LotFile
                 $errors[] = 'Every link needs a url.';
                 continue;
             }
+            // Written as a link the views render as href: only http(s), never javascript: or data: (XSS).
+            if (!self::isHttpUrl($url)) {
+                $dropped[] = ['field' => 'links', 'value' => $url, 'reason' => 'not an http(s) URL'];
+                continue;
+            }
             $links[] = ['url' => $url, 'label' => self::text($link['label'] ?? null)];
         }
 
@@ -253,6 +258,12 @@ final class LotFile
             $out[] = $entry;
         }
         return $out;
+    }
+
+    private static function isHttpUrl(string $url): bool
+    {
+        $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+        return in_array($scheme, ['http', 'https'], true) && '' !== (string) parse_url($url, PHP_URL_HOST);
     }
 
     private static function isDate(string $value): bool

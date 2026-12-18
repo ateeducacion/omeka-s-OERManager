@@ -10,8 +10,14 @@ namespace OERManager\Service\Import;
  */
 interface LotFetcher
 {
-    /** The size the server announces for $url, or null when it announces none. */
-    public function contentLength(string $url): ?int;
+    /**
+     * One HEAD request to $url that does NOT follow redirects, so the caller can check every hop against the
+     * URL policy (security review of 2026-12-18: a redirect must not lead to a host that is not allowed).
+     * A request that fails is status 0.
+     *
+     * @return array{status:int, location:?string, size:?int} size = the announced Content-Length, or null
+     */
+    public function probe(string $url): array;
 
     /**
      * Downloads $url and stores it as an asset owned by $ownerId, named $name.
