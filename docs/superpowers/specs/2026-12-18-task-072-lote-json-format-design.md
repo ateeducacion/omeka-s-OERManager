@@ -174,3 +174,24 @@ The result is written next to the input as `resultado.json` and summarised on sc
 - **Fetching:** a disallowed host, `http`, an oversize file and a non-SCORM `scorm` medium are each refused
   without losing the record.
 - **Dry run:** no write and no fetch, with the same result as a real run.
+
+## Addendum 1 (2026-12-18): agreed
+
+The memoria repository adopted the format in `memoria-rea-ate` PR #5 (closes its issue #4; commits `9ae5a92` and `87ec0aa` on `t-607-migracion-wordpress`). The four points of section 7 are settled as proposed:
+
+1. English structural keys and RDF terms as keys.
+2. A key that already exists is skipped and reported, never updated.
+3. At most 500 records per file; a larger lot is split into `lote-01.json`, `lote-02.json`… with the same lot key.
+4. `dcterms:relation` stays optional until TASK-086; no lot is loaded in production without it.
+
+`lote.py` now writes hints and pre-check results to a separate `comprobacion.json`. Its media carry only `url`, `role`, `kind` and `title`.
+
+Package rules decided upstream that the command must honour (guidelines § 6):
+
+- **SCORM up to 50 MB:** `kind: scorm`, deployed by LearningObjectAdapter.
+- **SCORM from 50 to 100 MB:** also `kind: scorm`, but run off-hours because it is unpacked in memory. The memoria report lists them first; the command needs no flag for it.
+- **Larger ZIP files and SCORM inside a folder:** `kind: file`.
+- **eXeLearning 3 (`.elpx`):** `kind: file`, played by the ExeLearning module. It is refused per medium when it exceeds the instance's upload limit.
+- **Exports of an `.elpx` that is in the same entry:** left out of the lot.
+
+The `oer:import-lot` command can now be implemented. Only loading real lots in production waits for TASK-086.
