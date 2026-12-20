@@ -39,6 +39,9 @@ class LotImporter
         'dcterms:rightsHolder'];
     private const CURRICULUM = ['lrmi:educationalLevel' => 'cur:Curso', 'schema:about' => 'cur:MateriaCurso'];
 
+    /** Read once per lot (code review of PR #141). */
+    private ?int $reaClassId = null;
+
     public function __construct(
         private readonly ApiManager $api,
         private readonly CurationWriter $writer,
@@ -62,6 +65,7 @@ class LotImporter
     {
         $dryRun = $options['dryRun'];
         $lot = $parsed['lot'];
+        $this->reaClassId = $this->lookup->reaClassId();
         $itemSet = $this->lookup->lotItemSetId($lot['key']);
         $rows = [];
         foreach ($parsed['records'] as $record) {
@@ -220,21 +224,52 @@ class LotImporter
         return ['refusal' => 'too many redirects'];
     }
 
-    private static function resolveLocation(string $base, string $location): string
+    /** RFC 3986 section 5.2 reference resolution of a Location header against the URL it answered. */
+    public static function resolveLocation(string $base, string $location): string
     {
         if (preg_match('#^[a-z][a-z0-9+.-]*:#i', $location)) {
             return $location;
         }
-        $parts = parse_url($base);
-        $origin = ($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '');
+        $b = parse_url($base) ?: [];
+        $scheme = ($b['scheme'] ?? 'https') . ':';
+        $authority = '//' . ($b['host'] ?? '') . (isset($b['port']) ? ':' . $b['port'] : '');
         if (str_starts_with($location, '//')) {
-            return ($parts['scheme'] ?? 'https') . ':' . $location;
+            return $scheme . $location;
         }
-        if (str_starts_with($location, '/')) {
-            return $origin . $location;
+        $r = parse_url('http://x' . (str_starts_with($location, '/') ? '' : '/') . $location) ?: [];
+        $rPath = str_starts_with($location, '/') ? ($r['path'] ?? '') : substr($r['path'] ?? '/', 1);
+        $query = isset($r['query']) ? '?' . $r['query'] : null;
+        $fragment = isset($r['fragment']) ? '#' . $r['fragment'] : '';
+        $basePath = $b['path'] ?? '';
+        if ('' === $rPath) {
+            $path = '' === $basePath ? '/' : $basePath;
+            $query ??= isset($b['query']) ? '?' . $b['query'] : '';
+        } elseif (str_starts_with($rPath, '/')) {
+            $path = self::removeDotSegments($rPath);
+        } else {
+            $dir = '' === $basePath ? '/' : substr($basePath, 0, (int) strrpos($basePath, '/') + 1);
+            $path = self::removeDotSegments($dir . $rPath);
         }
-        $dir = rtrim(str_replace('\\', '/', dirname($parts['path'] ?? '/')), '/');
-        return $origin . $dir . '/' . $location;
+        return $scheme . $authority . $path . ($query ?? '') . $fragment;
+    }
+
+    private static function removeDotSegments(string $path): string
+    {
+        $out = [];
+        foreach (explode('/', $path) as $i => $segment) {
+            if ('..' === $segment) {
+                if (count($out) > 1) {
+                    array_pop($out);
+                }
+            } elseif ('.' !== $segment) {
+                $out[] = $segment;
+            }
+        }
+        $result = implode('/', $out);
+        if (preg_match('#/\.\.?$#', $path)) {
+            $result .= '/';
+        }
+        return str_starts_with($result, '/') ? $result : '/' . $result;
     }
 
     /** @param array{key:string,title:string,description:string} $lot */
@@ -268,12 +303,17 @@ class LotImporter
             if (null !== $record['thumbnail']) {
                 $vetted = $this->vet($record['thumbnail'], $options, false);
                 if (isset($vetted['url'])) {
-                    $title = $resolved['values']['dcterms:title'][0];
-                    $file = $this->fetcher->download($vetted['url'], $options['maxBytes']);
+                    // Cosmetic: a thumbnail that cannot be fetched or stored never fails the record.
                     try {
-                        $thumbnail = $this->fetcher->thumbnail($file, $title, $this->ownerId);
-                    } finally {
-                        @unlink($file['path']);
+                        $file = $this->fetcher->download($vetted['url'], $options['maxBytes']);
+                        try {
+                            $title = $resolved['values']['dcterms:title'][0];
+                            $thumbnail = $this->fetcher->thumbnail($file, $title, $this->ownerId);
+                        } finally {
+                            @unlink($file['path']);
+                        }
+                    } catch (\RuntimeException $e) {
+                        $warnings[] = 'thumbnail_failed';
                     }
                 } else {
                     $warnings[] = 'thumbnail_refused';
@@ -325,18 +365,34 @@ class LotImporter
             if (!($proposed['updated'] ?? false)) {
                 throw new \RuntimeException('propose: ' . ($proposed['error'] ?? 'invalid_transition'));
             }
-
-            return [
-                'outcome' => 'created',
-                'item' => $id,
-                'media' => $mediaRows,
-                'blocks_publishing' => $this->publishBlocks($id),
-                'warnings' => array_values(array_unique($warnings)),
-            ];
         } catch (\Throwable $e) {
-            $this->rollback($id, $thumbnail);
-            return ['outcome' => 'failed', 'reason' => self::reason($e)];
+            $row = ['outcome' => 'failed', 'reason' => self::reason($e)];
+            try {
+                $this->rollback($id, $thumbnail);
+            } catch (\Throwable $rollback) {
+                // Never stop the lot: name what is left so it can be removed by hand.
+                $row['reason'] .= ' — rollback failed: ' . self::reason($rollback);
+                if (null !== $id) {
+                    $row['item'] = $id;
+                }
+            }
+            return $row;
         }
+
+        // Report only, after every write succeeded: a failure here never deletes the REA.
+        try {
+            $blocks = $this->publishBlocks($id);
+        } catch (\Throwable $e) {
+            $blocks = null;
+            $warnings[] = 'integrity_check_failed';
+        }
+        return [
+            'outcome' => 'created',
+            'item' => $id,
+            'media' => $mediaRows,
+            'blocks_publishing' => $blocks,
+            'warnings' => array_values(array_unique($warnings)),
+        ];
     }
 
     /** @return list<string> the codes of the real publish gate (ADR-0028) on the created item */
@@ -399,9 +455,8 @@ class LotImporter
             'o:item_set' => [['o:id' => $itemSet]],
             'o:owner' => ['o:id' => $this->ownerId],
         ];
-        $classId = $this->lookup->reaClassId();
-        if (null !== $classId) {
-            $data['o:resource_class'] = ['o:id' => $classId];
+        if (null !== $this->reaClassId) {
+            $data['o:resource_class'] = ['o:id' => $this->reaClassId];
         }
         foreach (self::LITERAL_TERMS as $term) {
             foreach ($values[$term] ?? [] as $value) {

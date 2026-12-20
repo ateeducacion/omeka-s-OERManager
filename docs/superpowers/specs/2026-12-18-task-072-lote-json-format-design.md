@@ -226,3 +226,19 @@ only, does not follow redirects (a redirect at download time fails that medium) 
 reading. The local copy is then staged in `WizardUploadStore` and ingested by the module's own `oermanager_wizard`
 ingester, which makes no request. The core `url` ingester is no longer used, and the ingester's label now
 covers both uses.
+
+## Addendum 4 (2026-12-20): code review of PR #141
+
+An independent review found ten issues. Nine are fixed:
+
+- **Failed rollback.** A rollback that fails no longer stops the lot. The row names the half-built item so it can be removed by hand.
+- **Thumbnail.** A thumbnail that cannot be fetched or stored only warns (`thumbnail_failed`); it never fails the record.
+- **Integrity report.** It runs after every write has succeeded. If it fails, it warns (`integrity_check_failed`, `blocks_publishing: null`) and never deletes the created REA.
+- **Dry run.** It writes `resultado.dry-run.json`, so it never overwrites the result of a real run. A JSON encoding failure is now an error, not an empty file.
+- **Relative redirects.** They resolve as RFC 3986 says (`LotImporter::resolveLocation`).
+- **Proxy and CA.** The curl download honours the proxy and CA settings of Omeka's `http_client`.
+- **Temporary files.** A file that cannot be staged no longer leaves a temporary file behind.
+- **Cut values.** Texts over 10,000 characters and lists over 50 values are reported in `dropped`.
+- **Keys.** A key ending in a newline is refused.
+
+**Deferred.** The entity manager is not cleared between records. Clearing it detaches the session user that the staged files and the workflow need, so it waits for a measurement on a real lot of 500 in phase 1. The REA class is now read once per lot.

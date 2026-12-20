@@ -121,7 +121,9 @@ final class ImportLotCommandTest extends TestCase
         $cli = $this->cli();
         $file = $this->lotFile('lote-02.json');
         $this->assertSame(1, $cli->run(new ImportLotCommand(), self::input($file, ['dryRun' => true, 'maxMb' => '50'])));
-        $this->assertFileExists($this->dir . '/resultado-02.json');
+        // A dry run never overwrites the result of a real run.
+        $this->assertFileExists($this->dir . '/resultado-02.dry-run.json');
+        $this->assertFileDoesNotExist($this->dir . '/resultado-02.json');
         $this->assertTrue($this->received['dryRun']);
         $this->assertSame(50 * 1024 * 1024, $this->received['maxBytes']);
     }

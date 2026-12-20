@@ -21,9 +21,9 @@ final class LotFile
     public const MAX_AXES = 3;
     private const MAX_TEXT = 10000;
     private const MAX_LIST = 50;
-    private const LOT_KEY = '/^[a-z0-9-]{1,64}$/';
-    private const RECORD_KEY = '/^[a-z0-9-]{1,32}:\S{1,200}$/';
-    private const DATE = '/^\d{4}-\d{2}-\d{2}$/';
+    private const LOT_KEY = '/^[a-z0-9-]{1,64}\z/';
+    private const RECORD_KEY = '/^[a-z0-9-]{1,32}:\S{1,200}\z/';
+    private const DATE = '/^\d{4}-\d{2}-\d{2}\z/';
 
     /** One value per record, written as the RDF term of the same name. */
     public const SINGLE_TERMS = [
@@ -138,6 +138,10 @@ final class LotFile
                 continue;
             }
             $text = self::text($resource[$term]);
+            if (mb_strlen(trim($resource[$term])) > self::MAX_TEXT) {
+                $dropped[] = ['field' => $term, 'value' => mb_substr($text, 0, 80) . '…',
+                    'reason' => 'cut to ' . self::MAX_TEXT . ' characters'];
+            }
             if ('' !== $text) {
                 $values[$term] = [$text];
             }
@@ -157,6 +161,13 @@ final class LotFile
             if (null === $list) {
                 $errors[] = "{$term} must be a list of strings.";
                 continue;
+            }
+            if (count($list) > self::MAX_LIST) {
+                foreach (array_slice($list, self::MAX_LIST) as $value) {
+                    $reason = 'more than ' . self::MAX_LIST . ' values';
+                    $dropped[] = ['field' => $term, 'value' => $value, 'reason' => $reason];
+                }
+                $list = array_slice($list, 0, self::MAX_LIST);
             }
             if ('dcterms:relation' === $term && count($list) > self::MAX_AXES) {
                 foreach (array_slice($list, self::MAX_AXES) as $value) {
@@ -220,7 +231,7 @@ final class LotFile
         return is_string($value) ? trim(mb_substr($value, 0, self::MAX_TEXT)) : '';
     }
 
-    /** @return list<string>|null trimmed, non-empty, unique; null when $value is not a list of strings */
+    /** @return list<string>|null trimmed, non-empty, unique (the caller caps and reports); null when not a list of strings */
     private static function strings(mixed $value): ?array
     {
         if (!is_array($value) || !array_is_list($value)) {
@@ -236,7 +247,7 @@ final class LotFile
                 $out[] = $text;
             }
         }
-        return array_slice($out, 0, self::MAX_LIST);
+        return $out;
     }
 
     /**

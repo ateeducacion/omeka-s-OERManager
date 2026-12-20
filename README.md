@@ -24,7 +24,7 @@ an active OERManager module adds these commands. The module declares them under 
 | `oer:stats-export` | Export one CSV of the statistics page: `--type completeness\|coverage` or `--dimension <name>` with an optional `--cross <name>`, `--year`, `--stage`, `--course`, `-o file` |
 | `oer:config-export [-o file]` | Export the settings of the configuration page as JSON, without the LLM API key |
 | `oer:config-import <file>` | Import settings from such a JSON file, or `-` for standard input; settings left out keep their value, and nothing is saved if one is invalid |
-| `oer:import-lot <lote.json> --site <id> --as <email> --allow-host <hosts>` | Import a migration lot (`oermanager-lot/1`) as proposed REA through the module's workflow; `--dry-run` writes and fetches nothing, `--max-mb` caps each medium (default 100); writes the result next to the lot and exits 1 when a record fails |
+| `oer:import-lot <lote.json> --site <id> --as <email> --allow-host <hosts>` | Import a migration lot (`oermanager-lot/1`) as proposed REA through the module's workflow; `--dry-run` fetches and imports nothing and writes its result to `resultado.dry-run.json`, `--max-mb` caps each medium (default 100); writes the result next to the lot and exits 1 when a record fails |
 
 `oer:config-import` validates each value as the configuration page does (its form, then the curriculum
 item set and site checks); it does not accept the LLM API key. The settings hold resource ids, so a

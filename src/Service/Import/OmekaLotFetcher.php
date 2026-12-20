@@ -30,6 +30,8 @@ class OmekaLotFetcher implements LotFetcher
      * @param \Closure(): Client $client Omeka\HttpClient is not shared: one per request
      * @param \Closure(): ?int $currentUserId the session user, who must own a staged file (WizardIngester)
      * @param array{allowed_media_types:list<string>, allowed_extensions:list<string>} $assetRules
+     * @param array<string,mixed> $httpConfig Omeka's `http_client` config: its proxy and CA settings also
+     *   apply to the curl download (code review of PR #141)
      */
     public function __construct(
         private readonly \Closure $client,
@@ -38,7 +40,8 @@ class OmekaLotFetcher implements LotFetcher
         private readonly \Closure $currentUserId,
         private readonly EntityManager $entityManager,
         private readonly ApiManager $api,
-        private readonly array $assetRules
+        private readonly array $assetRules,
+        private readonly array $httpConfig = []
     ) {
     }
 
@@ -81,6 +84,7 @@ class OmekaLotFetcher implements LotFetcher
             // Stops a body that grows past the cap even when no size was announced for this request.
             CURLOPT_XFERINFOFUNCTION => static fn ($c, int $total, int $done): int => $done > $maxBytes ? 1 : 0,
         ]);
+        curl_setopt_array($curl, self::curlOptions($this->httpConfig));
         $ok = curl_exec($curl);
         $status = (int) curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
         $error = curl_error($curl);
@@ -98,6 +102,34 @@ class OmekaLotFetcher implements LotFetcher
         return ['path' => $path, 'name' => $name, 'mediaType' => $mediaType];
     }
 
+    /**
+     * The http_client settings that matter to a download: CA file or path, and a proxy (as the Laminas
+     * Proxy adapter names it). Pure, so it is tested on the host.
+     *
+     * @param array<string,mixed> $config
+     * @return array<int,mixed>
+     */
+    public static function curlOptions(array $config): array
+    {
+        $options = [];
+        if (!empty($config['sslcafile'])) {
+            $options[CURLOPT_CAINFO] = (string) $config['sslcafile'];
+        }
+        if (!empty($config['sslcapath'])) {
+            $options[CURLOPT_CAPATH] = (string) $config['sslcapath'];
+        }
+        if (!empty($config['proxy_host'])) {
+            $options[CURLOPT_PROXY] = (string) $config['proxy_host'];
+            if (!empty($config['proxy_port'])) {
+                $options[CURLOPT_PROXYPORT] = (int) $config['proxy_port'];
+            }
+            if (!empty($config['proxy_user'])) {
+                $options[CURLOPT_PROXYUSERPWD] = $config['proxy_user'] . ':' . ($config['proxy_pass'] ?? '');
+            }
+        }
+        return $options;
+    }
+
     public function stage(array $file): string
     {
         $userId = ($this->currentUserId)();
@@ -105,7 +137,12 @@ class OmekaLotFetcher implements LotFetcher
             @unlink($file['path']);
             throw new \RuntimeException('no session user to stage the file for');
         }
-        return $this->store->put($userId, $file['path'], $file['name'], $file['mediaType']);
+        try {
+            return $this->store->put($userId, $file['path'], $file['name'], $file['mediaType']);
+        } catch (\Throwable $e) {
+            @unlink($file['path']);
+            throw new \RuntimeException('cannot stage the file: ' . $e->getMessage());
+        }
     }
 
     public function unstage(string $token): void

@@ -127,6 +127,22 @@ final class LotFileTest extends TestCase
         $this->assertSame(['javascript:alert(1)', 'data:text/html,<b>x</b>'], array_column($record['dropped'], 'value'));
     }
 
+    public function testCutValuesAreReportedAndKeysCannotEndInANewline(): void
+    {
+        $parsed = LotFile::parse(self::lot(
+            ['key' => 'formidable:1', 'dcterms:title' => 'T', 'dcterms:description' => str_repeat('a', 10005),
+                'dcterms:creator' => array_map(static fn (int $i): string => "Autor {$i}", range(1, 52))],
+            ['key' => "formidable:2\n", 'dcterms:title' => 'Salto'],
+        ));
+        $record = $parsed['records'][0];
+        $this->assertSame(10000, mb_strlen($record['values']['dcterms:description'][0]));
+        $this->assertCount(50, $record['values']['dcterms:creator']);
+        $reasons = array_map(static fn (array $d): string => $d['field'] . ': ' . $d['reason'], $record['dropped']);
+        $this->assertSame(['dcterms:description: cut to 10000 characters', 'dcterms:creator: more than 50 values'],
+            array_values(array_unique($reasons)));
+        $this->assertNotSame([], $parsed['records'][1]['errors'], 'a key ending in a newline');
+    }
+
     public function testUnknownKeysAreListedOnceAndAxesAreCappedAtThree(): void
     {
         $parsed = LotFile::parse(self::lot(

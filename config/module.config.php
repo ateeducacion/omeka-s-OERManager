@@ -498,7 +498,8 @@ return [
                     [
                         'allowed_media_types' => $config['api_assets']['allowed_media_types'] ?? [],
                         'allowed_extensions' => $config['api_assets']['allowed_extensions'] ?? [],
-                    ]
+                    ],
+                    (array) ($config['http_client'] ?? [])
                 );
             },
             // Deshacer por ámbito (TASK-028 rebanada 3b): el ledger compartido

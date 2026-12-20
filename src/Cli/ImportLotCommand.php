@@ -18,7 +18,7 @@ use OSC\Extension\OutputFormat;
  * TASK-072: imports a migration lot (`oermanager-lot/1`, spec of 2026-12-18) through the module's own
  * workflow. Each record is created private in --site and in the lot's item set, owned by the --as
  * curator, and proposed with a curation event in their name. The result is written next to the lot
- * (lote.json → resultado.json, lote-02.json → resultado-02.json).
+ * (lote.json → resultado.json, lote-02.json → resultado-02.json; a dry run adds .dry-run).
  */
 class ImportLotCommand extends AbstractOerCommand
 {
@@ -99,8 +99,9 @@ class ImportLotCommand extends AbstractOerCommand
             'dryRun' => $dryRun,
         ]);
 
-        $target = self::resultPath($source);
-        $encoded = json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $target = self::resultPath($source, $dryRun);
+        $encoded = json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+            | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
         if (false === @file_put_contents($target, $encoded . "\n")) {
             throw new \RuntimeException("Failed to write the result to '{$target}'.");
         }
@@ -122,12 +123,15 @@ class ImportLotCommand extends AbstractOerCommand
         return isset($count['failed']) ? 1 : 0;
     }
 
-    /** lote.json → resultado.json; lote-02.json → resultado-02.json; other names get a .resultado.json suffix. */
-    private static function resultPath(string $source): string
+    /**
+     * lote.json → resultado.json; lote-02.json → resultado-02.json; other names get a .resultado.json suffix.
+     * A dry run writes .dry-run.json beside it, so it never overwrites the result of a real run.
+     */
+    private static function resultPath(string $source, bool $dryRun): string
     {
         $dir = dirname($source);
         $name = basename($source, '.json');
-        $result = preg_match('/^lote(-.+)?$/', $name, $m) ? 'resultado' . ($m[1] ?? '') : $name . '.resultado';
-        return $dir . DIRECTORY_SEPARATOR . $result . '.json';
+        $result = preg_match('/^lote(-.+)?\z/', $name, $m) ? 'resultado' . ($m[1] ?? '') : $name . '.resultado';
+        return $dir . DIRECTORY_SEPARATOR . $result . ($dryRun ? '.dry-run' : '') . '.json';
     }
 }

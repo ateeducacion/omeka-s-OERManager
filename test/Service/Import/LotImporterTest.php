@@ -50,6 +50,10 @@ final class LotImporterTest extends TestCase
     private array $issues = [];
     private bool $failPropose = false;
     private bool $templateRefused = false;
+    private bool $deleteFails = false;
+    private bool $checkFails = false;
+    public bool $thumbnailFails = false;
+    public int $classLookups = 0;
     private array $sizes = [];
     /** @var list<int> */
     public array $assetsDeleted = [];
@@ -64,6 +68,9 @@ final class LotImporterTest extends TestCase
         });
         $this->api->method('read')->willReturnCallback(fn (string $r, $id) => $this->response($this->item((int) $id, 'x')));
         $this->api->method('delete')->willReturnCallback(function (...$args) {
+            if ($this->deleteFails) {
+                throw new \RuntimeException('delete refused');
+            }
             $this->deletes[] = $args;
             return $this->response(null);
         });
@@ -92,6 +99,9 @@ final class LotImporterTest extends TestCase
         });
         $this->checker = $this->createMock(IntegrityChecker::class);
         $this->checker->method('check')->willReturnCallback(function () {
+            if ($this->checkFails) {
+                throw new \RuntimeException('curriculum unreadable');
+            }
             $result = $this->createMock(IntegrityResult::class);
             $result->method('getIssues')->willReturn($this->issues);
             return $result;
@@ -106,6 +116,7 @@ final class LotImporterTest extends TestCase
             }
             public function reaClassId(): ?int
             {
+                $this->t->classLookups++;
                 return 9;
             }
             public function existingItemId(string $key): ?int
@@ -160,6 +171,9 @@ final class LotImporterTest extends TestCase
             }
             public function thumbnail(array $file, string $name, int $ownerId): int
             {
+                if ($this->t->thumbnailFails) {
+                    throw new \RuntimeException('thumbnail: not an image the catalogue accepts');
+                }
                 return 300;
             }
             public function deleteAsset(int $assetId): void
@@ -466,6 +480,73 @@ final class LotImporterTest extends TestCase
         $this->assertSame('created', $row['outcome']);
         $this->assertSame(['failed', 'redirect at download time'], [$row['media'][0]['outcome'], $row['media'][0]['reason']]);
         $this->assertSame('created', $row['media'][1]['outcome']);
+    }
+
+    public function testAFailedRollbackIsReportedAndTheLotGoesOn(): void
+    {
+        $this->failPropose = true;
+        $this->deleteFails = true;
+        $result = $this->importer()->import(self::parsed(
+            self::record(['thumbnail' => null, 'media' => []]),
+            self::record(['key' => 'formidable:2', 'thumbnail' => null, 'media' => []]),
+        ), self::options());
+
+        $this->assertCount(2, $result['resources']);
+        $row = $result['resources'][0];
+        $this->assertSame('failed', $row['outcome']);
+        $this->assertStringContainsString('rollback failed: delete refused', $row['reason']);
+        $this->assertGreaterThan(500, $row['item'], 'the half-built item is named so it can be removed by hand');
+        $this->assertSame('failed', $result['resources'][1]['outcome']);
+    }
+
+    public function testAThumbnailThatCannotBeStoredOnlyWarns(): void
+    {
+        $this->thumbnailFails = true;
+        $result = $this->importer()->import(self::parsed(self::record()), self::options());
+
+        $row = $result['resources'][0];
+        $this->assertSame('created', $row['outcome']);
+        $this->assertContains('thumbnail_failed', $row['warnings']);
+        $this->assertArrayNotHasKey('o:thumbnail', $this->createsOf('items')[0]);
+    }
+
+    public function testAFailingIntegrityReportNeverDeletesACreatedRea(): void
+    {
+        $this->checkFails = true;
+        $result = $this->importer()->import(self::parsed(self::record()), self::options());
+
+        $row = $result['resources'][0];
+        $this->assertSame('created', $row['outcome']);
+        $this->assertNull($row['blocks_publishing']);
+        $this->assertContains('integrity_check_failed', $row['warnings']);
+        $this->assertSame([], $this->deletes);
+    }
+
+    public function testTheReaClassIsLookedUpOncePerLot(): void
+    {
+        $this->importer()->import(self::parsed(
+            self::record(['thumbnail' => null, 'media' => []]),
+            self::record(['key' => 'formidable:2', 'thumbnail' => null, 'media' => []]),
+        ), self::options());
+        $this->assertSame(1, $this->classLookups);
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function locations(): iterable
+    {
+        yield 'relative in a directory' => ['https://h/files/', 'a.pdf', 'https://h/files/a.pdf'];
+        yield 'relative to a file' => ['https://h/files/x.php', 'a.pdf', 'https://h/files/a.pdf'];
+        yield 'dot segments' => ['https://h/a/b/c', '../d/./e.pdf', 'https://h/a/d/e.pdf'];
+        yield 'absolute path' => ['https://h/a/b', '/c.pdf', 'https://h/c.pdf'];
+        yield 'query only' => ['https://h/dir/f.php?x=1', '?v=2', 'https://h/dir/f.php?v=2'];
+        yield 'network path' => ['https://h/a', '//g/b.pdf', 'https://g/b.pdf'];
+        yield 'absolute URL' => ['https://h/a', 'http://g/b', 'http://g/b'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('locations')]
+    public function testRelativeRedirectsResolveAsRfc3986Says(string $base, string $location, string $expected): void
+    {
+        $this->assertSame($expected, LotImporter::resolveLocation($base, $location));
     }
 
     public function testATemplateTheItemDoesNotMeetIsLeftOutAndWarned(): void
