@@ -50,7 +50,8 @@ class OmekaLotFetcher implements LotFetcher
         try {
             $client = ($this->client)();
             $client->setOptions(['maxredirects' => 0]);
-            $client->setUri($url)->setMethod(Request::METHOD_HEAD);
+            $client->setUri($url);
+            $client->setMethod(Request::METHOD_HEAD);
             $response = $client->send();
             $headers = $response->getHeaders();
             $location = $headers->get('Location');
