@@ -14,7 +14,8 @@ use Omeka\Stdlib\ErrorStore;
 
 /**
  * Ingests the file uploaded in the wizard's step ① (TASK-077, spike of the
- * plan). Omeka's `upload` ingester runs `RenameUpload`, which only accepts a
+ * plan) and the files oer:import-lot downloads (TASK-072, staged the same
+ * way). Omeka's `upload` ingester runs `RenameUpload`, which only accepts a
  * file uploaded in the same request, so the wizard stores the file under a
  * token and this ingester turns it into an Omeka temp file at `save`.
  *
@@ -41,7 +42,7 @@ final class WizardIngester implements IngesterInterface
 
     public function getLabel()
     {
-        return 'Fichero subido con el asistente para añadir recursos educativos'; // @translate
+        return 'Fichero añadido con el asistente o con la importación de lotes'; // @translate
     }
 
     public function getRenderer()
