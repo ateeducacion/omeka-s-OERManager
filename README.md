@@ -13,8 +13,8 @@ Project requirements and decisions are maintained in [docs](docs/).
 
 ## omeka-s-cli commands
 
-With an [omeka-s-cli](https://github.com/GhentCDH/Omeka-S-Cli) release that supports extension commands,
-an active OERManager module adds these commands. The module declares them under `omeka_s_cli` in
+With an [omeka-s-cli](https://github.com/GhentCDH/Omeka-S-Cli) release that supports extension commands
+(1.0.1, shipped in the `erseco/alpine-omeka-s` image, does), an active OERManager module adds these commands. The module declares them under `omeka_s_cli` in
 `config/module.config.php`; only omeka-s-cli loads them, and it runs them with administrator rights.
 
 | Command | What it does |
