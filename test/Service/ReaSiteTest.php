@@ -61,6 +61,20 @@ final class ReaSiteTest extends TestCase
         $this->assertFalse($site->contains(7));
     }
 
+    public function testForgetReadsTheMembersAgain(): void
+    {
+        $settings = new Settings();
+        $settings->set(ReaSite::SETTING, '1');
+        $api = $this->createMock(Manager::class);
+        $api->method('read')->willReturn($this->response($this->item(1)));
+        $api->expects($this->exactly(2))->method('search')
+            ->willReturnOnConsecutiveCalls($this->response([5 => 5]), $this->response([5 => 5, 6 => 6]));
+        $site = new ReaSite($api, $settings, self::connection());
+        $this->assertFalse($site->contains(6));
+        $site->forget();
+        $this->assertTrue($site->contains(6));
+    }
+
     public function testADeletedSiteIsNotEvaluated(): void
     {
         $settings = new Settings();

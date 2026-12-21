@@ -479,7 +479,15 @@ return [
                     $ownerId,
                     Service\GovernanceSettings::parseId(
                         $container->get('Omeka\Settings')->get(Service\GovernanceSettings::REA_TEMPLATE_ID)
-                    )
+                    ),
+                    static function (int $id) use ($container): void {
+                        $container->get(Service\ReaSite::class)->forget();
+                        $entityManager = $container->get('Omeka\EntityManager');
+                        $item = $entityManager->find(\Omeka\Entity\Item::class, $id);
+                        if (null !== $item) {
+                            $entityManager->refresh($item);
+                        }
+                    }
                 );
             },
             Service\Import\OmekaLotFetcher::class => function ($container) {

@@ -28,9 +28,9 @@ use Omeka\Api\Manager as ApiManager;
 class LotImporter
 {
     public const RESULT_FORMAT = 'oermanager-lot-result/1';
-    /** Service name of the factory `fn (int $ownerId): LotImporter` (module.config.php). */
     /** Redirect hops followed, each checked against the URL policy. */
     private const MAX_REDIRECTS = 3;
+    /** Service name of the factory `fn (int $ownerId): LotImporter` (module.config.php). */
     public const FACTORY = 'OERManager\\Service\\Import\\LotImporter\\Factory';
 
     private const LITERAL_TERMS = ['dcterms:title', 'dcterms:description', 'dcterms:abstract', 'dcterms:language',
@@ -42,6 +42,16 @@ class LotImporter
     /** Read once per lot (code review of PR #141). */
     private ?int $reaClassId = null;
 
+    /**
+     * Called with the item id before its report. One process creates the whole lot, so what a web request
+     * caches goes stale: the item's media collection (the media are created by their own API calls) and the
+     * REA site's members. Without it the first local run (2026-12-21) reported missing_downloadable and
+     * missing_rea_site on REA that had both.
+     *
+     * @var (\Closure(int): void)|null
+     */
+    private ?\Closure $freshen;
+
     public function __construct(
         private readonly ApiManager $api,
         private readonly CurationWriter $writer,
@@ -52,8 +62,10 @@ class LotImporter
         private readonly LotLookup $lookup,
         private readonly LotFetcher $fetcher,
         private readonly int $ownerId,
-        private readonly ?int $templateId
+        private readonly ?int $templateId,
+        ?callable $freshen = null
     ) {
+        $this->freshen = null === $freshen ? null : \Closure::fromCallable($freshen);
     }
 
     /**
@@ -337,7 +349,7 @@ class LotImporter
             }
 
             $mediaRows = [];
-            $resourceMedia = 0;
+            $created = ['resource' => 0, 'gallery' => 0];
             foreach ($media as $medium) {
                 if (!$medium['allowed']) {
                     $mediaRows[] = $medium['row'];
@@ -345,11 +357,12 @@ class LotImporter
                 }
                 $mediaRow = $this->createMedium($id, $medium['entry'], $options['maxBytes'], $warnings);
                 $mediaRows[] = $mediaRow;
-                if ('created' === $mediaRow['outcome'] && 'resource' === $medium['entry']['role']) {
-                    $resourceMedia++;
+                if ('created' === $mediaRow['outcome']) {
+                    $created[$medium['entry']['role']]++;
                 }
             }
-            if ([] !== $media && 0 === $resourceMedia) {
+            // Gallery images arrived but none of the resource's files did (none in the lot, or all refused).
+            if ($created['gallery'] > 0 && 0 === $created['resource']) {
                 $warnings[] = 'only_gallery_media';
             }
 
@@ -399,6 +412,9 @@ class LotImporter
     private function publishBlocks(int $id): array
     {
         $blocks = [];
+        if (null !== $this->freshen) {
+            ($this->freshen)($id);
+        }
         $item = $this->api->read('items', $id)->getContent();
         foreach ($this->checker->check($item, true)->getIssues() as $issue) {
             $code = (string) ($issue['code'] ?? '');
