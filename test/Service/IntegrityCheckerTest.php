@@ -126,4 +126,21 @@ final class IntegrityCheckerTest extends TestCase
         $this->assertNotContains('published_out_of_flow', $codes);
         $this->assertNotContains('missing_rea_site', $codes);
     }
+
+    /** Owner, 2026-12-21 (TASK-072 phase 1): the REA template's required fields bind a REA without template. */
+    public function testTheReaTemplateRequiredFieldsApplyWithoutATemplate(): void
+    {
+        $fields = $this->createMock(\OERManager\Service\ReaTemplateFields::class);
+        $fields->method('requiredTerms')->willReturn(['lrmi:learningResourceType', 'dcterms:license']);
+        $checker = new IntegrityChecker(new VocabEntries(null, static fn (int $id): array => []), null, null, $fields);
+
+        $issues = $checker->check($this->item(1, 'Sin plantilla'), false)->getIssues();
+        $required = array_column(array_filter($issues, static fn (array $i): bool => 'missing_required' === $i['code']), 'field');
+        // The licence has its own rule (missing_license), never a second missing_required.
+        $this->assertSame(['lrmi:learningResourceType'], array_values($required));
+
+        $typed = $this->item(2, 'Con tipo', ['lrmi:learningResourceType' => [$this->value('Documentos y textos')]]);
+        $codes = array_column($checker->check($typed, false)->getIssues(), 'code');
+        $this->assertNotContains('missing_required', $codes);
+    }
 }

@@ -195,7 +195,9 @@ return [
                     // TASK-064 slice 5: retired-set ids for «REA linked to a retired term».
                     $container->get(Service\Curriculum\CurriculumTerms::class),
                     // TASK-067: «REA sin sitio REA», one id-only search per request.
-                    $container->get(Service\ReaSite::class)
+                    $container->get(Service\ReaSite::class),
+                    // Owner, 2026-12-21: the REA template's required fields, template or not.
+                    $container->get(Service\ReaTemplateFields::class)
                 );
             },
             Service\Workflow\ReaStateReader::class => fn ($container) => new Service\Workflow\ReaStateReader(
