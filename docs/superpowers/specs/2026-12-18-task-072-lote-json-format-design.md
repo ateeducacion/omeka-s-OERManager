@@ -242,3 +242,7 @@ An independent review found ten issues. Nine are fixed:
 - **Keys.** A key ending in a newline is refused.
 
 **Deferred.** The entity manager is not cleared between records. Clearing it detaches the session user that the staged files and the workflow need, so it waits for a measurement on a real lot of 500 in phase 1. The REA class is now read once per lot.
+
+## Addendum 5 (2026-12-21): the command runs in the development container
+
+The development image `erseco/alpine-omeka-s` (tags `develop` and `4.2`) now installs omeka-s-cli 1.0.1, which loads extension commands; addendum 2 noted that 0.14.1 did not. In the local container all six `oer:` commands are listed. A one-record dry run, `omeka-s-cli oer:import-lot lote.json --site 1 --as <admin> --allow-host .gobiernodecanarias.org --dry-run`, reported `would_create`, wrote `resultado.dry-run.json` and created nothing. `test/container/import-lot-check.php` still gives 9 OK. The `develop` tag moved to Omeka S 4.3.0, so a local database from an older image needs `core:migrate`; back it up first. Phase 1, a real local run of a memoria lot, can start.
