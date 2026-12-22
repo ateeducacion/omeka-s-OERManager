@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-22)**, pending the owner's acceptance. TASK-086.
+**Aceptado (2026-12-22)**, by the owner. TASK-086.
 
 ## Contexto
 
