@@ -83,6 +83,7 @@ $termLabels = [
     GovernanceFields::PUBLISHER => $translate('Editor'), // @translate
     GovernanceFields::RIGHTS_HOLDER => $translate('Titular de derechos'), // @translate
     GovernanceFields::SOURCE => $translate('Fuente'), // @translate
+    GovernanceFields::ACCESSIBILITY => $translate('Aviso de accesibilidad'), // @translate
 ];
 
 // Missing text PER FIELD (the ADR-0014 rule this branch already follows,
@@ -97,6 +98,7 @@ $governanceMissingText = [
     GovernanceFields::PUBLISHER => 'Sin editor', // @translate
     GovernanceFields::RIGHTS_HOLDER => 'Sin titular de derechos', // @translate
     GovernanceFields::SOURCE => 'Sin fuente', // @translate
+    GovernanceFields::ACCESSIBILITY => 'Sin aviso de accesibilidad', // @translate
 ];
 
 /** Displayable text for a list of governance values (uri or literal), comma-joined. */
@@ -616,6 +618,7 @@ $recatalogAttr = $escape((string) json_encode(
         GovernanceFields::PUBLISHER,
         GovernanceFields::RIGHTS_HOLDER,
         GovernanceFields::SOURCE,
+        GovernanceFields::ACCESSIBILITY,
     ];
     // Everything the form needs and the server already computed, for the one
     // client-side read `governance.js` gets (see the file docblock): current

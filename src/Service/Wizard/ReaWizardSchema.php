@@ -28,8 +28,13 @@ final class ReaWizardSchema
         'dcterms:relation',
     ];
 
-    /** Never shown: WorkflowService, the stored AI proposal and the audit ledger own them. */
-    public const MACHINE_TERMS = ['curation:status', 'curation:note', 'curation:data', 'dcterms:provenance'];
+    /**
+     * Never shown: WorkflowService, the stored AI proposal and the audit ledger own them; the
+     * accessibility warning is the curator's (ADR-0037).
+     */
+    public const MACHINE_TERMS = [
+        'curation:status', 'curation:note', 'curation:data', 'dcterms:provenance', GovernanceFields::ACCESSIBILITY,
+    ];
 
     /**
      * Never a data field. The wizard takes files only (ADR-0025 addendum 2);

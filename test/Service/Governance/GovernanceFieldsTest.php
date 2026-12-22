@@ -65,12 +65,36 @@ final class GovernanceFieldsTest extends TestCase
         $this->assertSame([], $result['errors']);
     }
 
-    public function testAllListsTheFiveGovernanceFields(): void
+    public function testAllListsTheGovernanceFields(): void
     {
         $this->assertSame([
             GovernanceFields::LICENCE, GovernanceFields::CREATOR, GovernanceFields::PUBLISHER,
             GovernanceFields::RIGHTS_HOLDER, GovernanceFields::SOURCE,
+            GovernanceFields::ACCESSIBILITY,
         ], GovernanceFields::all());
+    }
+
+    /** ADR-0037 §1: the only governance value the public site must not show. */
+    public function testOnlyTheAccessibilityWarningIsPrivate(): void
+    {
+        $this->assertSame(
+            [GovernanceFields::ACCESSIBILITY],
+            array_values(array_filter(GovernanceFields::all(), [GovernanceFields::class, 'isPrivate']))
+        );
+    }
+
+    /** ADR-0037 §5: 500 characters, counted as characters and with one per line break. */
+    public function testTheAccessibilityWarningTakesAtMostFiveHundredCharacters(): void
+    {
+        $fits = str_repeat('ñ', 498) . "\r\n" . 'x';
+        $ok = GovernanceFields::normalise([GovernanceFields::ACCESSIBILITY => [$fits]]);
+        $this->assertSame([], $ok['errors']);
+        $this->assertSame(
+            [['type' => 'literal', 'value' => str_repeat('ñ', 498) . "\n" . 'x']],
+            $ok['values'][GovernanceFields::ACCESSIBILITY]
+        );
+        $long = GovernanceFields::normalise([GovernanceFields::ACCESSIBILITY => [str_repeat('ñ', 501)]]);
+        $this->assertSame([GovernanceFields::ACCESSIBILITY => 'too-long'], $long['errors']);
     }
 
     public function testIsMultipleIsTrueOnlyForCreator(): void

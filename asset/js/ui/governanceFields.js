@@ -1,4 +1,4 @@
-import { TERMS, licenceState } from '../core/governanceModel.js';
+import { TERMS, ACCESSIBILITY_MAX, licenceState } from '../core/governanceModel.js';
 
 /**
  * Governance field widgets (RF-015), shared by the item panel's form
@@ -148,6 +148,37 @@ export function buildTextField(term, label, value) {
     const input = buildTextInput(value);
     input.classList.add('oer-governance-input');
     wrapper.appendChild(input);
+
+    wrapper.appendChild(buildFieldError());
+
+    return { el: wrapper, initial: value };
+}
+
+/** ADR-0037: the accessibility warning, a longer text with its own explanation. */
+export function buildAccessibilityField(value) {
+    const wrapper = document.createElement('div');
+    wrapper.className = 'oer-governance-field';
+    wrapper.dataset.term = TERMS.ACCESSIBILITY;
+
+    const labelEl = document.createElement('label');
+    labelEl.htmlFor = 'oer-governance-accessibility';
+    labelEl.textContent = Omeka.jsTranslate('Aviso de accesibilidad');
+    wrapper.appendChild(labelEl);
+
+    const input = document.createElement('textarea');
+    input.id = 'oer-governance-accessibility';
+    input.className = 'oer-governance-input';
+    input.rows = 4;
+    input.maxLength = ACCESSIBILITY_MAX;
+    input.value = value;
+    input.setAttribute('aria-describedby', 'oer-governance-accessibility-hint');
+    wrapper.appendChild(input);
+
+    const hint = document.createElement('p');
+    hint.id = 'oer-governance-accessibility-hint';
+    hint.className = 'oer-governance-hint';
+    hint.textContent = Omeka.jsTranslate('Qué falla y dónde. Lo leen los curadores y quien propone el recurso, no el sitio público. No impide publicar.');
+    wrapper.appendChild(hint);
 
     wrapper.appendChild(buildFieldError());
 

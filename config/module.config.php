@@ -454,7 +454,8 @@ return [
                     $container->get(Service\Curation\CurationWriter::class),
                     $container->get('OERManager\Service\Governance\VocabEntries\Licence'),
                     $container->get('OERManager\Service\Governance\VocabEntries\Publisher'),
-                    $container->get('Omeka\Settings')
+                    $container->get('Omeka\Settings'),
+                    $container->get(Service\Workflow\WorkflowScope::class)
                 );
             },
             // TASK-072: what oer:import-lot asks the catalogue (read only) and fetches from the network.
@@ -1038,6 +1039,13 @@ return [
         'Editor', // @translate
         'Titular de derechos', // @translate
         'Fuente', // @translate
+        // ADR-0037: the accessibility warning.
+        'Aviso de accesibilidad', // @translate
+        'Sin aviso de accesibilidad', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        'Qué falla y dónde. Lo leen los curadores y quien propone el recurso, no el sitio público. No impide publicar.', // @translate
+        'El texto no puede pasar de 500 caracteres.', // @translate
+        'Un recurso descartado conserva el aviso que tiene.', // @translate
         // TASK-065 part B: the re-cataloguer as a tree.
         'Cursos', // @translate
         'Añadir curso', // @translate

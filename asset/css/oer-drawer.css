@@ -777,3 +777,21 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+
+/* ADR-0037: the accessibility warning may take several lines. */
+#oer-detail-sidebar .oer-gov-row[data-term="schema:accessibilitySummary"] .oer-value {
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+#oer-detail-sidebar .oer-gov-row textarea.oer-governance-input {
+    box-sizing: border-box;
+    width: 100%;
+    resize: vertical;
+}
+
+#oer-detail-sidebar .oer-governance-hint {
+    margin: 4px 0 0;
+    color: var(--ae-muted);
+    font: 400 13px/1.4 var(--ae-sans);
+}

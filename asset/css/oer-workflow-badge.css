@@ -61,3 +61,42 @@
     font-weight: bold;
     line-height: 1.6;
 }
+
+/* ADR-0037: the curator's warning on the item page. Closed, one more badge; open, its text hangs below the bar. */
+.oer-accessibility-warning {
+    position: relative;
+    display: inline-block;
+    vertical-align: top;
+}
+
+.oer-accessibility-warning > summary {
+    cursor: pointer;
+    list-style: none;
+}
+
+.oer-accessibility-warning > summary::-webkit-details-marker {
+    display: none;
+}
+
+.oer-accessibility-warning[open] > summary {
+    text-decoration: underline;
+}
+
+.oer-accessibility-warning-text {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 5;
+    box-sizing: border-box;
+    width: 22em;
+    max-width: calc(100vw - 2em);
+    margin: 0;
+    padding: 12px;
+    background-color: #fff;
+    border: 1px solid #dfdfdf;
+    box-shadow: 0 4px 12px rgba(43, 50, 64, 0.18);
+    line-height: 1.5;
+    text-align: left;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}

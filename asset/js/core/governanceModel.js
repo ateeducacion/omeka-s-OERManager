@@ -10,14 +10,18 @@
  * Pure core, no DOM: the boundary set in slice 1. No import from `ui/`.
  */
 
-/** The five governance terms of GovernanceFields, kept identical on purpose. */
+/** The governance terms of GovernanceFields, kept identical on purpose. */
 export const TERMS = {
     LICENCE: 'dcterms:license',
     CREATOR: 'dcterms:creator',
     PUBLISHER: 'dcterms:publisher',
     RIGHTS_HOLDER: 'dcterms:rightsHolder',
-    SOURCE: 'dcterms:source'
+    SOURCE: 'dcterms:source',
+    ACCESSIBILITY: 'schema:accessibilitySummary'
 };
+
+/** GovernanceFields::ACCESSIBILITY_MAX (ADR-0037 §5), in characters. */
+export const ACCESSIBILITY_MAX = 500;
 
 /**
  * form-state key -> term, plus the two things GovernanceFields::SPEC encodes
@@ -30,7 +34,8 @@ const FIELD_SPEC = [
     { key: 'creator', term: TERMS.CREATOR, multiple: true, uri: false },
     { key: 'publisher', term: TERMS.PUBLISHER, multiple: false, uri: false },
     { key: 'rightsHolder', term: TERMS.RIGHTS_HOLDER, multiple: false, uri: false },
-    { key: 'source', term: TERMS.SOURCE, multiple: false, uri: true }
+    { key: 'source', term: TERMS.SOURCE, multiple: false, uri: true },
+    { key: 'accessibility', term: TERMS.ACCESSIBILITY, multiple: false, uri: false, max: ACCESSIBILITY_MAX }
 ];
 
 /** Read-view labels and empty-state text, kept in step with drawer-details.phtml (Task 9). */
@@ -39,7 +44,8 @@ const ROW_SPEC = [
     { term: TERMS.CREATOR, label: 'Autoría', missingText: 'Sin autoría' },
     { term: TERMS.PUBLISHER, label: 'Editor', missingText: 'Sin editor' },
     { term: TERMS.RIGHTS_HOLDER, label: 'Titular de derechos', missingText: 'Sin titular de derechos' },
-    { term: TERMS.SOURCE, label: 'Fuente', missingText: 'Sin fuente' }
+    { term: TERMS.SOURCE, label: 'Fuente', missingText: 'Sin fuente' },
+    { term: TERMS.ACCESSIBILITY, label: 'Aviso de accesibilidad', missingText: 'Sin aviso de accesibilidad' }
 ];
 
 /**
@@ -134,7 +140,7 @@ function canonicalUri(uri) {
  * `array_key_exists`, not an empty check.
  *
  * `formState` keys: `licence`, `creator` (array), `publisher`,
- * `rightsHolder`, `source`.
+ * `rightsHolder`, `source`, `accessibility`.
  *
  * @param {object} formState
  * @returns {object} term -> list of raw strings, ready to send
@@ -163,13 +169,18 @@ export function buildPayload(formState) {
  */
 export function validate(formState) {
     const errors = {};
-    FIELD_SPEC.forEach(({ key, term, multiple, uri }) => {
+    FIELD_SPEC.forEach(({ key, term, multiple, uri, max }) => {
         if (!Object.prototype.hasOwnProperty.call(formState, key)) {
             return;
         }
         const entries = normaliseCandidates(formState[key]);
         if (uri && entries.some((text) => !isHttpUri(text))) {
             errors[term] = 'not-http-uri';
+            return;
+        }
+        // Code points, as PHP's mb_strlen() counts them.
+        if (max && entries.some((text) => [...text].length > max)) {
+            errors[term] = 'too-long';
             return;
         }
         if (!multiple && entries.length > 1) {

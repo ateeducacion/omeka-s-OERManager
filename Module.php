@@ -606,6 +606,13 @@ class Module extends AbstractModule implements InitProviderInterface
             echo $view->partial('oer-manager/common/workflow-badge', ['badge' => $badge]);
         }
 
+        // ADR-0037 §6: the proposer reads the curator's warning here, with or without actions.
+        $warning = $item->value(Service\Governance\GovernanceFields::ACCESSIBILITY);
+        if ($warning) {
+            $view->headLink()->appendStylesheet($view->assetUrl('css/oer-workflow-badge.css', 'OERManager'));
+            echo $view->partial('oer-manager/common/accessibility-warning', ['text' => (string) $warning->value()]);
+        }
+
         if (!in_array(true, $buttons, true)) {
             return;
         }
@@ -642,16 +649,18 @@ class Module extends AbstractModule implements InitProviderInterface
      * when the item has none.
      */
     private const WORKFLOW_VALUES_SQL = <<<'SQL'
-        SELECT CONCAT(cv.prefix, ':', rc.local_name) AS class, p.local_name AS term, v.type, v.value, v.uri,
-            v.lang, v.value_resource_id, v.is_public, v.value_annotation_id
+        SELECT CONCAT(cv.prefix, ':', rc.local_name) AS class, CONCAT(pv.prefix, ':', p.local_name) AS term,
+            v.type, v.value, v.uri, v.lang, v.value_resource_id, v.is_public, v.value_annotation_id
         FROM resource r
         LEFT JOIN resource_class rc ON rc.id = r.resource_class_id
         LEFT JOIN vocabulary cv ON cv.id = rc.vocabulary_id
         LEFT JOIN value v ON v.resource_id = r.id AND v.property_id IN (
             SELECT p2.id FROM property p2 JOIN vocabulary v2 ON v2.id = p2.vocabulary_id
-            WHERE v2.prefix = 'curation' AND p2.local_name IN ('status', 'note')
+            WHERE (v2.prefix = 'curation' AND p2.local_name IN ('status', 'note'))
+                OR (v2.prefix = 'schema' AND p2.local_name = 'accessibilitySummary')
         )
         LEFT JOIN property p ON p.id = v.property_id
+        LEFT JOIN vocabulary pv ON pv.id = p.vocabulary_id
         WHERE r.id = ?
         ORDER BY v.id
         SQL;
@@ -718,6 +727,17 @@ class Module extends AbstractModule implements InitProviderInterface
             $message = 'El estado y el motivo del flujo de curación de un recurso educativo solo cambian con '
                 . 'sus acciones (proponer, rechazar, publicar…), no a mano.'; // @translate
             $event->getParam('errorStore')->addError(Service\Workflow\WorkflowStatus::STATUS_TERM, $message);
+        }
+
+        // ADR-0037: asked last, as it reads the database. A new item has no warning to protect.
+        if (
+            $wasLearningResource
+            && $guard->rejectsAccessibility($before, $after, $identity?->getRole(), $scope->covers($entityId))
+            && $this->isGovernedItem($entityId)
+        ) {
+            $message = 'El aviso de accesibilidad de un recurso educativo solo lo cambian los curadores, '
+                . 'desde el panel de la vista maestra.'; // @translate
+            $event->getParam('errorStore')->addError(Service\Governance\GovernanceFields::ACCESSIBILITY, $message);
         }
     }
 

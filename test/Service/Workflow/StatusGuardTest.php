@@ -120,9 +120,9 @@ final class StatusGuardTest extends TestCase
     public function testDatabaseRowsAndEntityValuesCanonicaliseAlike(): void
     {
         $rows = [
-            ['term' => 'status', 'type' => 'literal', 'value' => 'Propuesto', 'uri' => null, 'lang' => null,
+            ['term' => 'curation:status', 'type' => 'literal', 'value' => 'Propuesto', 'uri' => null, 'lang' => null,
                 'value_resource_id' => null, 'is_public' => '0', 'value_annotation_id' => '40'],
-            ['term' => 'note', 'type' => 'literal', 'value' => 'Motivo', 'uri' => null, 'lang' => null,
+            ['term' => 'curation:note', 'type' => 'literal', 'value' => 'Motivo', 'uri' => null, 'lang' => null,
                 'value_resource_id' => null, 'is_public' => '0', 'value_annotation_id' => null],
         ];
         $annotationRows = [
@@ -133,5 +133,21 @@ final class StatusGuardTest extends TestCase
                 'value_resource_id' => null, 'is_public' => '0'],
         ];
         $this->assertSame($this->before(), StatusGuard::fromRows($rows, $annotationRows));
+    }
+
+    /** ADR-0037: the curator's warning cannot be removed, changed or published by hand. */
+    public function testTheAccessibilityWarningOnlyChangesInsideTheScope(): void
+    {
+        $guard = new StatusGuard();
+        $term = 'schema:accessibilitySummary';
+        $before = [$term => [self::v('Sin subtítulos')]];
+        $public = [$term => [self::v('Sin subtítulos', ['public' => true])]];
+        $this->assertFalse($guard->rejectsAccessibility($before, $before, 'rea_proponente', false));
+        foreach ([[], $public, [$term => [self::v('Otro')]]] as $after) {
+            $this->assertTrue($guard->rejectsAccessibility($before, $after, 'rea_proponente', false));
+            $this->assertTrue($guard->rejectsAccessibility($before, $after, 'rea_curador', false));
+            $this->assertFalse($guard->rejectsAccessibility($before, $after, 'rea_curador', true));
+            $this->assertFalse($guard->rejectsAccessibility($before, $after, 'global_admin', false));
+        }
     }
 }

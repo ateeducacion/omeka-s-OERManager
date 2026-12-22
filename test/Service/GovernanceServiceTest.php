@@ -14,6 +14,7 @@ use OERManager\Service\GovernanceSettings;
 use OERManager\Test\Support\RepresentationFactory;
 use Omeka\Api\Manager;
 use Omeka\Settings\Settings;
+use OERManager\Service\Workflow\WorkflowScope;
 use PHPUnit\Framework\TestCase;
 
 final class GovernanceServiceTest extends TestCase
@@ -31,6 +32,11 @@ final class GovernanceServiceTest extends TestCase
         $this->api = $this->createMock(Manager::class);
         $this->settings = $this->createMock(Settings::class);
         $this->items = [1 => $this->item(1)];
+        $this->setUpApi();
+    }
+
+    private function setUpApi(?callable $onUpdate = null): void
+    {
         $this->api->method('read')->willReturnCallback(function ($resource, $id) {
             if (!isset($this->items[$id])) {
                 throw new \RuntimeException('Missing item');
@@ -44,7 +50,10 @@ final class GovernanceServiceTest extends TestCase
                 true
             ) ? [] : [$this->item($this->propertyId($query['term']))]);
         });
-        $this->api->method('update')->willReturnCallback(function ($resource, $id, $data, $files, $options) {
+        $this->api->method('update')->willReturnCallback(function ($resource, $id, $data, $files, $options) use ($onUpdate) {
+            if ($onUpdate) {
+                $onUpdate();
+            }
             $this->assertSame('items', $resource);
             $this->assertSame(['isPartial' => true, 'collectionAction' => 'append'], $options);
             $this->writes[] = $data;
@@ -57,7 +66,7 @@ final class GovernanceServiceTest extends TestCase
             GovernanceFields::LICENCE, GovernanceFields::CREATOR, GovernanceFields::PUBLISHER,
             GovernanceFields::RIGHTS_HOLDER, GovernanceFields::SOURCE,
             'dcterms:contributor', 'dcterms:modified', 'dcterms:provenance', 'dcterms:replaces',
-            'dcterms:description',
+            'dcterms:description', GovernanceFields::ACCESSIBILITY,
         ], true) + 1;
     }
 
@@ -68,7 +77,8 @@ final class GovernanceServiceTest extends TestCase
         bool $licenceThrows = false,
         ?int $publisherVocabId = null,
         array $publisherEntries = [],
-        bool $publisherThrows = false
+        bool $publisherThrows = false,
+        ?WorkflowScope $scope = null
     ): GovernanceService {
         $licenceVocab = new VocabEntries($licenceVocabId, function () use ($licenceEntries, $licenceThrows) {
             if ($licenceThrows) {
@@ -82,7 +92,14 @@ final class GovernanceServiceTest extends TestCase
             }
             return $publisherEntries;
         });
-        return new GovernanceService($this->api, new CurationWriter($this->api), $licenceVocab, $publisherVocab, $this->settings);
+        return new GovernanceService(
+            $this->api,
+            new CurationWriter($this->api),
+            $licenceVocab,
+            $publisherVocab,
+            $this->settings,
+            $scope ?? new WorkflowScope()
+        );
     }
 
     // --- read() ---
@@ -247,6 +264,73 @@ final class GovernanceServiceTest extends TestCase
         $this->assertSame('governance', CurationEvent::scopeOf($payload));
         $this->assertSame([], $payload['terms'][GovernanceFields::LICENCE]['before']);
         $this->assertSame($licence['type'], $payload['terms'][GovernanceFields::LICENCE]['after'][0]['type']);
+    }
+
+    /** ADR-0037 §1 and §3: private value, with the event that lets it be undone. */
+    public function testTheAccessibilityWarningIsWrittenPrivateWithItsEvent(): void
+    {
+        $this->items[1] = $this->item(1, '', []);
+        $result = $this->makeService()->apply(
+            1,
+            [GovernanceFields::ACCESSIBILITY => ['Sin subtítulos'], GovernanceFields::CREATOR => ['Ana']],
+            'Curator'
+        );
+
+        $this->assertTrue($result['updated']);
+        $value = $this->writes[0][GovernanceFields::ACCESSIBILITY][0];
+        $this->assertFalse($value['is_public']);
+        $this->assertSame('Sin subtítulos', $value['@value']);
+        $this->assertArrayNotHasKey('is_public', $this->writes[0][GovernanceFields::CREATOR][0]);
+        $payload = CurationEvent::decode(
+            $this->writes[0]['dcterms:provenance'][0]['@annotation']['dcterms:replaces'][0]['@value']
+        );
+        $this->assertSame(
+            ['before' => [], 'after' => [['type' => 'literal', 'value' => 'Sin subtítulos']]],
+            array_intersect_key($payload['terms'][GovernanceFields::ACCESSIBILITY], ['before' => 1, 'after' => 1])
+        );
+    }
+
+    /** The write guard only accepts the warning inside the item's scope; other fields open none. */
+    public function testOnlyTheAccessibilityWarningOpensTheWriteScope(): void
+    {
+        $scope = new WorkflowScope();
+        $covered = [];
+        $this->api = $this->createMock(\Omeka\Api\Manager::class);
+        $this->setUpApi(function () use ($scope, &$covered): void {
+            $covered[] = $scope->covers(1);
+        });
+        $this->items[1] = $this->item(1, '', []);
+        $service = $this->makeService(scope: $scope);
+        $service->apply(1, [GovernanceFields::ACCESSIBILITY => ['Sin subtítulos']], 'Curator');
+        $service->apply(1, [GovernanceFields::CREATOR => ['Ana']], 'Curator');
+
+        $this->assertSame([true, false], $covered);
+        $this->assertFalse($scope->covers(1));
+    }
+
+    /** ADR-0037 §2: any state but Descartado, and undo follows the same rule. */
+    public function testADiscardedReaKeepsItsAccessibilityWarning(): void
+    {
+        $this->items[1] = $this->item(1, '', [
+            'curation:status' => [$this->value('Descartado')],
+            GovernanceFields::ACCESSIBILITY => [$this->value('Sin subtítulos')],
+        ]);
+        $service = $this->makeService();
+
+        $result = $service->apply(1, [GovernanceFields::ACCESSIBILITY => []], 'Curator');
+        $this->assertFalse($result['updated']);
+        $this->assertSame([GovernanceFields::ACCESSIBILITY => 'discarded'], $result['errors']);
+
+        $event = ['when' => '2026-01-01T00:00:00.000000+00:00', 'payload' => CurationEvent::buildTyped([
+            GovernanceFields::ACCESSIBILITY => [
+                'before' => [],
+                'after' => [['type' => 'literal', 'value' => 'Sin subtítulos']],
+            ],
+        ])];
+        $undo = $service->undoEvent(1, $event, 'Curator');
+        $this->assertFalse($undo['updated']);
+        $this->assertNotEmpty($undo['error']);
+        $this->assertSame([], $this->writes);
     }
 
     public function testEveryAnnotationAGovernanceEditWritesIsPrivate(): void

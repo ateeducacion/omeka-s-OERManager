@@ -6,6 +6,7 @@ import {
     firstEntryRaw,
     buildVocabField,
     buildTextField,
+    buildAccessibilityField,
     buildAuthorsField,
     rightsHolderInitial,
     addAuthorRow
@@ -65,14 +66,17 @@ import {
 
 const FIELD_ERROR_TEXT = {
     'not-http-uri': 'Debe ser una URL http o https.',
-    'too-many': 'Solo se admite un valor.'
+    'too-many': 'Solo se admite un valor.',
+    'too-long': 'El texto no puede pasar de 500 caracteres.',
+    discarded: 'Un recurso descartado conserva el aviso que tiene.'
 };
 
 const SINGLE_FIELDS = [
     { key: 'licence', term: TERMS.LICENCE, vocabKey: 'licence' },
     { key: 'publisher', term: TERMS.PUBLISHER, vocabKey: 'publisher' },
     { key: 'rightsHolder', term: TERMS.RIGHTS_HOLDER, vocabKey: null },
-    { key: 'source', term: TERMS.SOURCE, vocabKey: null }
+    { key: 'source', term: TERMS.SOURCE, vocabKey: null },
+    { key: 'accessibility', term: TERMS.ACCESSIBILITY, vocabKey: null }
 ];
 
 /** @returns {object|null} the section's embedded governance data, or null if absent/malformed. */
@@ -122,6 +126,12 @@ function buildForm(governance, onlyTerm) {
         const source = buildTextField(TERMS.SOURCE, 'Fuente', firstEntryRaw((governance.values || {})[TERMS.SOURCE]));
         formEl.appendChild(source.el);
         initial.source = source.initial;
+    }
+
+    if (!onlyTerm || TERMS.ACCESSIBILITY === onlyTerm) {
+        const accessibility = buildAccessibilityField(firstEntryRaw((governance.values || {})[TERMS.ACCESSIBILITY]));
+        formEl.appendChild(accessibility.el);
+        initial.accessibility = accessibility.initial;
     }
 
     const formError = document.createElement('p');
