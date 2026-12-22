@@ -1296,6 +1296,30 @@
     font-size: 15px;
 }
 
+/* TASK-088: the responsible declaration, one more card of the review. */
+.oer-wizard .oer-wz-declaration-text {
+    max-width: 75ch;
+}
+
+.oer-wizard .oer-wz-declaration-text ol {
+    margin: 10px 0;
+    padding-left: 24px;
+    list-style: decimal;
+}
+
+.oer-wizard .oer-wz-declaration-text li {
+    display: list-item;
+    padding-left: 4px;
+}
+
+.oer-wizard .oer-wz-declaration-text li + li {
+    margin-top: 6px;
+}
+
+.oer-wizard .oer-wz-declaration .oer-wz-choice {
+    margin-top: 16px;
+}
+
 /* Buttons: the admin's (36px, 3px corners). «Atrás», «Guardar borrador» and
    the rest are the admin's grey button; the action that moves forward is the
    only filled one. The same pair sits in the admin's fixed #page-actions. */

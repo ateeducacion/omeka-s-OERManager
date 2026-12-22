@@ -950,12 +950,13 @@ function stepReview() {
 /** TASK-088: the text comes from the server and is recorded as shown, so it is not translated. */
 function declarationBlock() {
   const { intro, points, closing } = cfg.declaration;
-  return h('section', { class: 'oer-wz-field' },
-    h('h3', {}, t('Declaración responsable')),
-    h('div', { lang: 'es' }, h('p', {}, intro), h('ol', {}, points.map((point) => h('li', {}, point))), h('p', {}, closing)),
-    h('label', { class: 'oer-wz-check' },
-      h('input', { type: 'checkbox', checked: ui.accepted, onchange: (e) => { ui.accepted = e.target.checked; paintPropose(); } }),
-      h('span', { class: 'oer-wz-choice-text' }, t('He leído la declaración y la acepto.'))));
+  return h('div', { class: 'oer-wz-record oer-wz-declaration' }, h('section', {},
+    h('div', { class: 'oer-wz-record-body' }, h('h3', {}, t('Declaración responsable')),
+      h('div', { class: 'oer-wz-declaration-text', lang: 'es' }, h('p', {}, intro),
+        h('ol', {}, points.map((point) => h('li', {}, point))), h('p', {}, closing)),
+      h('label', { class: 'oer-wz-choice' },
+        h('input', { type: 'checkbox', checked: ui.accepted, onchange: (e) => { ui.accepted = e.target.checked; paintPropose(); } }),
+        h('span', { class: 'oer-wz-choice-title' }, t('He leído la declaración y la acepto.'))))));
 }
 
 /** Enables «Guardar y proponer» in place: a full render would lose the focus of the check box. */
