@@ -290,6 +290,34 @@ final class RecatalogServiceTest extends TestCase
         $this->assertCount(4, $this->writes[0]['dcterms:relation']);
     }
 
+    /**
+     * The migration touches every REA with nobody looking at each one, and the event does not record
+     * text: what is not a link must stay as it was, or it would be lost for good.
+     */
+    public function testTheMigrationKeepsTheTextValuesOfTheProperty(): void
+    {
+        $this->withAxes([11]);
+        $stored = ['type' => 'literal', 'property_id' => 5, 'is_public' => false, '@value' => 'Educación Infantil',
+            '@language' => 'es'];
+        $text = $this->createMock(\Omeka\Api\Representation\ValueRepresentation::class);
+        $text->method('type')->willReturn('literal');
+        $text->method('jsonSerialize')->willReturn($stored);
+        $dead = $this->value('', null, 'resource:item');
+        $this->items[1] = $this->item(1, '', ['dcterms:relation' => [
+            $this->value('', $this->items[11], 'resource:item'), $text, $dead,
+        ]]);
+
+        $this->service->apply(1, ['dcterms:relation' => [12]], 'Curator', [], null, true);
+        $written = $this->writes[0]['dcterms:relation'];
+        $this->assertCount(2, $written);
+        $this->assertSame(12, $written[0]['value_resource_id']);
+        $this->assertSame($stored, $written[1]);
+
+        // Emptying the axes keeps it too.
+        $this->service->apply(1, ['dcterms:relation' => []], 'Curator', [], null, true);
+        $this->assertSame([$stored], $this->writes[1]['dcterms:relation']);
+    }
+
     /** Undo restores what was there, even above the limit. */
     public function testUndoRestoresMoreThanThreeAxes(): void
     {

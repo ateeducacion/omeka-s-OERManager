@@ -2,8 +2,12 @@
 
 namespace Omeka\Api\Representation;
 
-class ValueRepresentation
+class ValueRepresentation implements \JsonSerializable
 {
+    public function jsonSerialize(): array
+    {
+        return [];
+    }
     public function type()
     {
         return 'literal';

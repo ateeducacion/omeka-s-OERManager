@@ -98,8 +98,8 @@ final class AxisMigrationTest extends TestCase
         ], 'Ana', true);
         $this->assertSame(['reverted', 'changed_since', 'reverted'], array_column($rows, 'outcome'));
         $this->assertSame([
-            [10, ['dcterms:relation' => [1, 2]], 'Ana', [], 'T10', false],
-            [12, ['dcterms:relation' => [2]], 'Ana', [], 'L12', false],
+            [10, ['dcterms:relation' => [1, 2]], 'Ana', [], 'T10', true],
+            [12, ['dcterms:relation' => [2]], 'Ana', [], 'L12', true],
         ], $this->applied);
     }
 }
