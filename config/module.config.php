@@ -195,7 +195,9 @@ return [
                     // TASK-064 slice 5: retired-set ids for «REA linked to a retired term».
                     $container->get(Service\Curriculum\CurriculumTerms::class),
                     // TASK-067: «REA sin sitio REA», one id-only search per request.
-                    $container->get(Service\ReaSite::class)
+                    $container->get(Service\ReaSite::class),
+                    // Owner, 2026-12-21: the REA template's required fields, template or not.
+                    $container->get(Service\ReaTemplateFields::class)
                 );
             },
             Service\Workflow\ReaStateReader::class => fn ($container) => new Service\Workflow\ReaStateReader(
@@ -449,6 +451,65 @@ return [
                     $container->get('OERManager\Service\Governance\VocabEntries\Licence'),
                     $container->get('OERManager\Service\Governance\VocabEntries\Publisher'),
                     $container->get('Omeka\Settings')
+                );
+            },
+            // TASK-072: what oer:import-lot asks the catalogue (read only) and fetches from the network.
+            Service\Import\OmekaLotLookup::class => function ($container) {
+                $settings = $container->get('Omeka\Settings');
+                return new Service\Import\OmekaLotLookup(
+                    $container->get('Omeka\ApiManager'),
+                    $container->get(Service\Curriculum\CurriculumTerms::class),
+                    $container->get('OERManager\Service\Governance\VocabEntries\Licence'),
+                    $container->get(Service\ResourceTypeVocab::class),
+                    Service\GovernanceSettings::parseId(
+                        $settings->get(Service\GovernanceSettings::RESOURCE_TYPE_VOCAB_ID)
+                    ),
+                    Service\GovernanceSettings::parseId($settings->get(Service\CurriculumSearch::AXIS_SETTING))
+                );
+            },
+            // A factory: the owner (oer:import-lot --as) is known only when the command runs.
+            Service\Import\LotImporter::FACTORY => function ($container) {
+                return static fn (int $ownerId): Service\Import\LotImporter => new Service\Import\LotImporter(
+                    $container->get('Omeka\ApiManager'),
+                    $container->get(Service\Curation\CurationWriter::class),
+                    $container->get(Service\GovernanceService::class),
+                    $container->get(Service\RecatalogService::class),
+                    $container->get(Service\Workflow\WorkflowService::class),
+                    $container->get(Service\IntegrityChecker::class),
+                    $container->get(Service\Import\OmekaLotLookup::class),
+                    $container->get(Service\Import\OmekaLotFetcher::class),
+                    $ownerId,
+                    Service\GovernanceSettings::parseId(
+                        $container->get('Omeka\Settings')->get(Service\GovernanceSettings::REA_TEMPLATE_ID)
+                    ),
+                    static function (int $id) use ($container): void {
+                        $container->get(Service\ReaSite::class)->forget();
+                        $entityManager = $container->get('Omeka\EntityManager');
+                        $item = $entityManager->find(\Omeka\Entity\Item::class, $id);
+                        if (null !== $item) {
+                            $entityManager->refresh($item);
+                        }
+                    }
+                );
+            },
+            Service\Import\OmekaLotFetcher::class => function ($container) {
+                $config = $container->get('Config');
+                $auth = $container->get('Omeka\AuthenticationService');
+                return new Service\Import\OmekaLotFetcher(
+                    static fn () => $container->get('Omeka\HttpClient'),
+                    $container->get('Omeka\File\TempFileFactory'),
+                    $container->get(Service\Wizard\WizardUploadStore::class),
+                    static function () use ($auth): ?int {
+                        $identity = $auth->getIdentity();
+                        return $identity ? (int) $identity->getId() : null;
+                    },
+                    $container->get('Omeka\EntityManager'),
+                    $container->get('Omeka\ApiManager'),
+                    [
+                        'allowed_media_types' => $config['api_assets']['allowed_media_types'] ?? [],
+                        'allowed_extensions' => $config['api_assets']['allowed_extensions'] ?? [],
+                    ],
+                    (array) ($config['http_client'] ?? [])
                 );
             },
             // Deshacer por ámbito (TASK-028 rebanada 3b): el ledger compartido
@@ -1167,6 +1228,7 @@ return [
             Cli\StatsExportCommand::class,
             Cli\ConfigExportCommand::class,
             Cli\ConfigImportCommand::class,
+            Cli\ImportLotCommand::class,
         ],
     ],
 ];

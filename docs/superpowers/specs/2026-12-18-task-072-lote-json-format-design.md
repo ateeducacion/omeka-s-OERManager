@@ -195,3 +195,67 @@ Package rules decided upstream that the command must honour (guidelines § 6):
 - **Exports of an `.elpx` that is in the same entry:** left out of the lot.
 
 The `oer:import-lot` command can now be implemented. Only loading real lots in production waits for TASK-086.
+
+## Addendum 2 (2026-12-18): implementation
+
+`oer:import-lot` is implemented on branch `feature/task-072-import-lot`:
+
+- **Classes:** `LotFile` (contract), `LotUrlPolicy` (https and allowed hosts), `LotImporter` (the steps), `LotLookup`/`OmekaLotLookup` (read-only catalogue lookups) and `LotFetcher`/`OmekaLotFetcher` (sizes and thumbnails). The command is `Cli\ImportLotCommand`.
+- **Order of the steps:** the same as the wizard (ReaWizardSave): item, governance, anchoring and axes, media, template, «Proponer». The wizard's minimum rule is not applied, because the initial import lands in Propuesto whatever it lacks (ADR-0023 §3). What it lacks is reported in `blocks_publishing`.
+- **Command options:** the details differ from section 5.
+  - `--allow-host` takes a comma-separated list; an entry starting with a dot allows its subdomains.
+  - `--max-mb` caps each medium (default 100).
+  - `--as` must be a `rea_curador` or a global administrator.
+  - The result goes next to the lot: `lote.json` → `resultado.json`, `lote-02.json` → `resultado-02.json`.
+  - The command exits 1 when a record fails.
+- **SCORM:** the LearningObject ingester accepts only an HTTP upload (`Uploader` requires `is_uploaded_file`). Owner decision: ask for a path the command line can use (ateeducacion/OmekaS-LearningObject#41). Until then a `kind: scorm` medium is loaded with the core `url` ingester as a downloadable ZIP and reported as `scorm_as_zip`.
+- **Thumbnail:** the assets API also needs an HTTP upload. The thumbnail is downloaded with `Omeka\File\Downloader`, validated with the core's asset rules and stored as `AssetAdapter` stores an upload.
+- **Tests:** host tests for every class and the command. The container check `test/container/import-lot-check.php` runs the real services as a dry run and is read only (9 OK). The `omeka-s-cli` in the development container (0.14.1) has no extension commands, so the command itself has not run there yet.
+
+## Addendum 3 (2026-12-18): security review
+
+An automated security review of the first push found three issues, fixed before merging:
+
+- **Redirects (SSRF).** The URL policy checked only the URL in the file, and Omeka's HTTP client follows redirects. Now every medium and thumbnail is probed with a HEAD request that does not follow redirects. Each hop, up to three, is checked against the policy, and the final URL is the one downloaded.
+- **Size cap.** A server that announced no size, or the thumbnail, bypassed `--max-mb`. Now a medium or thumbnail without an announced size, or with a non-2xx answer, is refused, and the thumbnail goes through the same checks.
+- **Links (XSS).** `links` were written as `schema:url` values, which the views render as `href`, without checking the scheme. Now a link that is not http(s) (`javascript:`, `data:`) is dropped and reported.
+
+**Follow-up (same day).** A second pass flagged the gap between the probe and Omeka's own download (TOCTOU).
+It is closed: the import now downloads each medium and thumbnail itself, once, with curl. The download is https
+only, does not follow redirects (a redirect at download time fails that medium) and stops past `--max-mb` while
+reading. The local copy is then staged in `WizardUploadStore` and ingested by the module's own `oermanager_wizard`
+ingester, which makes no request. The core `url` ingester is no longer used, and the ingester's label now
+covers both uses.
+
+## Addendum 4 (2026-12-20): code review of PR #141
+
+An independent review found ten issues. Nine are fixed:
+
+- **Failed rollback.** A rollback that fails no longer stops the lot. The row names the half-built item so it can be removed by hand.
+- **Thumbnail.** A thumbnail that cannot be fetched or stored only warns (`thumbnail_failed`); it never fails the record.
+- **Integrity report.** It runs after every write has succeeded. If it fails, it warns (`integrity_check_failed`, `blocks_publishing: null`) and never deletes the created REA.
+- **Dry run.** It writes `resultado.dry-run.json`, so it never overwrites the result of a real run. A JSON encoding failure is now an error, not an empty file.
+- **Relative redirects.** They resolve as RFC 3986 says (`LotImporter::resolveLocation`).
+- **Proxy and CA.** The curl download honours the proxy and CA settings of Omeka's `http_client`.
+- **Temporary files.** A file that cannot be staged no longer leaves a temporary file behind.
+- **Cut values.** Texts over 10,000 characters and lists over 50 values are reported in `dropped`.
+- **Keys.** A key ending in a newline is refused.
+
+**Deferred.** The entity manager is not cleared between records. Clearing it detaches the session user that the staged files and the workflow need, so it waits for a measurement on a real lot of 500 in phase 1. The REA class is now read once per lot.
+
+## Addendum 5 (2026-12-21): the command runs in the development container
+
+The development image `erseco/alpine-omeka-s` (tags `develop` and `4.2`) now installs omeka-s-cli 1.0.1, which loads extension commands; addendum 2 noted that 0.14.1 did not. In the local container all six `oer:` commands are listed. A one-record dry run, `omeka-s-cli oer:import-lot lote.json --site 1 --as <admin> --allow-host .gobiernodecanarias.org --dry-run`, reported `would_create`, wrote `resultado.dry-run.json` and created nothing. `test/container/import-lot-check.php` still gives 9 OK. The `develop` tag moved to Omeka S 4.3.0, so a local database from an older image needs `core:migrate`; back it up first. Phase 1, a real local run of a memoria lot, can start.
+
+## Addendum 6 (2026-12-21): phase 1, first real local run
+
+Lot `rd-prueba-072` from the memoria repository: 13 resources chosen to cover the cases of this spec (courses and course subjects, SCORM, galleries, a resource without licence, one without type, a medium over the limit). Local container, REA site 1, run as a global administrator, `--allow-host www3.gobiernodecanarias.org`, default `--max-mb 100`.
+
+- **Before.** The dry run skipped 4 keys: an earlier `cargar.py` run (2026-12-14) had loaded them over REST, without the propose transition. The owner had the 8 items of that run and their item set deleted (database backed up first), so all 13 went through the module.
+- **Result.** 13 created, private, in Propuesto through the real transition, in the lot's item set, with thumbnail; 52 media stored; the 2 SCORM packages as ZIP (`scorm_as_zip`). 47 s and 169 MB peak memory for the lot. A rerun skipped all 13 (idempotent).
+- **Fixed: a stale report.** The first run reported `missing_rea_site` on 12 REA and `missing_downloadable` on 11 that had both. One process creates the whole lot, and two caches built for a web request went stale: the REA site's members (`ReaSite`, read once) and the item's media collection in the entity manager (the media are created by their own API calls). The importer now calls a hook before each report that refreshes the item and drops the site members (`ReaSite::forget()`). After the fix the report names only real blocks: `missing_license` (the resource without licence) and `missing_downloadable` (the one whose only file, 112 MB, was over the limit).
+- **Fixed: a misleading warning.** `only_gallery_media` was given to a resource whose only medium was refused and which had no gallery. It now needs at least one gallery medium created and no resource file.
+- **Open: a REA without template escapes the required fields.** Two records came without `lrmi:learningResourceType` (the source type «Web» has no correspondence). Omeka refuses the REA template, which requires it, so the importer leaves the template out and warns `template_not_set`. Without a template the checker requires nothing, so `blocks_publishing` is empty and the publish gate would let them through without a type. To decide: whether the checker applies the configured REA template's required fields to every REA, or the importer reports `template_not_set` as a block. **Decided (owner, same day): the checker applies them ([ADR-0034](../../decisions/0034-rea-template-required-fields-bind-every-rea.md)).** The two REA now show `missing_required` on `lrmi:learningResourceType` and cannot be published until a type is added.
+- **Open: the result file of a rerun replaces the previous one.** `resultado.json` is per lot name, so rerunning a lot overwrites the report of the run that created the resources.
+- **Open: 112 MB medium.** A resource file over `--max-mb 100` is refused and reported; the lot can be rerun with a higher limit for that resource, or the team decides the limit.
+
