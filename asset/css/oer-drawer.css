@@ -1,0 +1,779 @@
+/*
+ * The detail drawer's own look (TASK-090, ADR-0032, which extends ADR-0024
+ * from the alignment editor to the whole drawer). Scope: every rule hangs
+ * from #oer-detail-sidebar or .oer-align-editor; the master view and the
+ * batch sidebar keep ADR-0014 (oer-master-view.css).
+ */
+
+/* One width in every tab and mode (spec «Part 1»): the cataloguing editor's
+   width, so switching tab or opening the editor never makes the panel jump.
+   `max-width` keeps it inside a window narrower than 36rem. The core slides
+   the sidebar with `left`; oer-master-view.css pins `right: 0` when active,
+   so only the width is declared here. */
+#oer-detail-sidebar {
+    width: clamp(36rem, 76vw, 82rem);
+    max-width: 100vw;
+}
+
+@font-face {
+    font-family: "OER Public Sans";
+    src: url("../fonts/public-sans-latin-wght-normal.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: "OER Plex Mono";
+    src: url("../fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+    font-weight: 500;
+    font-style: normal;
+    font-display: swap;
+}
+
+/* ADR-0024 point 3, extended by ADR-0032: declared once, measured by
+   test/js/editorContrast.test.js. The editor keeps the same names. */
+#oer-detail-sidebar,
+.oer-align-editor {
+    --ae-ground: #F4F6F8;
+    --ae-surface: #FFFFFF;
+    --ae-ink: #18212F;
+    --ae-muted: #5B6474;
+    --ae-rule: #DCE1E8;
+    --ae-control: #7C8695;
+    --ae-accent: #0B6B5E;
+    --ae-accent-ink: #0B6B5E;
+    --ae-accent-soft: #E3F2EF;
+    --ae-on-accent: #FFFFFF;
+    --ae-ai: #4A3196;
+    --ae-ai-soft: #EEE9FB;
+    --ae-ai-line: #CFC4F2;
+    --ae-unfit: #7A3A00;
+    --ae-unfit-soft: #FDF0E1;
+    --ae-added: #08493F;
+    --ae-added-soft: #E3F2EF;
+    --ae-removed: #8A2222;
+    --ae-removed-soft: #FBE9E9;
+    --ae-danger: #A12C2C;
+    --ae-sans: "OER Public Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --ae-mono: "OER Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+
+/* The drawer's ground and type. The admin gives every `button` a shadow and
+   styles bare header/footer (editorMarkup.test.js); the drawer resets the
+   shadow under its own root. */
+#oer-detail-sidebar {
+    background: var(--ae-ground);
+    color: var(--ae-ink);
+    font-family: var(--ae-sans);
+}
+
+/* `:where()` keeps this at the admin's own specificity (0,1,0), so it only
+   cancels the admin's default shadow: the module's rules that draw a control
+   boundary with an inset shadow (.oer-align-editor .button and others) win. */
+:where(#oer-detail-sidebar) :is(button, .button) {
+    box-shadow: none;
+}
+
+/* ---- Header: title, then thumbnail + meta on one compact row ---------- */
+
+/* The admin paints `.sidebar h3` as a grey band; the drawer's title reads as
+   the heading of a white header instead. */
+/* The header rows run edge to edge over the sidebar's 12px padding. */
+#oer-detail-sidebar .oer-panel-title {
+    margin: 0 -12px;
+    padding: 16px 24px 4px;
+    background: var(--ae-surface);
+    border: 0;
+    color: var(--ae-ink);
+    font-family: var(--ae-sans);
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.25;
+    text-transform: none;
+    letter-spacing: normal;
+}
+
+/* The admin draws `.sidebar h3::after` as a grey band behind the title. */
+#oer-detail-sidebar .oer-panel-title::after {
+    content: none;
+}
+
+#oer-detail-sidebar .oer-panel-header {
+    margin: 0 -12px;
+    padding: 8px 24px 16px;
+    gap: 16px;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-panel-thumb {
+    width: 48px;
+    height: 48px;
+    border-color: var(--ae-rule);
+    border-radius: 6px;
+}
+
+#oer-detail-sidebar .oer-panel-meta {
+    flex: 1;
+    gap: 4px 14px;
+    font-size: 13px;
+    color: var(--ae-muted);
+}
+
+#oer-detail-sidebar .oer-drawer-edit-link {
+    margin-left: auto;
+    color: var(--ae-accent-ink);
+}
+
+/* ---- Flow bar: state left, quiet actions, one primary at the end ------- */
+
+#oer-detail-sidebar .oer-panel-workflow {
+    margin: 0 -12px;
+    padding: 12px 24px;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-workflow-bar {
+    gap: 8px;
+}
+
+#oer-detail-sidebar .oer-workflow-state {
+    margin-right: auto;
+}
+
+#oer-detail-sidebar .oer-dr-primary,
+#oer-detail-sidebar .oer-dr-quiet {
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 6px;
+    font-family: var(--ae-sans);
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 36px;
+}
+
+#oer-detail-sidebar .oer-dr-primary {
+    background: var(--ae-accent);
+    border: 1px solid var(--ae-accent);
+    color: var(--ae-on-accent);
+}
+
+#oer-detail-sidebar .oer-dr-primary:hover {
+    background: var(--ae-added);
+    border-color: var(--ae-added);
+}
+
+#oer-detail-sidebar .oer-dr-quiet {
+    background: transparent;
+    border: 1px solid transparent;
+    color: var(--ae-muted);
+}
+
+#oer-detail-sidebar .oer-dr-quiet:hover {
+    background: var(--ae-ground);
+    color: var(--ae-ink);
+}
+
+/* The toggle whose reason form is open keeps a visible boundary. */
+#oer-detail-sidebar .oer-dr-quiet[aria-expanded="true"] {
+    border-color: var(--ae-control);
+    color: var(--ae-ink);
+}
+
+#oer-detail-sidebar .oer-dr-primary:focus-visible,
+#oer-detail-sidebar .oer-dr-quiet:focus-visible {
+    outline: 3px solid var(--ae-accent);
+    outline-offset: 2px;
+}
+
+/* ---- Tabs: underline and counts, as the editor's tabs ------------------ */
+
+#oer-detail-sidebar .oer-panel-tabs {
+    height: auto;
+    margin: 0 -12px;
+    padding: 0 24px;
+    border-top: 0;
+    background: var(--ae-surface);
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+/* The admin's `.section-nav::before` draws a double hairline under the tabs. */
+#oer-detail-sidebar .oer-panel-tabs::before {
+    content: none;
+}
+
+#oer-detail-sidebar .oer-panel-tabs ul {
+    display: flex;
+    gap: 24px;
+    border: 0;
+}
+
+#oer-detail-sidebar .oer-panel-tabs li,
+#oer-detail-sidebar .oer-panel-tabs li.active {
+    margin: 0;
+    background: none;
+    border: 0;
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"] {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    float: none;
+    height: auto;
+    margin: 0;
+    padding: 12px 4px 9px;
+    line-height: 1.3;
+    background: none;
+    border: 0;
+    border-bottom: 3px solid transparent;
+    border-radius: 0;
+    color: var(--ae-muted);
+    font-family: var(--ae-sans);
+    font-size: 15px;
+    font-weight: 600;
+    text-decoration: none;
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"][aria-selected="true"] {
+    color: var(--ae-ink);
+    border-bottom-color: var(--ae-accent);
+}
+
+#oer-detail-sidebar .oer-panel-tabs [role="tab"]:focus-visible {
+    outline: 3px solid var(--ae-accent);
+    outline-offset: 2px;
+}
+
+#oer-detail-sidebar .oer-panel-tabpanel {
+    padding: 20px 24px;
+}
+
+/* ---- TASK-090 part 2c: the Curriculum tab's read mode ------------------ */
+
+#oer-detail-sidebar .oer-read-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 12px;
+    margin-bottom: 16px;
+}
+
+#oer-detail-sidebar .oer-area-alignment[data-mode="edit"] .oer-read-head {
+    display: none;
+}
+
+#oer-detail-sidebar .oer-read-title {
+    flex: 1;
+    margin: 0;
+    color: var(--ae-ink);
+    font: 700 18px/1.3 var(--ae-sans);
+}
+
+/* The bar's buttons join the head row; the AI strip takes its own line. */
+#oer-detail-sidebar .oer-area-alignment[data-mode="read"] .oer-anchor-bar {
+    display: contents;
+}
+
+#oer-detail-sidebar .oer-anchor-edit {
+    min-height: 38px;
+    padding: 0 14px;
+    border: 1px solid var(--ae-accent);
+    border-radius: 6px;
+    background: var(--ae-accent);
+    color: var(--ae-on-accent);
+    font: 600 14px/36px var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-ai-stored-box {
+    order: 3;
+    flex: 1 1 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 12px 16px;
+    border: 1px solid var(--ae-ai);
+    border-radius: 8px;
+    background: var(--ae-ai-soft);
+}
+
+#oer-detail-sidebar .oer-ai-stored {
+    flex: 1;
+    margin: 0;
+    color: var(--ae-ink);
+}
+
+#oer-detail-sidebar .oer-ai-stored-box .button {
+    min-height: 32px;
+    border-radius: 6px;
+    background: var(--ae-surface);
+    box-shadow: 0 0 0 1px var(--ae-ai) inset;
+    color: var(--ae-ai);
+    font: 600 13px/1 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-area-alignment[data-mode="read"] .oer-align-orphans {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 16px;
+    padding: 12px 16px;
+    border: 1px solid var(--ae-unfit);
+    border-radius: 8px;
+    background: var(--ae-unfit-soft);
+}
+
+#oer-detail-sidebar .oer-align-orphans h5 {
+    margin: 0;
+    color: var(--ae-unfit);
+    font: 700 14px/1.3 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-align-orphan {
+    margin: 0;
+    color: var(--ae-ink);
+}
+
+#oer-detail-sidebar .oer-read-fix {
+    align-self: flex-start;
+    background: var(--ae-surface);
+    box-shadow: 0 0 0 1px var(--ae-unfit) inset;
+    color: var(--ae-unfit);
+}
+
+#oer-detail-sidebar .oer-read-course {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+#oer-detail-sidebar .oer-read-course-title,
+#oer-detail-sidebar .oer-align-axes h5 {
+    margin: 0;
+    color: var(--ae-muted);
+    font: 700 12px/1.2 var(--ae-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+#oer-detail-sidebar .oer-area-alignment[data-mode="read"] .oer-read-subject {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 14px 16px;
+    border: 1px solid var(--ae-rule);
+    border-radius: 8px;
+    background: var(--ae-surface);
+}
+
+#oer-detail-sidebar .oer-read-subject-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+#oer-detail-sidebar .oer-read-subject-name {
+    flex: 1;
+    font: 600 15px/1.3 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-read-counts,
+#oer-detail-sidebar .oer-read-code {
+    color: var(--ae-muted);
+    font: 500 12.5px/1.3 var(--ae-mono);
+}
+
+#oer-detail-sidebar .oer-read-codes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+}
+
+#oer-detail-sidebar .oer-read-codes .oer-read-code,
+#oer-detail-sidebar .oer-read-chip {
+    display: inline-block;
+    padding: 3px 9px;
+    border: 1px solid var(--ae-rule);
+    border-radius: 999px;
+    background: var(--ae-surface);
+}
+
+#oer-detail-sidebar .oer-read-texts summary {
+    color: var(--ae-accent-ink);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+#oer-detail-sidebar .oer-read-texts ul {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+#oer-detail-sidebar .oer-read-texts li {
+    margin: 0 0 6px;
+    line-height: 1.45;
+}
+
+#oer-detail-sidebar .oer-read-only {
+    margin: 0;
+    color: var(--ae-muted);
+}
+
+/* «Deshacer la última re-catalogación»: a quiet action beside «Re-catalogar». */
+#oer-detail-sidebar .oer-recatalog-undo-btn {
+    min-height: 38px;
+    padding: 0 14px;
+    border: 0;
+    border-radius: 6px;
+    background: var(--ae-surface);
+    box-shadow: 0 0 0 1px var(--ae-control) inset;
+    color: var(--ae-ink);
+    font: 500 13px/1.2 var(--ae-sans);
+}
+
+/* ---- TASK-090 part 3: Governance field by field ------------------------ */
+
+#oer-detail-sidebar .oer-area-governance {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+
+#oer-detail-sidebar .oer-gov-rows {
+    margin: 0;
+}
+
+#oer-detail-sidebar .oer-gov-row {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    align-items: center;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-gov-row dt {
+    margin: 0;
+    color: var(--ae-muted);
+    font: 600 14px/1.3 var(--ae-sans);
+}
+
+/* The pencil lives in the dd (valid dl content), pushed to the row's end. */
+#oer-detail-sidebar .oer-gov-row dd {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+    font: 400 15px/1.4 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-value-missing {
+    color: var(--ae-muted);
+    font-style: italic;
+}
+
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] dd > .oer-value,
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] dd > .oer-value-missing,
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] dd > .oer-governance-warning {
+    display: none;
+}
+
+#oer-detail-sidebar .oer-gov-pen {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ae-accent-ink);
+    cursor: pointer;
+}
+
+#oer-detail-sidebar .oer-gov-pen:hover {
+    border-color: var(--ae-accent);
+    background: var(--ae-accent-soft);
+}
+
+#oer-detail-sidebar .oer-gov-pen:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    background: transparent;
+    border-color: transparent;
+}
+
+#oer-detail-sidebar .oer-gov-pen:focus-visible,
+#oer-detail-sidebar .oer-seal-fix:focus-visible {
+    outline: 3px solid var(--ae-accent);
+    outline-offset: 2px;
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-governance-edit-form {
+    flex: 1 1 100%;
+    order: -1;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-governance-form-actions {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-governance-save {
+    background: var(--ae-accent);
+    border: 1px solid var(--ae-accent);
+    border-radius: 6px;
+    color: var(--ae-on-accent);
+    font: 600 14px/1 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-gov-row .oer-governance-cancel {
+    padding: 0 12px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ae-muted);
+    font: 600 14px/1 var(--ae-sans);
+    cursor: pointer;
+}
+
+#oer-detail-sidebar .oer-seal {
+    order: -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin: 0;
+    padding: 14px 16px;
+    border: 1px solid var(--ae-unfit);
+    border-radius: 8px;
+    background: var(--ae-unfit-soft);
+}
+
+#oer-detail-sidebar .oer-seal[data-state="granted"] {
+    border-color: var(--ae-accent);
+    background: var(--ae-accent-soft);
+}
+
+#oer-detail-sidebar .oer-seal-label {
+    font-weight: 700;
+}
+
+#oer-detail-sidebar .oer-seal-fix {
+    margin-left: auto;
+    border-radius: 6px;
+    background: var(--ae-surface);
+    box-shadow: 0 0 0 1px var(--ae-unfit) inset;
+    color: var(--ae-unfit);
+}
+
+#oer-detail-sidebar .oer-governance-notice {
+    order: 10;
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--ae-rule);
+    color: var(--ae-muted);
+    font-size: 12.5px;
+}
+
+/* The row's dt already names the open field: its own label stays for screen
+   readers only, and the open row's pencil steps aside until it closes. */
+#oer-detail-sidebar .oer-gov-row .oer-governance-field > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+#oer-detail-sidebar .oer-gov-row[data-editing="true"] .oer-gov-pen {
+    display: none;
+}
+
+/* ---- TASK-090 part 4: Resource and History ---------------------------- */
+
+#oer-detail-sidebar .oer-area-record,
+#oer-detail-sidebar .oer-area-media {
+    margin-bottom: 22px;
+}
+
+#oer-detail-sidebar .oer-area-record h4,
+#oer-detail-sidebar .oer-area-media h4 {
+    margin: 0 0 10px;
+    color: var(--ae-muted);
+    font: 700 12px/1.2 var(--ae-sans);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+#oer-detail-sidebar .oer-rec-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 32px;
+    margin: 0;
+}
+
+#oer-detail-sidebar .oer-rec-row {
+    display: grid;
+    grid-template-columns: 160px minmax(0, 1fr);
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-rec-row dt {
+    margin: 0;
+    color: var(--ae-muted);
+    font: 500 13.5px/1.4 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-rec-row dd {
+    margin: 0;
+    font: 400 14px/1.5 var(--ae-sans);
+    overflow-wrap: anywhere;
+}
+
+/* A long value takes the whole width, its label above it. */
+#oer-detail-sidebar .oer-rec-long {
+    grid-column: 1 / -1;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+}
+
+#oer-detail-sidebar .oer-rec-text {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+#oer-detail-sidebar .oer-rec-long:not(.is-open) .oer-rec-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    overflow: hidden;
+}
+
+#oer-detail-sidebar .oer-rec-toggle {
+    margin-top: 4px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ae-accent-ink);
+    font: 600 13px/1.4 var(--ae-sans);
+    cursor: pointer;
+}
+
+#oer-detail-sidebar .oer-media-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#oer-detail-sidebar .oer-media-card {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid var(--ae-rule);
+    border-radius: 8px;
+    background: var(--ae-surface);
+}
+
+#oer-detail-sidebar .oer-media-card .oer-media-preview img {
+    display: block;
+    width: 100%;
+    height: 150px;
+    object-fit: cover;
+}
+
+#oer-detail-sidebar .oer-media-card .oer-media-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 10px 12px;
+}
+
+#oer-detail-sidebar .oer-media-name {
+    flex: 1 1 100%;
+    font: 600 14px/1.3 var(--ae-sans);
+    overflow-wrap: anywhere;
+}
+
+#oer-detail-sidebar .oer-media-meta {
+    flex: 1;
+    color: var(--ae-muted);
+    font-size: 13px;
+}
+
+#oer-detail-sidebar .oer-media-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--ae-accent-soft);
+    color: var(--ae-accent-ink);
+    font: 600 12px/1.4 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-history-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#oer-detail-sidebar .oer-history-entry {
+    position: relative;
+    padding: 12px 0 12px 24px;
+    border-bottom: 1px solid var(--ae-rule);
+}
+
+#oer-detail-sidebar .oer-history-entry::before {
+    content: "";
+    position: absolute;
+    top: 18px;
+    left: 4px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--ae-accent);
+}
+
+#oer-detail-sidebar .oer-history-header {
+    color: var(--ae-muted);
+    font-size: 13px;
+}
+
+#oer-detail-sidebar .oer-history-what {
+    font-weight: 600;
+}
+
+#oer-detail-sidebar .oer-history-more {
+    margin-top: 12px;
+    border-radius: 6px;
+    background: var(--ae-surface);
+    box-shadow: 0 0 0 1px var(--ae-control) inset;
+    color: var(--ae-ink);
+}
+
+/* The drawer is 76vw wide: two columns need roughly 900px of window. */
+@media (max-width: 900px) {
+    #oer-detail-sidebar .oer-rec-list {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

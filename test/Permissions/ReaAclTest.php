@@ -144,7 +144,7 @@ final class ReaAclTest extends TestCase
         ReaAcl::register($acl);
         $this->assertTrue($acl->inheritsRole('rea_proponente', 'site_editor', true));
         $this->assertTrue($acl->inheritsRole('rea_curador', 'site_editor', true));
-        $this->assertSame(['rea_proponente' => 'Proponente REA', 'rea_curador' => 'Curador REA'], $acl->getRoleLabels());
+        $this->assertSame(['rea_proponente' => 'Proponente de recursos educativos', 'rea_curador' => 'Curador de recursos educativos'], $acl->getRoleLabels());
         // Registering twice (a second bootstrap) neither throws nor duplicates.
         ReaAcl::register($acl);
         $this->assertTrue($acl->hasRole('rea_curador'));

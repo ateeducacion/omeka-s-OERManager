@@ -21,6 +21,8 @@ final class FakeClassifier implements ClassifierInterface
     private array $suggestions;
     /** @var string[] */
     public array $received = [];
+    /** @var list<array{courses:list<int>, subjects:list<int>}> */
+    public array $hints = [];
 
     /**
      * @param array<string,int[]> $result
@@ -37,6 +39,7 @@ final class FakeClassifier implements ClassifierInterface
     public function classify(ItemContext $context): array
     {
         $this->received[] = $context->fineText();
+        $this->hints[] = $context->hint();
         return $this->result;
     }
 

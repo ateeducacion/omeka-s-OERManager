@@ -13,7 +13,7 @@ use PHPUnit\Framework\TestCase;
  * La ampliación: un curso del REA al que ninguna de sus materias corresponde es
  * un **anclaje mal hecho**, no un caso de visualización, así que degrada el
  * estado a `partial`. Decidido por el propietario al ver la tabla renderizada:
- * 7 de los 19 REA del catálogo real están en esa situación y hasta ahora se
+ * 7 de los 19 recursos educativos del catálogo real están en esa situación y hasta ahora se
  * contaban como `complete`.
  *
  * Efecto colateral valioso: el filtro «parcial» pasa a tener datos con los que

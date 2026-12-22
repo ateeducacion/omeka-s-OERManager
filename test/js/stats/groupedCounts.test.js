@@ -41,7 +41,8 @@ test('renderStageCounts agrupa por etapa en el orden recibido, con su total de R
     ]);
     assert.ok(html.indexOf('Primaria') < html.indexOf('ESO'));
     assert.ok(html.indexOf('1º ESO') < html.indexOf('2º ESO'));
-    assert.match(html, /ESO <span class="oer-stats-total">3 REA</);
+    assert.match(html, /ESO <span class="oer-stats-total">3 recursos educativos</);
+    assert.match(html, /Primaria <span class="oer-stats-total">1 recurso educativo</); // TASK-089: singular
 });
 
 test('filterSubjectGroups por etapa y por curso, como SubjectCounts::filter()', () => {

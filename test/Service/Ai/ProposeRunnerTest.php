@@ -160,4 +160,30 @@ final class ProposeRunnerTest extends TestCase
         $this->assertSame([['name' => 'Math']], $resolver->listSubjectFamilies(1));
         $this->assertSame([['id' => 5]], $resolver->listLeaves('lrmi:teaches', 1, 'Math'));
     }
+
+    /** Decision 2026-12-16: the REA's own courses and subjects reach the classifier as a hint; the setting turns it off. */
+    public function testTheReaOwnCourseAndSubjectReachTheClassifierAsAHint(): void
+    {
+        foreach ([true => ['courses' => [15], 'subjects' => [151]], false => ['courses' => [], 'subjects' => []]] as $use => $expected) {
+            $api = $this->createMock(Manager::class);
+            $item = $this->item(1, 'Title', [
+                'lrmi:educationalLevel' => [$this->value('', $this->item(15, '5º Primaria'), 'resource:item')],
+                'schema:about' => [$this->value('', $this->item(151, 'Medio · 5º Primaria'), 'resource:item')],
+            ]);
+            $api->method('read')->willReturn($this->response($item));
+            $media = $this->createMock(MediaSourceInterface::class);
+            $media->method('filesFor')->willReturn([]);
+            $media->method('imagesFor')->willReturn([]);
+            $classifier = new FakeClassifier([]);
+            $cataloguer = new AiCataloguer(
+                new ContentExtractor(),
+                new MediaVisionExtractor(new FakeLlmClient(), new PromptBuilder(), false),
+                new ContextDistiller(new FakeLlmClient(['Summary']), new PromptBuilder()),
+                $classifier,
+                new FakeClassifier([])
+            );
+            (new ProposeRunner($api, $cataloguer, $media, null, null, (bool) $use))->run(1);
+            $this->assertSame($expected, $classifier->hints[0], $use ? 'on' : 'off');
+        }
+    }
 }

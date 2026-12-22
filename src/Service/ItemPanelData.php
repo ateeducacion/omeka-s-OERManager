@@ -101,6 +101,7 @@ class ItemPanelData
                     'id' => $id,
                     'title' => (string) $target->displayTitle(),
                     'courseId' => $this->courseIdFor($term, $id, $target),
+                    'subjectId' => $this->subjectIdFor($term, $id, $target),
                 ];
             }
         }
@@ -146,6 +147,23 @@ class ItemPanelData
             return null;
         }
         return $this->courseIdOf($target);
+    }
+
+    /**
+     * TASK-090 part 2c: the course subject a value belongs to. A subject is
+     * its own; a knowledge item or criterion names it (`cur:materiaCurso`),
+     * read without loading its title; courses and axes have none.
+     */
+    private function subjectIdFor(string $term, int $id, AbstractResourceEntityRepresentation $target): ?int
+    {
+        if (CurricularGrouping::SUBJECT_TERM === $term) {
+            return $id;
+        }
+        if (CurricularGrouping::TEACHES_TERM !== $term && CurricularGrouping::ASSESSES_TERM !== $term) {
+            return null;
+        }
+        $subject = CurModel::refId($target, CurModel::EDGE_MATERIA_CURSO);
+        return $subject > 0 ? $subject : null;
     }
 
     /**

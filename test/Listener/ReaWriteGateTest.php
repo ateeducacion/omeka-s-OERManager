@@ -87,7 +87,7 @@ final class ReaWriteGateTest extends TestCase
         $this->actor = new Actor(Actor::OTHER, 50);
         $this->states[10] = self::rea(null);
         $this->expectException(PermissionDeniedException::class);
-        $this->expectExceptionMessage('solo lo cambian los perfiles REA');
+        $this->expectExceptionMessage('solo lo cambian los perfiles de recursos educativos');
         $gate->beforeHydrate(self::hydrate(self::entity('Omeka\Entity\Item', 10), Request::UPDATE));
     }
 

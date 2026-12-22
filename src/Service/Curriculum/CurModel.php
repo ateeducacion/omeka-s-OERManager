@@ -30,6 +30,7 @@ final class CurModel
     public const PREF_LABEL = 'skos:prefLabel';
     public const NOTATION = 'skos:notation';
     public const DEFINITION = 'skos:definition';
+    public const SCOPE_NOTE = 'skos:scopeNote';
     public const CHANGE_NOTE = 'skos:changeNote';
     public const BROADER = 'skos:broader';
     public const IS_REPLACED_BY = 'dcterms:isReplacedBy';
@@ -40,6 +41,8 @@ final class CurModel
     public const EDGE_MATERIA = 'cur:materia';
     public const EDGE_MATERIA_CURSO = 'cur:materiaCurso';
     public const EDGE_BLOQUE = 'cur:bloqueCompetencial';
+    /** A `cur:BloqueCompetencial` groups one or more `cur:CompetenciaEspecifica` (TASK-090). */
+    public const EDGE_AGRUPA = 'cur:agrupa';
 
     /**
      * The edge from any term to its course. Replaces the per-file copies of
@@ -379,6 +382,29 @@ final class CurModel
         return self::literal($item, self::DEFINITION);
     }
 
+    /**
+     * The text of a criteria block (TASK-090, spec «Data»): the definitions of
+     * the specific competences it groups, one per line (59 blocks of the
+     * curriculum group two), else its own definition, else its scope note.
+     * Reads the grouped competences only; writes nothing.
+     */
+    public static function blockDescription(AbstractResourceEntityRepresentation $item): string
+    {
+        $texts = [];
+        foreach ($item->value(self::EDGE_AGRUPA, ['all' => true, 'default' => []]) as $value) {
+            $competence = $value->valueResource();
+            $definition = null === $competence ? '' : self::definition($competence);
+            if ('' !== $definition) {
+                $texts[] = $definition;
+            }
+        }
+        $text = implode("\n", $texts);
+        if ('' === $text) {
+            $text = self::definition($item);
+        }
+        return '' === $text ? self::literal($item, self::SCOPE_NOTE) : $text;
+    }
+
     public static function isRetired(AbstractResourceEntityRepresentation $item): bool
     {
         return [] !== $item->value(self::CHANGE_NOTE, ['all' => true, 'default' => []]);
@@ -422,6 +448,66 @@ final class CurModel
             }
         }
         return '';
+    }
+
+    /**
+     * Decision 2026-12-16: what the REA's own course subjects and courses
+     * resolve to, as the AI classifier's starting point. A course subject
+     * gives its stage, its subject name (`cur:Materia`, the name the
+     * classifier groups by) and its course; with subjects, their courses
+     * bound the search; with only courses, those courses do. Anything that is
+     * not a `cur:MateriaCurso` or a `cur:Curso` is ignored. Pure.
+     *
+     * @param list<AbstractResourceEntityRepresentation> $subjects
+     * @param list<AbstractResourceEntityRepresentation> $courses
+     * @return array{etapaIds:list<int>, subjectNames:list<string>, courseIds:list<int>}
+     */
+    public static function anchorHint(array $subjects, array $courses): array
+    {
+        $stages = [];
+        $names = [];
+        $subjectCourses = [];
+        foreach ($subjects as $subject) {
+            if (self::MATERIA_CURSO !== self::classTerm($subject)) {
+                continue;
+            }
+            $materia = self::target($subject, self::EDGE_MATERIA);
+            $name = null === $materia ? '' : self::label($materia);
+            $stage = self::refId($subject, self::EDGE_ETAPA);
+            $course = self::refId($subject, self::EDGE_CURSO);
+            if ('' === $name || $stage <= 0) {
+                continue;
+            }
+            $stages[$stage] = true;
+            $names[$name] = true;
+            if ($course > 0) {
+                $subjectCourses[$course] = true;
+            }
+        }
+        $onlyCourses = [];
+        foreach ($courses as $course) {
+            if (self::CURSO !== self::classTerm($course)) {
+                continue;
+            }
+            $stage = self::refId($course, self::EDGE_ETAPA);
+            if ($stage <= 0) {
+                continue;
+            }
+            $onlyCourses[(int) $course->id()] = $stage;
+        }
+        if ($names) {
+            $courseIds = array_keys($subjectCourses);
+        } else {
+            $courseIds = array_keys($onlyCourses);
+            foreach ($onlyCourses as $stage) {
+                $stages[$stage] = true;
+            }
+        }
+        return [
+            'etapaIds' => array_keys($stages),
+            'subjectNames' => array_keys($names),
+            'courseIds' => $courseIds,
+        ];
     }
 
     /** First resource an edge points at, or null. */

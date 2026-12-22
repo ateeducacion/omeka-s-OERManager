@@ -1,15 +1,16 @@
 import {
-    COURSE, SUBJECT, TEACHES, LEAF_TERMS, RELATION, TERM_LABELS,
-    createState, learnTrees, learnSubject, placement, summaryText, treeBatches,
-    addCourse, addSubject, setLeaf, removeValue, removeSubject, removeCourse,
-    alignmentPairs, mergeProposal, changeCounts, aiCount, focusSubject, setDelta, diffCounts
+    COURSE, SUBJECT, TEACHES, ASSESSES, LEAF_TERMS, RELATION, TERM_LABELS,
+    createState, learnTrees, placement, treeBatches,
+    addCourse, removeValue, removeCourse, checkLeaf, uncheckLeaf, addSubjectOnly, dropSubject,
+    alignmentPairs, mergeProposal, changeCounts, aiCount, setDelta, diffCounts, subjectName
 } from '../core/alignmentTree.js';
 import { treeViews, filterTrees, filterStatus, retiredById, selectableIds, twistyNote } from '../core/leafTreeModel.js';
-import { STAGE, browseKey, browseRows, browseStatus } from '../core/curriculumBrowse.js';
-import { browseState, browseDisclosure, browseList, browseResult, toggleBrowse } from './curriculumBrowser.js';
+import { STAGE, browseKey, browseRequest } from '../core/curriculumBrowse.js';
+import {
+    listResults, listMessage, stageOfCourse, markedStages, startPoint, barRows, subjectRows, selectedGroups, selectedCount
+} from '../core/selectorModel.js';
 import { valuesFor } from '../core/anchorData.js';
 import { normalizeSuggestions, suggestionRows } from '../core/aiSuggestions.js';
-import { buildTermSearch } from './termSearch.js';
 import { buildDimensionSelector, chipIdsByTerm, disableApply, CHIPS_CHANGED } from './termPicker.js';
 
 /**
@@ -104,6 +105,189 @@ function loadTrees($panel, subjectIds) {
     });
 }
 
+/** One browse list (stages, a stage's courses, a course's subjects), cached per panel. */
+function fetchList($panel, dimension, parentId, then) {
+    const view = ui($panel);
+    const listKey = browseKey(dimension, parentId == null ? '' : parentId);
+    const entry = view.lists[listKey];
+    if (entry && 'error' !== entry.status) {
+        if (then && 'loaded' === entry.status) {
+            then();
+        }
+        return;
+    }
+    const request = browseRequest(dimension, parentId);
+    if (!request) {
+        return;
+    }
+    view.lists[listKey] = { status: 'loading', results: [] };
+    $.getJSON(view.config.searchTermsUrl, request).done((response) => {
+        view.lists[listKey] = { status: 'loaded', results: (response && response.results) || [] };
+        if (then) {
+            then();
+        }
+        renderEditor($panel);
+    }).fail(() => {
+        view.lists[listKey] = { status: 'error', results: [] };
+        renderEditor($panel);
+    });
+}
+
+/** Stages, then every stage's courses: enough to place the REA's courses. */
+function loadStages($panel) {
+    fetchList($panel, STAGE, '', () => {
+        // Each course list that arrives may place the REA's first course; a
+        // failed stage does not hold the others back (final review of 2b, I4).
+        listResults(ui($panel).lists, STAGE, '').forEach((stage) => fetchList($panel, COURSE, String(stage.id), () => ensureStart($panel)));
+    });
+}
+
+/** Opens on the REA's first course (spec), once; later the curator steers. */
+function ensureStart($panel) {
+    const view = ui($panel);
+    if (view.started || view.course) {
+        return;
+    }
+    const start = startPoint(editorState($panel), view.lists);
+    if (!start.course) {
+        return;
+    }
+    view.started = true;
+    goTo($panel, start.stage, start.course, null);
+}
+
+/** Navigates the selector; loads what that place needs. Writes nothing. */
+function goTo($panel, stage, course, subject) {
+    const view = ui($panel);
+    view.stage = stage ? String(stage) : null;
+    view.course = course ? String(course) : null;
+    view.subject = subject ? String(subject) : null;
+    if (view.stage) {
+        fetchList($panel, COURSE, view.stage);
+    }
+    if (view.course) {
+        fetchList($panel, SUBJECT, view.course, () => {
+            if (!view.subject) {
+                const first = listResults(view.lists, SUBJECT, view.course)[0];
+                const chosen = editorState($panel).values[SUBJECT]
+                    .find((one) => listResults(view.lists, SUBJECT, view.course).some((r) => String(r.id) === one.id));
+                const pick = chosen ? chosen.id : (first ? String(first.id) : null);
+                if (pick) {
+                    view.subject = pick;
+                    loadTrees($panel, [pick]);
+                }
+            }
+        });
+    }
+    if (view.subject) {
+        loadTrees($panel, [view.subject]);
+    }
+    renderEditor($panel);
+}
+
+function pill($panel, dimension, row) {
+    return button('oer-ae-pill', row.name, {
+        id: domId($panel, ['pill', dimension, row.id]),
+        'data-dimension': dimension, 'data-id': row.id, 'aria-pressed': row.on ? 'true' : 'false'
+    }).toggleClass('is-marked', row.marked)
+        .append(row.marked ? $('<span>').addClass('oer-ae-dot').attr('aria-hidden', 'true') : null)
+        .append(row.marked ? $('<span>').addClass('oer-visually-hidden').text(' (' + t('con selección') + ')') : null);
+}
+
+function renderBars($panel) {
+    const view = ui($panel);
+    const state = editorState($panel);
+    const courseIds = new Set(state.values[COURSE].map((one) => one.id));
+    const stages = barRows(listResults(view.lists, STAGE, ''), view.stage, markedStages(view.lists, state));
+    const stageMessage = listMessage(view.lists[browseKey(STAGE, '')], stages.length, '');
+    $panel.find(`.oer-ae-bar[data-dimension="${STAGE}"] .oer-ae-pills`).empty()
+        .append(stageMessage ? $('<span>').addClass('oer-ae-muted').text(t(stageMessage)) : null)
+        .append(stages.map((row) => pill($panel, STAGE, { ...row, name: row.name.replace(/^Educación /, '') })));
+    const courses = view.stage ? barRows(listResults(view.lists, COURSE, view.stage), view.course, courseIds) : [];
+    $panel.find(`.oer-ae-bar[data-dimension="${COURSE}"] .oer-ae-pills`).empty()
+        .append(courses.length ? courses.map((row) => pill($panel, COURSE, row))
+            : $('<span>').addClass('oer-ae-muted').text(view.stage
+                ? t(listMessage(view.lists[browseKey(COURSE, view.stage)], 0, '') || 'Cargando…')
+                : t('Elige una etapa.')));
+}
+
+function renderSubjects($panel) {
+    const view = ui($panel);
+    const rows = view.course
+        ? subjectRows(listResults(view.lists, SUBJECT, view.course), editorState($panel), view.subject, view.subjectFilter)
+        : [];
+    const $list = $panel.find('.oer-ae-subj-list').empty();
+    rows.forEach((row) => {
+        const $button = button('oer-ae-subj', '', {
+            id: domId($panel, ['subj', row.id]), 'data-id': row.id, 'aria-current': row.on ? 'true' : 'false'
+        }).toggleClass('is-chosen', row.chosen)
+            .append($('<span>').addClass('oer-ae-subj-name').text(row.name));
+        const $meta = $('<span>').addClass('oer-ae-subj-meta');
+        if (row.ai) {
+            $meta.append($('<span>').addClass('oer-ae-ai-mark').text(t('IA')));
+        }
+        if (row.count) {
+            $meta.append($('<span>').addClass('oer-ae-count').text(String(row.count)));
+        }
+        $list.append($('<li>').append($button.append($meta)));
+    });
+    if (!rows.length) {
+        $list.append($('<li>').addClass('oer-ae-muted').text(view.course
+            ? t(listMessage(view.lists[browseKey(SUBJECT, view.course)], 0, view.subjectFilter) || 'Cargando…')
+            : t('Elige un curso.')));
+    }
+}
+
+function renderSelected($panel, layout) {
+    const view = ui($panel);
+    const state = editorState($panel);
+    $panel.find('.oer-ae-selected-count').text(String(selectedCount(state)));
+    const $slot = $panel.find('.oer-ae-unfitted-slot').empty();
+    const $unfitted = renderUnfitted($panel, layout.unfitted);
+    if ($unfitted) {
+        $slot.append($unfitted);
+    }
+    if (layout.pending) {
+        $slot.append($('<p>').addClass('oer-ae-muted').text(t('Cargando…')));
+    }
+    const $list = $panel.find('.oer-ae-selected-list').empty();
+    selectedGroups(layout).forEach((course) => {
+        const $course = $('<section>').addClass('oer-ae-sel-course')
+            .append($('<h6>').addClass('oer-ae-label').text(course.title));
+        course.subjects.forEach((subject) => {
+            $course.append(button('oer-ae-sel-subject', subject.name, {
+                id: domId($panel, ['sel', subject.id]), 'data-course': course.id, 'data-id': subject.id
+            }));
+            const $leaves = $('<ul>').addClass('oer-ae-sel-leaves');
+            subject.leaves.forEach((one) => {
+                $leaves.append($('<li>').addClass('oer-ae-sel-leaf')
+                    .append($('<span>').addClass('oer-ae-code').attr('aria-hidden', 'true').text(one.kind))
+                    .append(button('oer-ae-sel-go', one.title, {
+                        id: domId($panel, ['sel', subject.id, one.id]),
+                        'data-course': course.id, 'data-subject': subject.id, 'data-term': one.term
+                    }))
+                    .append(one.ai ? $('<span>').addClass('oer-ae-ai-mark').text(t('IA')) : null)
+                    .append(button('oer-ae-x oer-align-remove', '✕', {
+                        'data-kind': one.term, 'data-id': one.id, 'data-name': one.title,
+                        'aria-label': t('Quitar') + ' ' + one.title
+                    })));
+            });
+            if (subject.only) {
+                $leaves.append($('<li>').addClass('oer-ae-muted').text(t('Solo la materia, sin saberes ni criterios')));
+            }
+            $course.append($leaves);
+        });
+        $list.append($course);
+    });
+    if (!layout.courses.length && !$unfitted) {
+        $list.append($('<p>').addClass('oer-ae-muted')
+            .text(t('Aún no hay nada seleccionado. Marca saberes o criterios: su curso y su materia se añaden solos.')));
+    }
+    if (!view.course && !layout.courses.length) {
+        $panel.find('.oer-ae-detail').attr('data-empty', 'true');
+    }
+}
+
 function button(classes, text, attrs = {}) {
     return $('<button>').attr(Object.assign({ type: 'button' }, attrs)).addClass(classes).text(text);
 }
@@ -111,9 +295,10 @@ function button(classes, text, attrs = {}) {
 export function buildAlignmentEditor(config, $panel, recatalog) {
     $panel.data(STATE, createState(recatalog.current));
     $panel.data(UI, {
-        config, subject: null, tab: TEACHES, trees: {}, errors: {},
-        retired: new Map(), filters: {}, focus: null, browse: browseState(),
-        // The axis is counted too (final review B8, I3): its ids when opened.
+        config, subject: null, tab: ASSESSES, trees: {}, errors: {},
+        retired: new Map(), filters: {}, focus: null,
+        // TASK-090 part 2b: the selector's navigation (never written, ADR-0022).
+        stage: null, course: null, lists: {}, subjectFilter: '', started: false,
         axisInitial: valuesFor(recatalog, RELATION).map((one) => String(one.id))
     });
 
@@ -129,30 +314,33 @@ export function buildAlignmentEditor(config, $panel, recatalog) {
     }
     $editor.append($header);
 
-    // Edit view: navigator + detail.
-    const $nav = $('<nav>').addClass('oer-ae-nav').attr('aria-label', t('Estructura del anclaje'));
-    const $courseHead = $('<div>').addClass('oer-ae-nav-head')
-        .append($('<h5>').addClass('oer-ae-label').text(t('Cursos')))
-        .append(buildTermSearch({
-            config,
-            dimension: COURSE,
-            label: t('Añadir curso'),
-            placeholder: t('Añadir curso…'),
-            onPick: (result) => pickCourse($panel, result)
-        }).addClass('oer-align-course-search'));
-    // «Explorar cursos» replaces the old «Acotar por etapa» helper (spec B8
-    // addendum): the stage is browsed, never written (ADR-0022).
-    $courseHead.append($('<div>').addClass('oer-ae-browse oer-ae-course-browse'));
-    $nav.append($courseHead)
-        .append($('<div>').addClass('oer-ae-courses'))
+    // Edit view (TASK-090 part 2b): Etapa and Curso bars, then subjects,
+    // the focused subject's criteria and knowledge, and «Seleccionados».
+    const $selected = $('<aside>').addClass('oer-ae-selected').attr('aria-label', t('Seleccionados'))
+        .append($('<div>').addClass('oer-ae-selected-head')
+            .append($('<h5>').addClass('oer-ae-label').text(t('Seleccionados')))
+            .append($('<span>').addClass('oer-ae-selected-count').attr({ role: 'status', 'aria-live': 'polite' })))
         .append($('<div>').addClass('oer-ae-unfitted-slot'))
+        .append($('<div>').addClass('oer-ae-selected-list'))
         .append($('<section>').addClass('oer-ae-axis')
             .append($('<h5>').addClass('oer-ae-label').text(t(TERM_LABELS[RELATION])))
             .append($('<div>').addClass('oer-recatalog-dims')
                 .append(buildDimensionSelector(RELATION, t(TERM_LABELS[RELATION]), valuesFor(recatalog, RELATION), false))));
-    $editor.append($('<div>').addClass('oer-ae-body')
-        .append($nav)
-        .append($('<section>').addClass('oer-ae-detail')));
+    const filterId = domId($panel, ['subject', 'filter']);
+    $editor.append($('<div>').addClass('oer-ae-body oer-ae-selector')
+        .append($('<div>').addClass('oer-ae-bars')
+            .append($('<div>').addClass('oer-ae-bar').attr({ 'data-dimension': STAGE, role: 'group', 'aria-label': t('Etapa') })
+                .append($('<span>').addClass('oer-ae-label').text(t('Etapa')), $('<div>').addClass('oer-ae-pills')))
+            .append($('<div>').addClass('oer-ae-bar').attr({ 'data-dimension': COURSE, role: 'group', 'aria-label': t('Curso') })
+                .append($('<span>').addClass('oer-ae-label').text(t('Curso')), $('<div>').addClass('oer-ae-pills'))))
+        .append($('<div>').addClass('oer-ae-columns')
+            .append($('<nav>').addClass('oer-ae-subjects-col').attr('aria-label', t('Materias'))
+                .append($('<label>').addClass('oer-ae-label').attr('for', filterId).text(t('Materias')))
+                .append($('<input>').attr({ type: 'search', id: filterId, autocomplete: 'off', placeholder: t('Filtrar…') })
+                    .addClass('oer-ae-subject-filter'))
+                .append($('<ul>').addClass('oer-ae-subj-list')))
+            .append($('<section>').addClass('oer-ae-detail'))
+            .append($selected)));
 
     // Footer: pending changes and the way to the review step.
     $editor.append($('<div>').addClass('oer-ae-footer oer-recatalog-footer')
@@ -169,7 +357,7 @@ export function buildAlignmentEditor(config, $panel, recatalog) {
             .append(button('button oer-ae-back oer-ae-quiet', t('Seguir editando')))
             .append($('<div>')
                 .append($('<h4>').attr({ id: reviewHeadingId, tabindex: '-1' }).addClass('oer-ae-title').text(t('Revisar los cambios')))
-                .append($('<p>').addClass('oer-ae-muted').text(t('Nada se escribe en el REA hasta que confirmes.')))))
+                .append($('<p>').addClass('oer-ae-muted').text(t('Nada se escribe en el recurso educativo hasta que confirmes.')))))
         .append($('<div>').addClass('oer-ae-review-grid')
             .append($('<div>').addClass('oer-ae-review-body'))
             .append($('<aside>').addClass('oer-ae-review-aside')
@@ -190,6 +378,7 @@ export function openAlignmentEditor(config, $panel) {
     }
     renderEditor($panel);
     loadTrees($panel, state.values[SUBJECT].map((subject) => subject.id));
+    loadStages($panel);
 }
 
 export function proposeIntoEditor(config, $panel, alignment, justifications, suggestions) {
@@ -202,6 +391,7 @@ export function proposeIntoEditor(config, $panel, alignment, justifications, sug
     const { state: next, added } = mergeProposal(state, alignment, justifications);
     setState($panel, next);
     loadTrees($panel, next.values[SUBJECT].map((subject) => subject.id));
+    ensureStart($panel);
     return added;
 }
 
@@ -241,128 +431,12 @@ function aiMark(why, $panel, key) {
         .append($('<summary>').append($mark, $('<span>').text(t('Ver porqué'))), $('<p>').text(why));
 }
 
-/** Adds a course found by search or by «Explorar cursos». */
-function pickCourse($panel, result) {
-    setState($panel, addCourse(editorState($panel), result));
-    ui($panel).focus = domId($panel, ['course', result.id, 'search']);
-    renderEditor($panel);
-    announce($panel, t('Curso añadido:') + ' ' + result.title);
-}
 
-/** Adds a subject of `courseId` found by search or by «Ver materias», and opens it. */
-function pickSubject($panel, result, courseId) {
-    const view = ui($panel);
-    let state = learnSubject(editorState($panel), result);
-    state = addSubject(state, result, result.parentId || courseId);
-    setState($panel, state);
-    view.subject = String(result.id);
-    view.focus = domId($panel, ['subject', result.id, 'pick']);
-    loadTrees($panel, [String(result.id)]);
-    announce($panel, t('Materia añadida:') + ' ' + result.title);
-}
 
-function chosenIds($panel, term) {
-    return editorState($panel).values[term].map((one) => String(one.id));
-}
 
-/** Stages → their courses, each with «Añadir» (spec B8 addendum). */
-function renderCourseBrowser($panel) {
-    const view = ui($panel);
-    const idOf = (parts) => domId($panel, parts);
-    const root = browseDisclosure(view, idOf, {
-        dimension: STAGE, text: t('Explorar cursos'), classes: 'oer-ae-browse-root'
-    });
-    if (root.open) {
-        const entry = view.browse.lists[browseKey(STAGE, '')];
-        const $stages = $('<ul>').addClass('oer-ae-browse-list');
-        // Stages are not added: each one opens its courses instead.
-        browseRows(entry && entry.results, []).forEach((row) => {
-            const stage = browseDisclosure(view, idOf, {
-                dimension: COURSE, parentId: row.id, text: row.name, classes: 'oer-ae-browse-node'
-            });
-            if (stage.open) {
-                stage.$region.append(browseList(view, COURSE, row.id, chosenIds($panel, COURSE), idOf));
-            }
-            $stages.append($('<li>').addClass('oer-ae-browse-stage').append(stage.$button, stage.$region));
-        });
-        root.$region.append($('<p>').addClass('oer-ae-muted oer-ae-browse-status')
-            .attr({ role: 'status', 'aria-live': 'polite' }).text(browseStatus(entry, t)), $stages);
-    }
-    $panel.find('.oer-ae-course-browse').empty().append(root.$button, root.$region);
-}
 
-/** «Ver materias» of one course: every subject, each with «Añadir». */
-function subjectBrowser($panel, course) {
-    const view = ui($panel);
-    const idOf = (parts) => domId($panel, parts);
-    const box = browseDisclosure(view, idOf, {
-        dimension: SUBJECT, parentId: course.id, text: t('Ver materias'),
-        label: t('Ver materias de') + ' ' + course.title, classes: 'oer-ae-browse-root'
-    });
-    if (box.open) {
-        box.$region.append(browseList(view, SUBJECT, course.id, chosenIds($panel, SUBJECT), idOf));
-    }
-    return $('<div>').addClass('oer-ae-browse oer-ae-subject-browse').append(box.$button, box.$region);
-}
 
-function counts(subject) {
-    return 'S ' + subject[TEACHES].length + ' · C ' + subject[LEAF_TERMS[1]].length;
-}
 
-function renderNav($panel, layout) {
-    const view = ui($panel);
-    renderCourseBrowser($panel);
-    const $courses = $panel.find('.oer-ae-courses').empty();
-    layout.courses.forEach((course) => {
-        const $course = $('<section>').addClass('oer-ae-course').attr('data-id', course.id);
-        $course.append($('<div>').addClass('oer-ae-course-head')
-            .append($('<h5>').addClass('oer-ae-course-title').text(course.title))
-            .append($('<span>').addClass('oer-ae-muted').text(summaryText('course', course, t)))
-            .append(button('oer-ae-link oer-ae-danger-link oer-align-remove', t('Quitar curso'), {
-                id: domId($panel, ['course', course.id, 'remove']), 'data-kind': 'course', 'data-id': course.id,
-                'data-name': course.title, 'aria-label': t('Quitar curso') + ' ' + course.title
-            })));
-        const $list = $('<ul>').addClass('oer-ae-subjects');
-        course.subjects.forEach((subject) => {
-            const current = subject.id === view.subject;
-            const $row = button('oer-ae-subject', '', {
-                id: domId($panel, ['subject', subject.id, 'pick']), 'data-id': subject.id,
-                'aria-current': current ? 'true' : 'false'
-            }).append($('<span>').addClass('oer-ae-subject-name').text(subject.name))
-                .append($('<span>').addClass('oer-ae-counts').text(counts(subject)));
-            if (subject.ai) {
-                $row.append(aiMark('', $panel, 'subject-' + subject.id));
-            }
-            $list.append($('<li>').append($row));
-        });
-        $course.append($list);
-        const searchId = domId($panel, ['course', course.id, 'search']);
-        const $search = buildTermSearch({
-            config: view.config,
-            dimension: SUBJECT,
-            label: t('Añadir materia de') + ' ' + course.title,
-            // A subject search narrowed to THIS course (spec B4).
-            context: () => ({ level: [course.id] }),
-            onPick: (result) => pickSubject($panel, result, course.id)
-        });
-        $search.find('input').attr('id', searchId);
-        $search.find('label').attr('for', searchId);
-        $course.append($search.addClass('oer-ae-subject-search'), subjectBrowser($panel, course));
-        $courses.append($course);
-    });
-    if (!layout.courses.length) {
-        $courses.append($('<p>').addClass('oer-ae-muted').text(t('Añade un curso para empezar.')));
-    }
-
-    const $slot = $panel.find('.oer-ae-unfitted-slot').empty();
-    const $unfitted = renderUnfitted($panel, layout.unfitted);
-    if ($unfitted) {
-        $slot.append($unfitted);
-    }
-    if (layout.pending) {
-        $slot.append($('<p>').addClass('oer-ae-muted').text(t('Cargando…')));
-    }
-}
 
 function renderUnfitted($panel, unfitted) {
     const state = editorState($panel);
@@ -433,7 +507,7 @@ function buildNode($panel, term, subjectId, node, aiById) {
             type: 'button', 'aria-expanded': node.expanded ? 'true' : 'false', 'aria-controls': childrenId
         }).addClass('oer-tree-toggle oer-tree-block oer-ae-block-toggle')
             .append($('<span>').addClass('oer-ae-code').text(node.notation))
-            .append($('<span>').addClass('oer-ae-block-title').text(node.title.replace(/^\S+\s·\s/, '')))
+            .append($('<span>').addClass('oer-ae-block-title').text(node.definition || node.title.replace(/^\S+\s·\s/, '')))
             .append($('<span>').addClass('oer-tree-count oer-ae-block-count')
                 .text(chosenText(node.selectedBelow))));
     } else {
@@ -544,6 +618,26 @@ function renderSuggestions($panel, subject, term, rows) {
         .append($list);
 }
 
+/** The focused subject as the detail needs it, chosen or not (Review Focus 2). */
+function detailSubject($panel, layout) {
+    const view = ui($panel);
+    if (!view.subject) {
+        return null;
+    }
+    const placed = layout.courses.flatMap((course) => course.subjects).find((one) => one.id === view.subject);
+    const tree = view.trees[view.subject];
+    const result = listResults(view.lists, SUBJECT, view.course || '').find((one) => String(one.id) === view.subject);
+    const title = (tree && tree.subject.title) || (result && result.title) || (placed && placed.title) || '';
+    const courseTitle = (tree && tree.course && tree.course.title) || (result && result.parentTitle) || '';
+    const state = editorState($panel);
+    const view2 = { id: view.subject, title, courseTitle, name: subjectName(title, courseTitle), loaded: undefined !== tree };
+    LEAF_TERMS.forEach((term) => {
+        view2[term] = state.values[term].filter((leaf) => state.subjectOf[leaf.id] === view.subject);
+    });
+    view2.chosen = state.values[SUBJECT].some((one) => one.id === view.subject);
+    return view2;
+}
+
 function tabLabel($panel, subject, term) {
     const tree = ui($panel).trees[subject.id];
     const total = tree ? selectableIds({ trees: [tree] }, term).size : 0;
@@ -552,28 +646,35 @@ function tabLabel($panel, subject, term) {
 
 function renderDetail($panel, layout) {
     const view = ui($panel);
-    view.subject = focusSubject(layout, view.subject);
-    const $detail = $panel.find('.oer-ae-detail').empty();
-    const course = layout.courses.find((one) => one.subjects.some((subject) => subject.id === view.subject));
-    const subject = course && course.subjects.find((one) => one.id === view.subject);
+    const $detail = $panel.find('.oer-ae-detail').empty().removeAttr('data-empty');
+    const subject = detailSubject($panel, layout);
     if (!subject) {
-        $detail.append($('<p>').addClass('oer-ae-empty')
-            .text(layout.courses.length
-                ? t('Añade una materia a un curso para elegir sus saberes y criterios.')
-                : t('Añade un curso y una materia para elegir sus saberes y criterios.')));
+        $detail.append($('<p>').addClass('oer-ae-empty').text(view.course
+            ? t('← Elige una materia para ver sus criterios y saberes.')
+            : t('Elige una etapa y un curso para empezar.')));
         return;
+    }
+    const $actions = $('<div>').addClass('oer-ae-detail-actions');
+    if (subject.chosen) {
+        // R2: wait for every tree, so the course is not dropped too early.
+        $actions.append(button('button oer-ae-small oer-ae-danger-button oer-align-remove', t('Quitar materia'), {
+            id: domId($panel, ['subject', subject.id, 'remove']), 'data-kind': 'subject', 'data-id': subject.id,
+            'data-name': subject.name, 'aria-label': t('Quitar materia') + ' ' + subject.name
+        }).prop('disabled', layout.pending > 0));
+    } else {
+        $actions.append(button('button oer-ae-small oer-align-add-only', t('Añadir solo la materia'), {
+            id: domId($panel, ['subject', subject.id, 'add-only']), 'data-id': subject.id
+        }));
     }
     $detail.append($('<div>').addClass('oer-ae-detail-head')
         .append($('<div>')
-            .append($('<p>').addClass('oer-ae-muted oer-ae-detail-course').text(course.title))
+            .append($('<p>').addClass('oer-ae-muted oer-ae-detail-course').text(subject.courseTitle))
             .append($('<h4>').addClass('oer-ae-detail-title').text(subject.name)))
-        .append(button('button oer-ae-small oer-ae-danger-button oer-align-remove', t('Quitar materia'), {
-            id: domId($panel, ['subject', subject.id, 'remove']), 'data-kind': 'subject', 'data-id': subject.id,
-            'data-name': subject.name, 'aria-label': t('Quitar materia') + ' ' + subject.name
-        })));
+        .append($actions));
     const $tabs = $('<div>').addClass('oer-ae-tabs').attr({ role: 'tablist', 'aria-label': t('Términos de la materia') });
     const panelId = domId($panel, ['subject', subject.id, 'panel']);
-    LEAF_TERMS.forEach((term) => {
+    // Criteria first, as in the iDevice (spec).
+    [ASSESSES, TEACHES].forEach((term) => {
         const on = term === view.tab;
         $tabs.append(button('oer-ae-tab', tabLabel($panel, subject, term), {
             role: 'tab', id: domId($panel, ['tab', term]), 'data-term': term,
@@ -581,7 +682,7 @@ function renderDetail($panel, layout) {
         }));
     });
     const $panelBody = $('<div>').addClass('oer-ae-tabpanel').attr({ role: 'tabpanel', id: panelId, 'aria-labelledby': domId($panel, ['tab', view.tab]) });
-    if (!subject.loaded || undefined === view.trees[subject.id]) {
+    if (undefined === view.trees[subject.id]) {
         $panelBody.append($('<p>').addClass('oer-ae-muted').text(t('Cargando…')));
     } else if (null === view.trees[subject.id]) {
         $panelBody.append($('<p>').addClass('oer-ae-muted').text(view.errors[subject.id]
@@ -621,30 +722,19 @@ function renderEditor($panel) {
     $editor.find('.oer-tree-toggle[aria-controls]').each(function () {
         opened[$(this).attr('aria-controls')] = 'true' === $(this).attr('aria-expanded');
     });
-    const typed = {};
-    $editor.find('.oer-ae-courses .oer-term-searchbox-input').each(function () {
-        if (this.id && this.value) {
-            typed[this.id] = this.value;
-        }
-    });
     const scroll = $editor.find('.oer-ae-tabpanel').scrollTop() || 0;
     const layout = placement(editorState($panel));
     // The focused subject is decided before anything is drawn: the navigator
     // marks it (aria-current) and the detail shows it.
-    view.subject = focusSubject(layout, view.subject);
-    renderNav($panel, layout);
+    renderBars($panel);
+    renderSubjects($panel);
+    renderSelected($panel, layout);
     renderDetail($panel, layout);
     renderChrome($panel);
     $editor.find('.oer-tree-toggle[aria-controls]').each(function () {
         const target = $(this).attr('aria-controls');
         if (Object.prototype.hasOwnProperty.call(opened, target)) {
             toggle($(this), opened[target]);
-        }
-    });
-    Object.entries(typed).forEach(([id, value]) => {
-        const input = document.getElementById(id);
-        if (input) {
-            input.value = value;
         }
     });
     $editor.find('.oer-ae-tabpanel').scrollTop(scroll);
@@ -661,10 +751,11 @@ function refreshCounts($panel) {
     const layout = placement(editorState($panel));
     const view = ui($panel);
     const focus = document.activeElement && document.activeElement.id;
-    view.subject = focusSubject(layout, view.subject);
-    renderNav($panel, layout);
+    renderBars($panel);
+    renderSubjects($panel);
+    renderSelected($panel, layout);
     renderChrome($panel);
-    const subject = layout.courses.flatMap((course) => course.subjects).find((one) => one.id === view.subject);
+    const subject = detailSubject($panel, layout);
     if (subject) {
         LEAF_TERMS.forEach((term) => $panel.find(`.oer-ae-tab[data-term="${term}"]`).text(tabLabel($panel, subject, term)));
     }
@@ -718,42 +809,58 @@ export function initAlignmentEditor(config) {
         }
     });
 
-    // «Explorar cursos» / «Ver materias» (spec B8 addendum).
-    $(document).on('click', '.oer-align-editor .oer-ae-browse-toggle', function () {
+    $(document).on('click', '.oer-align-editor .oer-ae-pill', function () {
         const $panel = panelOf(this);
-        toggleBrowse(ui($panel), config.searchTermsUrl, $(this).attr('data-dimension'),
-            String($(this).attr('data-parent') || ''), () => refreshCounts($panel));
-    });
-
-    $(document).on('keydown', '.oer-align-editor .oer-ae-browse-toggle', function (event) {
-        if ('ArrowRight' !== event.key && 'ArrowLeft' !== event.key) {
-            return;
-        }
-        event.preventDefault();
-        if (('ArrowRight' === event.key) !== ('true' === $(this).attr('aria-expanded'))) {
-            $(this).trigger('click');
-        }
-    });
-
-    $(document).on('click', '.oer-align-editor .oer-ae-browse-add', function () {
-        const $button = $(this);
-        const $panel = panelOf(this);
-        const result = browseResult(ui($panel), $button.attr('data-key'), $button.attr('data-id'));
-        if (!result) {
-            return;
-        }
-        if (COURSE === $button.attr('data-dimension')) {
-            pickCourse($panel, result);
+        const view = ui($panel);
+        const dimension = $(this).attr('data-dimension');
+        const id = String($(this).attr('data-id'));
+        view.focus = this.id || null;
+        if (STAGE === dimension) {
+            goTo($panel, id, null, null);
         } else {
-            pickSubject($panel, result, String(result.parentId || ''));
+            goTo($panel, view.stage, id, null);
         }
     });
 
-    $(document).on('click', '.oer-align-editor .oer-ae-subject', function () {
+    $(document).on('click', '.oer-align-editor .oer-ae-subj', function () {
         const $panel = panelOf(this);
-        ui($panel).subject = String($(this).attr('data-id'));
-        ui($panel).focus = this.id;
+        const view = ui($panel);
+        view.focus = this.id;
+        goTo($panel, view.stage, view.course, String($(this).attr('data-id')));
+    });
+
+    $(document).on('input', '.oer-align-editor .oer-ae-subject-filter', function () {
+        const $panel = panelOf(this);
+        ui($panel).subjectFilter = String($(this).val() || '');
+        renderSubjects($panel);
+    });
+
+    // «Seleccionados»: a subject or a leaf takes the selector to it.
+    $(document).on('click', '.oer-align-editor .oer-ae-sel-subject, .oer-align-editor .oer-ae-sel-go', function () {
+        const $panel = panelOf(this);
+        const view = ui($panel);
+        const course = String($(this).attr('data-course'));
+        const subject = String($(this).attr('data-subject') || $(this).attr('data-id'));
+        const term = $(this).attr('data-term');
+        if (term) {
+            view.tab = term;
+        }
+        // Focus follows the jump: the subject, once the column shows it (I2).
+        view.focus = domId($panel, ['subj', subject]);
+        goTo($panel, stageOfCourse(view.lists, course), course, subject);
+    });
+
+    $(document).on('click', '.oer-align-editor .oer-align-add-only', function () {
+        const $panel = panelOf(this);
+        const view = ui($panel);
+        const subject = detailSubject($panel, placement(editorState($panel)));
+        if (!subject) {
+            return;
+        }
+        setState($panel, addSubjectOnly(editorState($panel), { id: subject.id, title: subject.title },
+            { id: view.course, title: subject.courseTitle }));
         renderEditor($panel);
+        announce($panel, t('Materia añadida:') + ' ' + subject.name);
     });
 
     $(document).on('click', '.oer-align-editor .oer-ae-tab', function () {
@@ -777,9 +884,14 @@ export function initAlignmentEditor(config) {
     $(document).on('change', '.oer-align-editor .oer-tree-check, .oer-align-editor .oer-ae-suggestion-check', function () {
         const $check = $(this);
         const $panel = panelOf(this);
-        setState($panel, setLeaf(editorState($panel), $check.attr('data-term'), {
-            id: $check.val(), title: $check.attr('data-title'), subjectId: $check.attr('data-subject')
-        }, this.checked));
+        const tree = ui($panel).trees[String($check.attr('data-subject'))] || {};
+        const leaf = {
+            id: $check.val(), title: $check.attr('data-title'), subjectId: $check.attr('data-subject'),
+            subjectTitle: (tree.subject && tree.subject.title) || '',
+            courseId: tree.course ? String(tree.course.id) : '', courseTitle: (tree.course && tree.course.title) || ''
+        };
+        const term = $check.attr('data-term');
+        setState($panel, this.checked ? checkLeaf(editorState($panel), term, leaf) : uncheckLeaf(editorState($panel), term, leaf.id));
         const twin = $check.hasClass('oer-tree-check') ? '.oer-ae-suggestion-check' : '.oer-tree-check';
         $panel.find(twin).filter((i, box) => box.value === this.value
             && $(box).attr('data-term') === $check.attr('data-term')).prop('checked', this.checked);
@@ -798,10 +910,9 @@ export function initAlignmentEditor(config) {
         const $panel = panelOf(this);
         ui($panel).filters[$input.attr('data-fkey')] = String($input.val() || '');
         const $box = $input.closest('.oer-align-leaves');
-        const subject = placement(editorState($panel)).courses
-            .flatMap((course) => course.subjects)
-            .find((one) => one.id === String($box.attr('data-subject')));
-        if (!subject) {
+        // The detail's subject, chosen or not (final review of 2b, I1).
+        const subject = detailSubject($panel, placement(editorState($panel)));
+        if (!subject || subject.id !== String($box.attr('data-subject'))) {
             return;
         }
         const id = $input.attr('id');
@@ -840,7 +951,7 @@ export function initAlignmentEditor(config) {
         if ('course' === kind) {
             ({ state: next, removed } = removeCourse(editorState($panel), id));
         } else if ('subject' === kind) {
-            ({ state: next, removed } = removeSubject(editorState($panel), id));
+            ({ state: next, removed } = dropSubject(editorState($panel), id));
         } else {
             next = removeValue(editorState($panel), kind, id);
         }
@@ -851,7 +962,7 @@ export function initAlignmentEditor(config) {
             return;
         }
         setState($panel, next);
-        ui($panel).focus = $panel.find('.oer-align-course-search input').attr('id');
+        ui($panel).focus = null;
         renderEditor($panel);
         announce($panel, t('Quitado:') + ' ' + name + (removed ? ' (+' + removed + ')' : ''));
     });

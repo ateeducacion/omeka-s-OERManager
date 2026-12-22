@@ -689,7 +689,7 @@ final class CurricularClassifierTest extends TestCase
         $this->assertSame('typesafe/jev-fake', $requests[0]['usage']['model']);
     }
 
-    public function testWithACapCoursesAndTheCriteriaFilterComeFromEveryAnchorAndSubjectsFromTheProposal(): void
+    public function testWithACapTheCriteriaFilterComesFromEveryAnchorAndCourseAndSubjectFromTheProposal(): void
     {
         $resolver = $this->resolver();
         $resolver->leaves['lrmi:assesses'][] = ['id' => 41, 'title' => 'MATCE.2', 'description' => 'Cuenta naturales',
@@ -710,8 +710,10 @@ final class CurricularClassifierTest extends TestCase
 
         $this->assertSame([31], $result['lrmi:teaches']);            // top 1 of the two anchors
         $this->assertSame([40], $result['lrmi:assesses']);
-        $this->assertSame([12, 10], $result['lrmi:educationalLevel']); // both anchors' courses
-        $this->assertSame([22], $result['schema:about']);             // only what is proposed
+        // A course with no proposed leaf (anchor 30, 1º ESO, beyond the cap) would have
+        // no subject to support it (ADR-0016): course and subject come from the proposal.
+        $this->assertSame([12], $result['lrmi:educationalLevel']);
+        $this->assertSame([22], $result['schema:about']);
         $this->assertSame([40, 41], $this->traceStep($classifier, 'Criterios de evaluación')['candidate_ids']);
         $knowledge = $this->traceStep($classifier, 'Saberes básicos');
         $this->assertSame([31, 30], $knowledge['anchor_ids']);
@@ -806,5 +808,82 @@ final class CurricularClassifierTest extends TestCase
         $knowledge = $this->traceStep($classifier, 'Saberes básicos');
         $this->assertSame('llm', $knowledge['strategy']);
         $this->assertStringContainsString('decisions provider down', $knowledge['decision_error']);
+    }
+
+    // --- The REA's own course and subject as the starting point (decision 2026-12-16) ---
+
+    public function testAnExistingSubjectIsTheStartingPointAndSkipsStageAndSubject(): void
+    {
+        $resolver = $this->resolver();
+        $resolver->hints = ['etapaIds' => [1], 'subjectNames' => ['Matemáticas'], 'courseIds' => [12]];
+        // subject check (blind choice agrees: Matemáticas), knowledge, criteria
+        $llm = new FakeLlmClient(['{"selected":[1]}', '{"selected":[1]}', '{"selected":[1]}']);
+        $classifier = $this->make($resolver, $llm);
+        $result = $classifier->classify((new ItemContext('ecuaciones', ''))->withHint([12], [22]));
+
+        $this->assertSame([31], $result['lrmi:teaches']);          // only the hinted course's leaves
+        $this->assertSame([40], $result['lrmi:assesses']);
+        $this->assertSame([12], $result['lrmi:educationalLevel']);
+        $this->assertSame([], array_filter($resolver->calls, static fn (array $c): bool =>
+            'etapa' === ($c['dimension'] ?? '')), 'no stage step');
+        $this->assertStringNotContainsString('Matemáticas', $llm->calls[0]['options']['system'] ?? '',
+            'the check does not reveal the hint');
+        $this->assertSame(['used' => true, 'confirmed' => true, 'fallback' => false], array_intersect_key(
+            $this->traceStep($classifier, 'hint'), ['used' => 1, 'confirmed' => 1, 'fallback' => 1]
+        ));
+    }
+
+    public function testAHintedSubjectTheBlindChoiceRejectsIsDiscardedBeforeSearchingInside(): void
+    {
+        $resolver = $this->resolver();
+        $resolver->hints = ['etapaIds' => [1], 'subjectNames' => ['Lengua'], 'courseIds' => [10]];
+        $llm = new FakeLlmClient([
+            '{"selected":[1]}',                                         // check: Matemáticas, not Lengua
+            '{"selected":[1]}', '{"selected":[1]}',                     // blind stage, subject
+            '{"selected":[2]}', '{"selected":[1]}',                     // knowledge, criteria
+        ]);
+        $classifier = $this->make($resolver, $llm);
+        $result = $classifier->classify((new ItemContext('ecuaciones', ''))->withHint([10], [21]));
+
+        $this->assertSame([31], $result['lrmi:teaches']);           // found blind, outside the hint
+        $this->assertSame([22], $result['schema:about']);
+        $this->assertCount(5, $llm->calls, 'no leaf search inside the rejected hint');
+        $this->assertSame(['used' => true, 'confirmed' => false, 'fallback' => true], array_intersect_key(
+            $this->traceStep($classifier, 'hint'), ['used' => 1, 'confirmed' => 1, 'fallback' => 1]
+        ));
+    }
+
+    public function testAHintThatFindsNothingFallsBackToTheBlindPath(): void
+    {
+        $resolver = $this->resolver();
+        // A course with no leaves in the fake: the hint finds nothing.
+        $resolver->hints = ['etapaIds' => [1], 'subjectNames' => ['Lengua'], 'courseIds' => [99]];
+        $llm = new FakeLlmClient([
+            '{"selected":[2]}',                                         // check: Lengua, as hinted
+            '{"selected":[1]}', '{"selected":[1]}', '{"selected":[2]}', '{"selected":[1]}',
+        ]);
+        $classifier = $this->make($resolver, $llm);
+        $result = $classifier->classify((new ItemContext('ecuaciones', ''))->withHint([99], [98]));
+
+        $this->assertSame([31], $result['lrmi:teaches']);           // found blind
+        $this->assertSame(['used' => true, 'fallback' => true], array_intersect_key(
+            $this->traceStep($classifier, 'hint'), ['used' => 1, 'fallback' => 1]
+        ));
+    }
+
+    public function testWithOnlyCoursesTheSubjectIsChosenAmongThoseCourses(): void
+    {
+        $resolver = $this->resolver();
+        $resolver->families = [1 => [
+            ['name' => 'Matemáticas', 'courses' => [['id' => 12, 'title' => '3º ESO']]],
+            ['name' => 'Lengua', 'courses' => [['id' => 10, 'title' => '1º ESO']]],
+        ]];
+        $resolver->hints = ['etapaIds' => [1], 'subjectNames' => [], 'courseIds' => [12]];
+        $llm = new FakeLlmClient(['{"selected":[1]}', '{"selected":[1]}', '{"selected":[1]}']); // subject, knowledge, criteria
+        $result = $this->make($resolver, $llm)->classify((new ItemContext('ecuaciones', ''))->withHint([12], []));
+
+        $this->assertSame([31], $result['lrmi:teaches']);
+        $this->assertStringNotContainsString('Lengua', json_encode($llm->calls[0], JSON_UNESCAPED_UNICODE));
+        $this->assertSame([], array_filter($resolver->calls, static fn (array $c): bool => 'etapa' === ($c['dimension'] ?? '')));
     }
 }

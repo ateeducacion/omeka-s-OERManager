@@ -250,6 +250,19 @@ function wireHistory(content, historyUrl) {
 }
 
 export function initDrawerDetails(config) {
+    // TASK-090 part 4: «Ver más» / «Ver menos» on a long Resource value.
+    document.addEventListener('click', (event) => {
+        const toggle = event.target.closest('.oer-rec-toggle');
+        if (!toggle) {
+            return;
+        }
+        const row = toggle.closest('.oer-rec-row');
+        const open = !row.classList.contains('is-open');
+        row.classList.toggle('is-open', open);
+        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        toggle.textContent = open ? toggle.dataset.less : toggle.dataset.more;
+    });
+
     // Entrar en edición es un cambio de composición, así que lo lleva este
     // fichero; el botón lo pone el re-catalogador, que es quien sabe si el
     // curador puede tocar el REA. El camino de vuelta NO está aquí: «Cancelar»
@@ -265,15 +278,11 @@ export function initDrawerDetails(config) {
             return;
         }
         section.dataset.mode = 'edit';
-        // TASK-065 part B (spec B1): the sidebar widens while editing; the
-        // next render (Confirm, Cancel, undo) brings it back.
-        const sidebar = document.getElementById('oer-detail-sidebar');
-        if (sidebar) {
-            sidebar.classList.add('oer-editing');
-        }
         // El foco sigue a la composición: quien llegó al botón con el teclado
         // se quedaría mirando un botón que acaba de desaparecer.
-        const first = section.querySelector('.oer-align-course-search input, .oer-term-search');
+        // The pills load asynchronously; the active stage first when it is there (M1).
+        const first = section.querySelector('.oer-ae-pill[aria-pressed="true"]')
+            || section.querySelector('.oer-ae-pill, .oer-ae-subject-filter');
         if (first) {
             first.focus();
         }
@@ -281,11 +290,6 @@ export function initDrawerDetails(config) {
 
     document.addEventListener(DRAWER_RENDERED, (event) => {
         const { itemId, content } = event.detail;
-        const sidebar = document.getElementById('oer-detail-sidebar');
-        if (sidebar) {
-            sidebar.classList.remove('oer-editing');
-        }
-
         // Before the tabs: a remembered «Historial» tab is shown while the tabs
         // are wired, and its panel must already be listening.
         wireHistory(content, config.drawerHistoryUrl);

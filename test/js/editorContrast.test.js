@@ -7,7 +7,7 @@ import { contrastRatio, parseTokens } from '../../asset/js/core/contrast.js';
  * ADR-0024 point 3: the editor's own palette is measured, not chosen by eye.
  * Text pairs need 4.5:1 (WCAG 1.4.3); control boundaries 3:1 (WCAG 1.4.11).
  */
-const css = readFileSync(new URL('../../asset/css/oer-alignment-editor.css', import.meta.url), 'utf8');
+const css = readFileSync(new URL('../../asset/css/oer-drawer.css', import.meta.url), 'utf8');
 const t = parseTokens(css);
 
 const TEXT = [

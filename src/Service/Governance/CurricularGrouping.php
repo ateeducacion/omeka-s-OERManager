@@ -45,10 +45,11 @@ final class CurricularGrouping
     public const REASON_UNDECLARED_COURSE = 'course-not-declared';
 
     /**
-     * @param array<string, list<array{id:int, title:string, courseId:?int}>> $alignment
+     * @param array<string, list<array{id:int, title:string, courseId:?int, subjectId?:?int}>> $alignment
      * @return array{
      *     groups: list<array{courseId:int, courseTitle:string, subjects:list<string>,
-     *         teaches:list<string>, assesses:list<string>}>,
+     *         teaches:list<string>, assesses:list<string>,
+     *         subjectGroups:list<array{subjectId:?int, title:string, teaches:list<string>, assesses:list<string>}>}>,
      *     axes: list<string>,
      *     orphans: list<array{term:string, title:string, reason:string}>
      * }
@@ -92,6 +93,7 @@ final class CurricularGrouping
                     'subjects' => [],
                     'teaches' => [],
                     'assesses' => [],
+                    'subjectGroups' => [],
                 ];
                 continue;
             }
@@ -119,6 +121,38 @@ final class CurricularGrouping
                     'reason' => self::REASON_UNDECLARED_COURSE,
                 ];
             }
+        }
+
+        // TASK-090 part 2c: the read mode shows course → subject. A leaf
+        // whose subject is not among its course's subjects goes to a last
+        // entry with no subject («Otros»): nothing is lost.
+        foreach ($groups as $courseId => $group) {
+            $bySubject = [];
+            foreach ($alignment[self::SUBJECT_TERM] ?? [] as $subject) {
+                if ($subject['courseId'] === $courseId) {
+                    $bySubject[$subject['id']] = [
+                        'subjectId' => $subject['id'], 'title' => $subject['title'], 'teaches' => [], 'assesses' => [],
+                    ];
+                }
+            }
+            $rest = ['subjectId' => null, 'title' => '', 'teaches' => [], 'assesses' => []];
+            foreach ([self::TEACHES_TERM => 'teaches', self::ASSESSES_TERM => 'assesses'] as $term => $bucket) {
+                foreach ($alignment[$term] ?? [] as $value) {
+                    if ($value['courseId'] !== $courseId) {
+                        continue;
+                    }
+                    $subjectId = $value['subjectId'] ?? null;
+                    if (null !== $subjectId && isset($bySubject[$subjectId])) {
+                        $bySubject[$subjectId][$bucket][] = $value['title'];
+                    } else {
+                        $rest[$bucket][] = $value['title'];
+                    }
+                }
+            }
+            if ($rest['teaches'] || $rest['assesses']) {
+                $bySubject[] = $rest;
+            }
+            $groups[$courseId]['subjectGroups'] = array_values($bySubject);
         }
 
         return [

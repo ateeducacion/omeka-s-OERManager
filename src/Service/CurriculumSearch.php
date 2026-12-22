@@ -255,6 +255,31 @@ class CurriculumSearch
         return CurModel::termsQuery($schemeId, $classId, $text, $limit);
     }
 
+    /**
+     * Decision 2026-12-16: the REA's own course subjects and courses, read by
+     * id and resolved by CurModel::anchorHint(). An id that cannot be read is
+     * skipped. Read only.
+     *
+     * @param list<int> $courseIds
+     * @param list<int> $subjectIds
+     * @return array{etapaIds:list<int>, subjectNames:list<string>, courseIds:list<int>}
+     */
+    public function anchorHint(array $courseIds, array $subjectIds): array
+    {
+        $read = function (array $ids): array {
+            $items = [];
+            foreach (array_slice(self::normalizeContextIds($ids), 0, 20) as $id) {
+                try {
+                    $items[] = $this->api->read('items', $id)->getContent();
+                } catch (\Exception $e) {
+                    continue;
+                }
+            }
+            return $items;
+        };
+        return CurModel::anchorHint($read($subjectIds), $read($courseIds));
+    }
+
     /** @return iterable */
     private function search(array $query): iterable
     {

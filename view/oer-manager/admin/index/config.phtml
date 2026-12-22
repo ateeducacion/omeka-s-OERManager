@@ -30,7 +30,7 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager config');
 <form method="post" class="oer-resync-derived"
       action="<?php echo $this->escapeHtml($this->url('admin/oer-manager', ['action' => 'resync-derived'])); ?>">
     <input type="hidden" name="csrf" value="<?php echo $this->escapeHtml((string) ($resyncCsrf ?? '')); ?>">
-    <h3><?php echo $translate('Valores derivados de los REA'); ?></h3>
-    <p><?php echo $translate('Recalcula los valores que se guardan en cada REA para la búsqueda pública: la materia de etapa y el sello «Recurso educativo abierto». Hazlo tras instalar esta versión y tras cargar una versión nueva del currículo.'); ?></p>
-    <button type="submit" class="button"><?php echo $translate('Recalcular los valores derivados de los REA (materia y sello)'); ?></button>
+    <h3><?php echo $translate('Valores derivados de los recursos educativos'); ?></h3>
+    <p><?php echo $translate('Recalcula los valores que se guardan en cada recurso educativo para la búsqueda pública: la materia de etapa y el sello «Recurso educativo abierto». Hazlo tras instalar esta versión y tras cargar una versión nueva del currículo.'); ?></p>
+    <button type="submit" class="button"><?php echo $translate('Recalcular los valores derivados de los recursos educativos (materia y sello)'); ?></button>
 </form>

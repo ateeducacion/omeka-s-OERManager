@@ -25,6 +25,8 @@ $escape = $this->plugin('escapeHtml');
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-master-view.css', 'OERManager'));
 // ADR-0024: the same panel as the master view, so the alignment editor's own look too.
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-alignment-editor.css', 'OERManager'));
+// TASK-090 / ADR-0032: the detail drawer's width, tokens and shell look.
+$this->headLink()->appendStylesheet($this->assetUrl('css/oer-drawer.css', 'OERManager'));
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-workflow-badge.css', 'OERManager'));
 $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'module');
 $drawerDetailsUrl = $this->url('admin/oer-manager', ['action' => 'drawer-details']);
@@ -39,7 +41,7 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager my-proposals')
 
 <?php if ($canWizard): ?>
 <div id="page-actions">
-    <a class="button oer-wizard-add" href="<?php echo $escape($wizardUrl); ?>"><?php echo $escape($translate('Añadir REA')); ?></a>
+    <a class="button oer-wizard-add" href="<?php echo $escape($wizardUrl); ?>"><?php echo $escape($translate('Añadir recurso educativo')); ?></a>
 </div>
 <?php endif; ?>
 
@@ -120,7 +122,7 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager my-proposals')
     </tbody>
 </table>
 <?php else: ?>
-<p class="no-resources"><?php echo $translate('No tienes REA propios en tus sitios.'); ?></p>
+<p class="no-resources"><?php echo $translate('No tienes recursos educativos propios en tus sitios.'); ?></p>
 <?php endif; ?>
 
 <?php // Same sidebar as the master view (ADR-0017 §1): the core fills it. ?>

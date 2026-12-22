@@ -8,6 +8,9 @@ editor (<https://claude.ai/artifact/Ap5xxptk6H8jyFrRjy4LYX>). It is an exception
 limited to one component, and replaces no ADR. The contrast measurement of point 3 is mandatory before the
 implementation merges, and a test pins it.
 
+**Extended by [ADR-0032](0032-drawer-own-identity.md) (2026-12-15):** the identity now covers the whole
+detail drawer, and its fonts and tokens are declared once in `asset/css/oer-drawer.css`.
+
 ## Contexto
 
 ADR-0014 rule 1 makes every curation surface of the module inherit the admin's chrome: Lato, the admin

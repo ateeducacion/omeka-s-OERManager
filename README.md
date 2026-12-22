@@ -18,8 +18,8 @@ Project requirements and decisions are maintained in [docs](docs/).
 
 ## omeka-s-cli commands
 
-With an [omeka-s-cli](https://github.com/GhentCDH/Omeka-S-Cli) release that supports extension commands,
-an active OERManager module adds these commands. The module declares them under `omeka_s_cli` in
+With an [omeka-s-cli](https://github.com/GhentCDH/Omeka-S-Cli) release that supports extension commands
+(1.0.1, shipped in the `erseco/alpine-omeka-s` image, does), an active OERManager module adds these commands. The module declares them under `omeka_s_cli` in
 `config/module.config.php`; only omeka-s-cli loads them, and it runs them with administrator rights.
 
 | Command | What it does |
@@ -29,6 +29,7 @@ an active OERManager module adds these commands. The module declares them under 
 | `oer:stats-export` | Export one CSV of the statistics page: `--type completeness\|coverage` or `--dimension <name>` with an optional `--cross <name>`, `--year`, `--stage`, `--course`, `-o file` |
 | `oer:config-export [-o file]` | Export the settings of the configuration page as JSON, without the LLM API key |
 | `oer:config-import <file>` | Import settings from such a JSON file, or `-` for standard input; settings left out keep their value, and nothing is saved if one is invalid |
+| `oer:import-lot <lote.json> --site <id> --as <email> --allow-host <hosts>` | Import a migration lot (`oermanager-lot/1`) as proposed REA through the module's workflow; `--dry-run` fetches and imports nothing and writes its result to `resultado.dry-run.json`, `--max-mb` caps each medium (default 100); writes the result next to the lot and exits 1 when a record fails |
 
 `oer:config-import` validates each value as the configuration page does (its form, then the curriculum
 item set and site checks); it does not accept the LLM API key. The settings hold resource ids, so a
@@ -40,6 +41,18 @@ omeka-s-cli oer:integrity-check --csv > integrity.csv
 omeka-s-cli oer:stats-export --dimension etapa --cross licencia --year 2026 -o etapa-licencia.csv
 omeka-s-cli oer:config-export > oer-config.json
 omeka-s-cli oer:config-import oer-config.json
+```
+
+`oer:import-lot` reads the lot format agreed with the migration scripts of `memoria-rea-ate`
+([spec](docs/superpowers/specs/2026-12-18-task-072-lote-json-format-design.md)). Each record is created private
+in `--site` and in the lot's item set, owned by the `--as` curator, and proposed with a curation event in their
+name; values the catalogue cannot resolve are dropped and reported, never invented, and a key already imported is
+skipped. Media are fetched only over https from the `--allow-host` hosts (`.domain` allows its subdomains). SCORM
+packages are loaded as downloadable ZIP files for now, because the LearningObject ingester accepts only an HTTP
+upload. Try a lot with `--dry-run` first:
+
+```sh
+omeka-s-cli oer:import-lot lote.json --site 7 --as curadora@example.org --allow-host .gobiernodecanarias.org --dry-run
 ```
 
 `--skip-extensions` (or `OMEKA_S_CLI_SKIP_EXTENSIONS=1`) makes omeka-s-cli ignore these commands.

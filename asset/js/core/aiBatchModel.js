@@ -14,7 +14,7 @@ export function previewModel(response) {
     if (running) {
         notice = 'Ya hay un lote de IA en marcha. Espera a que termine.';
     } else if (0 === enter) {
-        notice = 'Ningún REA de la selección necesita propuesta.';
+        notice = 'Ningún recurso educativo de la selección necesita propuesta.';
     }
     return {
         lines: [

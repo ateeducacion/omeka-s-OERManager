@@ -213,8 +213,8 @@ try {
     check('rea_proponente and rea_curador inherit from site_editor',
         $acl->inheritsRole('rea_proponente', 'site_editor', true) && $acl->inheritsRole('rea_curador', 'site_editor', true));
     check('the REA roles carry their labels in the user form',
-        'Curador REA' === ($acl->getRoleLabels()['rea_curador'] ?? null)
-        && 'Proponente REA' === ($acl->getRoleLabels()['rea_proponente'] ?? null));
+        'Curador de recursos educativos' === ($acl->getRoleLabels()['rea_curador'] ?? null)
+        && 'Proponente de recursos educativos' === ($acl->getRoleLabels()['rea_proponente'] ?? null));
 
     // A complete REA to copy (read only): integrity ok without the out-of-flow warning.
     $checker = $services->get(IntegrityChecker::class);

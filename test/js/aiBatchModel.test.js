@@ -20,7 +20,7 @@ test('previewModel enables launching only when something enters and no batch run
         notice: ''
     });
     assert.equal(previewModel({ ...base, enter: 0 }).canLaunch, false);
-    assert.equal(previewModel({ ...base, enter: 0 }).notice, 'Ningún REA de la selección necesita propuesta.');
+    assert.equal(previewModel({ ...base, enter: 0 }).notice, 'Ningún recurso educativo de la selección necesita propuesta.');
     assert.equal(previewModel({ ...base, running: true }).canLaunch, false);
     assert.equal(previewModel({ ...base, running: true }).notice, 'Ya hay un lote de IA en marcha. Espera a que termine.');
 });

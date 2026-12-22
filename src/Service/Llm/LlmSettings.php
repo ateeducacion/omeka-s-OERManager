@@ -63,6 +63,12 @@ final class LlmSettings
     public const REASONING_EFFORT = 'oermanager_llm_reasoning_effort';
     public const RERANK_MODEL = 'oermanager_llm_rerank_model';
     public const RERANK_REASONING_EFFORT = 'oermanager_llm_rerank_reasoning_effort';
+    /**
+     * ADR-0033: the REA's own courses and subjects start the AI's curricular
+     * search once the blind subject choice confirms them (blind fallback).
+     * Absent = on; '0' turns it off.
+     */
+    public const USE_EXISTING_ANCHOR = 'oermanager_ai_use_existing_anchor';
 
     public const DECISION_MAX_TEACHES = 'oermanager_llm_decision_max_teaches';
     public const DECISION_MAX_ASSESSES = 'oermanager_llm_decision_max_assesses';

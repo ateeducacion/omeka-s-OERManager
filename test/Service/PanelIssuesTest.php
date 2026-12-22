@@ -72,14 +72,14 @@ final class PanelIssuesTest extends TestCase
     {
         $panel = PanelIssues::build([
             self::issue('dead_link', 'lrmi:teaches', 'El valor de "lrmi:teaches" apunta a un recurso inexistente.', 'error'),
-            self::issue('missing_license', 'dcterms:license', 'El REA no tiene licencia asignada.'),
+            self::issue('missing_license', 'dcterms:license', 'El recurso educativo no tiene licencia asignada.'),
         ], self::LABELS);
 
         $this->assertSame(
             [['severity' => 'error', 'text' => 'El valor de «Saberes básicos» apunta a un recurso inexistente.']],
             $panel['tabs']['curriculum']
         );
-        $this->assertSame('El REA no tiene licencia asignada.', $panel['tabs']['governance'][0]['text']);
+        $this->assertSame('El recurso educativo no tiene licencia asignada.', $panel['tabs']['governance'][0]['text']);
         $this->assertSame(['error' => 1], $panel['counts']['curriculum']);
         $this->assertSame(['warning' => 1], $panel['counts']['governance']);
     }
@@ -87,7 +87,7 @@ final class PanelIssuesTest extends TestCase
     public function testErrorsComeFirstAndTheFirstTabIsTheFirstInTabOrder(): void
     {
         $panel = PanelIssues::build([
-            self::issue('missing_license', 'dcterms:license', 'El REA no tiene licencia asignada.'),
+            self::issue('missing_license', 'dcterms:license', 'El recurso educativo no tiene licencia asignada.'),
             self::missing('lrmi:teaches'),
             self::issue('dead_link', 'schema:about', 'El valor de "schema:about" apunta a un recurso inexistente.', 'error'),
         ], self::LABELS);
@@ -100,11 +100,11 @@ final class PanelIssuesTest extends TestCase
     public function testFlowIssuesGoToTheFlowBar(): void
     {
         $panel = PanelIssues::build([
-            self::issue('published_out_of_flow', 'curation:status', 'Publicado fuera del flujo: el REA es público sin el estado Publicado.'),
+            self::issue('published_out_of_flow', 'curation:status', 'Publicado fuera del flujo: el recurso educativo es público sin el estado Publicado.'),
         ], self::LABELS);
 
         $this->assertSame(
-            [['severity' => 'warning', 'text' => 'Publicado fuera del flujo: el REA es público sin el estado Publicado.']],
+            [['severity' => 'warning', 'text' => 'Publicado fuera del flujo: el recurso educativo es público sin el estado Publicado.']],
             $panel['flow']
         );
         $this->assertSame([], $panel['tabs']);
