@@ -623,6 +623,16 @@ class IndexControllerTest extends TestCase
         $this->assertSame([['id' => 70]], $this->data('searchTerms')['results']);
     }
 
+    /** TASK-086: with the chosen course subjects, only the axes they suggest. */
+    public function testBrowsingTheAxesOfACourseSubjectSuggests(): void
+    {
+        $search = $this->dependencies['curriculumSearch'];
+        $search->expects($this->never())->method('searchAxes');
+        $search->expects($this->once())->method('suggestAxes')->with([80, 81])->willReturn([['id' => 5]]);
+        $this->params->query = ['dimension' => 'dcterms:relation', 'browse' => '1', 'about' => ['80', '81', 'x']];
+        $this->assertSame([['id' => 5]], $this->data('searchTerms')['results']);
+    }
+
     public function testCurriculumTreeValidatesEachCourseSubjectAndMarksRetiredLinks(): void
     {
         $terms = $this->dependencies['curriculumTerms'];

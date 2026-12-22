@@ -15,6 +15,7 @@ import {
   TITLE_TERM, LICENCE_TERM, TEACHES_TERM, ASSESSES_TERM,
 } from './core/wizardModel.js';
 import { canAddAxis } from './core/axisLimit.js';
+import { pendingAxes, subjectsKey } from './core/axisSuggestions.js';
 
 const root = document.getElementById('oer-wizard');
 const configNode = document.getElementById('oer-wizard-config');
@@ -226,6 +227,9 @@ const loaders = {
   trees: (subjectIds) => list('trees:' + subjectIds.join(','), () =>
     getJson(urls.curriculumTree, { about: subjectIds }).then((data) => data.trees || [])),
   axes: () => list('axes', () => getJson(urls.searchTerms, { dimension: 'dcterms:relation', browse: 1 }).then(rows)),
+  // A failure here is silent: the suggestion is only a help and the whole list is below.
+  suggestedAxes: (subjectIds) => (subjectIds.length ? list('suggested:' + subjectsKey(subjectIds), () =>
+    getJson(urls.searchTerms, { dimension: 'dcterms:relation', browse: 1, about: subjectIds }).then(rows)) : []),
 };
 
 // ---- Navigation ------------------------------------------------------------
@@ -756,11 +760,32 @@ function subAxes() {
   const chips = h('div', { class: 'oer-wz-chips', 'aria-live': 'polite' });
   const listBox = h('div', { class: 'oer-wz-axes' });
   const limit = h('p', { class: 'oer-wz-help', role: 'status' });
+  const suggested = loaders.suggestedAxes(state.subject ? state.subject.ids : []);
+  const suggestions = h('div', { role: 'group', 'aria-label': t('Ejes sugeridos por la materia') });
+  // TASK-086: one button per axis the subject suggests; it is never ticked by itself.
+  const paintSuggestions = () => {
+    const pending = pendingAxes(suggested, state.axes.map((a) => a.id));
+    suggestions.hidden = !pending.length;
+    suggestions.className = pending.length ? 'oer-wz-suggest oer-wz-declared' : '';
+    suggestions.replaceChildren(...(pending.length ? [icon('bulb'),
+      h('div', { class: 'oer-wz-declared-body' }, h('p', {}, t(pending.length === 1
+        ? 'Por la materia elegida, este eje puede encajar:' : 'Por la materia elegida, estos ejes pueden encajar:'))),
+      ...pending.map((axis) => h('button', { type: 'button', class: 'oer-wz-btn', title: axis.description || null, onclick: () => {
+        toggle(axis, true);
+        const box = listBox.querySelector('input[data-axis="' + axis.id + '"]');
+        if (box) {
+          box.checked = true;
+          box.focus();
+        }
+        paintLimit();
+      } }, t('Marcar «%s»', axis.title)))] : []));
+  };
   const toggle = (axis, on) => {
     state.axes = on ? [...state.axes, { id: axis.id, title: axis.title }] : state.axes.filter((a) => a.id !== axis.id);
     changed();
     paintChips();
     paintLimit();
+    paintSuggestions();
     refreshCounts();
   };
   // TASK-086: with three axes marked, the others cannot be ticked until one is removed.
@@ -799,10 +824,12 @@ function subAxes() {
   };
   paintChips();
   paintList();
+  paintSuggestions();
   const searchId = nextId('wz-axis-q');
   return h('fieldset', { class: 'oer-wz-field', style: 'gap: 14px' },
     h('legend', {}, h('h3', {}, t('Ejes temáticos'), h('span', { class: 'oer-wz-optional', style: 'font-size: 15px' }, ' · ' + t('opcional')))),
     h('p', { class: 'oer-wz-help', style: 'font-size: 15px' }, t('Marca los ejes que trabaja tu recurso, tres como máximo. Puedes dejarlo en blanco.')),
+    suggestions,
     h('div', { class: 'oer-wz-search' },
       h('label', { for: searchId, class: 'oer-wz-visually-hidden' }, t('Buscar un eje temático')),
       icon('search'),

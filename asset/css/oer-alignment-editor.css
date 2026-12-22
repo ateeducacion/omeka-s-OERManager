@@ -85,6 +85,26 @@
 }
 
 /* The axis has its own heading; the selector's label would repeat it. */
+/* TASK-086: the axes the subject suggests, under the chosen ones. */
+.oer-ae-axis-suggest:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.oer-ae-axis-suggest p {
+    flex: 1 0 100%;
+    margin: 0;
+    font-size: 0.875em;
+}
+
+.oer-ae-axis-suggest .button {
+    height: auto;
+    white-space: normal;
+    text-align: left;
+}
+
 .oer-ae-axis .oer-recatalog-dim > label {
     position: absolute;
     width: 1px;

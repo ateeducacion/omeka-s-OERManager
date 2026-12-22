@@ -498,6 +498,11 @@ class IndexController extends AbstractActionController
         }
         // TASK-077: the wizard ticks thematic axes from the whole list (72 today).
         if ('dcterms:relation' === $dimension) {
+            // TASK-086: with course subjects, only the axes they suggest.
+            $about = CurModel::ids($context['about'] ?? null);
+            if ([] !== $about) {
+                return ['results' => $this->curriculumSearch->suggestAxes($about)];
+            }
             return ['results' => $this->curriculumSearch->searchAxes('', self::BROWSE_LIMIT)];
         }
         if (null === CurModel::scopeFor($dimension, $context)) {

@@ -6,6 +6,7 @@ use OERManager\Service\Curriculum\CurModel;
 use OERManager\Service\Curriculum\CurriculumTerms;
 use OERManager\Service\Curriculum\StageOrder;
 use Omeka\Api\Manager as ApiManager;
+use Omeka\Api\Representation\ItemRepresentation;
 use Omeka\Settings\Settings;
 
 /**
@@ -24,6 +25,12 @@ class CurriculumSearch
 
     /** Property que vincula un DefinedTerm con su DefinedTermSet (ejes). */
     public const IN_TERMSET_TERM = 'schema:inDefinedTermSet';
+
+    /** The subjects (`cur:Materia`) an axis groups, declared on the axis itself (ADR-0036). */
+    public const AXIS_SUBJECT_TERM = 'skos:relatedMatch';
+
+    /** Course subjects read for one suggestion, and axes compared with them. */
+    private const SUGGEST_LIMIT = 100;
 
     private const RESULT_LIMIT = 25;
 
@@ -109,7 +116,61 @@ class CurriculumSearch
         if ($setId <= 0) {
             return [];
         }
-        $query = [
+        $query = $this->axesQuery($setId, $limit);
+        $text = trim($text);
+        if ('' !== $text) {
+            $query['property'][] = ['property' => 'dcterms:title', 'type' => 'in', 'text' => $text];
+        }
+        $results = [];
+        foreach ($this->search($query) as $item) {
+            $results[] = $this->axisRow($item);
+        }
+        return $results;
+    }
+
+    /**
+     * TASK-086: the axes that group the subjects of these course subjects
+     * (`cur:MateriaCurso` → `cur:materia` ← AXIS_SUBJECT_TERM of the axis),
+     * compared by id, never by name (ADR-0036). A suggestion only: whoever
+     * catalogues chooses.
+     *
+     * @param list<int> $courseSubjectIds
+     * @return list<array{id:int,title:string,description:string,block:string,parentId:int,parentTitle:string}>
+     */
+    public function suggestAxes(array $courseSubjectIds): array
+    {
+        $setId = (int) $this->settings->get(self::AXIS_SETTING);
+        $ids = array_slice(self::normalizeContextIds($courseSubjectIds), 0, self::SUGGEST_LIMIT);
+        if ($setId <= 0 || [] === $ids) {
+            return [];
+        }
+        $subjects = [];
+        foreach ($this->search(['id' => $ids, 'page' => 1, 'per_page' => self::SUGGEST_LIMIT]) as $item) {
+            if (CurModel::MATERIA_CURSO === CurModel::classTerm($item)) {
+                foreach (CurModel::refs($item, CurModel::EDGE_MATERIA) as $subject) {
+                    $subjects[$subject['id']] = true;
+                }
+            }
+        }
+        if ([] === $subjects) {
+            return [];
+        }
+        $results = [];
+        foreach ($this->search($this->axesQuery($setId, self::SUGGEST_LIMIT)) as $axis) {
+            foreach (CurModel::refs($axis, self::AXIS_SUBJECT_TERM) as $subject) {
+                if (isset($subjects[$subject['id']])) {
+                    $results[] = $this->axisRow($axis);
+                    break;
+                }
+            }
+        }
+        return $results;
+    }
+
+    /** @return array<string,mixed> */
+    private function axesQuery(int $setId, int $limit): array
+    {
+        return [
             'property' => [[
                 'property' => self::IN_TERMSET_TERM,
                 'type' => 'res',
@@ -123,22 +184,19 @@ class CurriculumSearch
             'page' => 1,
             'per_page' => $limit,
         ];
-        $text = trim($text);
-        if ('' !== $text) {
-            $query['property'][] = ['property' => 'dcterms:title', 'type' => 'in', 'text' => $text];
-        }
-        $results = [];
-        foreach ($this->search($query) as $item) {
-            $results[] = [
-                'id' => (int) $item->id(),
-                'title' => (string) $item->displayTitle(),
-                'description' => $this->firstLiteral($item, 'dcterms:description'),
-                'block' => '',
-                'parentId' => 0,
-                'parentTitle' => '',
-            ];
-        }
-        return $results;
+    }
+
+    /** @return array{id:int,title:string,description:string,block:string,parentId:int,parentTitle:string} */
+    private function axisRow(ItemRepresentation $item): array
+    {
+        return [
+            'id' => (int) $item->id(),
+            'title' => (string) $item->displayTitle(),
+            'description' => $this->firstLiteral($item, 'dcterms:description'),
+            'block' => '',
+            'parentId' => 0,
+            'parentTitle' => '',
+        ];
     }
 
     /**

@@ -233,6 +233,40 @@ final class CurriculumSearchIntegrationTest extends TestCase
         $this->assertSame('', $result[1]['description']);
     }
 
+    /** TASK-086: the axes that declare the subject of the chosen course subjects, by id. */
+    public function testAxesAreSuggestedByTheSubjectTheyDeclare(): void
+    {
+        $this->settings->set(CurriculumSearch::AXIS_SETTING, 9);
+        $biology = $this->curItem(70, CurModel::MATERIA, 'Biología (Bachillerato)');
+        $music = $this->curItem(71, CurModel::MATERIA, 'Música (ESO)');
+        $courseSubjects = [
+            $this->curItem(80, CurModel::MATERIA_CURSO, 'Biología · 2º', ['cur:materia' => $this->link($biology)]),
+            // Not a course subject: its links say nothing.
+            $this->curItem(81, CurModel::CURSO, '2º', ['cur:materia' => $this->link($music)]),
+        ];
+        $axes = [
+            $this->item(5, 'Ciencias', [CurriculumSearch::AXIS_SUBJECT_TERM => [
+                ...$this->link($music), ...$this->link($biology),
+            ]]),
+            $this->item(6, 'Artes', [CurriculumSearch::AXIS_SUBJECT_TERM => $this->link($music)]),
+            $this->item(7, 'Sin materias'),
+        ];
+        $this->answer = static fn (array $query): array => isset($query['id']) ? $courseSubjects : $axes;
+
+        $this->assertSame([5], array_column($this->search->suggestAxes([80, 81]), 'id'));
+        $this->assertSame([80, 81], $this->queries[0]['id']);
+    }
+
+    public function testNothingIsSuggestedWithoutASubject(): void
+    {
+        $this->settings->set(CurriculumSearch::AXIS_SETTING, 9);
+        $this->assertSame([], $this->search->suggestAxes([]));
+        $this->assertSame([], $this->queries);
+        // An unknown course subject: the axes are not even read.
+        $this->assertSame([], $this->search->suggestAxes([999]));
+        $this->assertCount(1, $this->queries);
+    }
+
     /** ADR-0022 §5: subject families are the cur:Materia of the stage, with their courses. */
     public function testFamiliesAreTheMateriasOfTheStageWithTheirCourses(): void
     {

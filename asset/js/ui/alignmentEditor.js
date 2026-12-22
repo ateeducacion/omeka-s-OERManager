@@ -11,7 +11,8 @@ import {
 } from '../core/selectorModel.js';
 import { valuesFor } from '../core/anchorData.js';
 import { normalizeSuggestions, suggestionRows } from '../core/aiSuggestions.js';
-import { buildDimensionSelector, chipIdsByTerm, disableApply, CHIPS_CHANGED } from './termPicker.js';
+import { pendingAxes, subjectsKey } from '../core/axisSuggestions.js';
+import { addChip, buildDimensionSelector, chipIdsByTerm, disableApply, CHIPS_CHANGED } from './termPicker.js';
 
 /**
  * The curricular alignment editor (TASK-065 part B, spec B8; look: ADR-0024).
@@ -299,7 +300,8 @@ export function buildAlignmentEditor(config, $panel, recatalog) {
         retired: new Map(), filters: {}, focus: null,
         // TASK-090 part 2b: the selector's navigation (never written, ADR-0022).
         stage: null, course: null, lists: {}, subjectFilter: '', started: false,
-        axisInitial: valuesFor(recatalog, RELATION).map((one) => String(one.id))
+        axisInitial: valuesFor(recatalog, RELATION).map((one) => String(one.id)),
+        axisSuggestions: {}
     });
 
     const $editor = $('<div>').addClass('oer-align-editor');
@@ -325,7 +327,8 @@ export function buildAlignmentEditor(config, $panel, recatalog) {
         .append($('<section>').addClass('oer-ae-axis')
             .append($('<h5>').addClass('oer-ae-label').text(t(TERM_LABELS[RELATION])))
             .append($('<div>').addClass('oer-recatalog-dims')
-                .append(buildDimensionSelector(RELATION, t(TERM_LABELS[RELATION]), valuesFor(recatalog, RELATION), false))));
+                .append(buildDimensionSelector(RELATION, t(TERM_LABELS[RELATION]), valuesFor(recatalog, RELATION), false)))
+            .append($('<div>').addClass('oer-ae-axis-suggest').prop('hidden', true)));
     const filterId = domId($panel, ['subject', 'filter']);
     $editor.append($('<div>').addClass('oer-ae-body oer-ae-selector')
         .append($('<div>').addClass('oer-ae-bars')
@@ -694,7 +697,35 @@ function renderDetail($panel, layout) {
     $detail.append($tabs, $panelBody);
 }
 
+/**
+ * TASK-086 (ADR-0036): the axes the chosen subjects suggest, one button each.
+ * The curator adds them or not; a failed request shows nothing, because the
+ * search above still offers every axis.
+ */
+function renderAxisSuggestions($panel) {
+    const view = ui($panel);
+    const ids = editorState($panel).values[SUBJECT].map((one) => String(one.id));
+    const key = subjectsKey(ids);
+    if (key && !(key in view.axisSuggestions)) {
+        view.axisSuggestions[key] = null;
+        $.getJSON(view.config.searchTermsUrl, { dimension: RELATION, browse: 1, about: ids }).done((response) => {
+            view.axisSuggestions[key] = (response && response.results) || [];
+            renderAxisSuggestions($panel);
+        });
+    }
+    const pending = pendingAxes(view.axisSuggestions[key], chipIdsByTerm($panel)[RELATION] || []);
+    const $box = $panel.find('.oer-ae-axis-suggest').prop('hidden', 0 === pending.length).empty();
+    if (pending.length) {
+        $box.append($('<p>').text(t('Sugeridos por la materia:')));
+        pending.forEach((axis) => $box.append(button('button oer-ae-axis-add', '+ ' + axis.title, {
+            'data-id': axis.id, 'data-title': axis.title, 'aria-label': t('Añadir eje') + ' ' + axis.title,
+            title: axis.description || null
+        })));
+    }
+}
+
 function renderChrome($panel) {
+    renderAxisSuggestions($panel);
     const state = editorState($panel);
     const curricular = changeCounts(state);
     const axis = setDelta(ui($panel).axisInitial, chipIdsByTerm($panel)[RELATION] || []);
@@ -969,6 +1000,17 @@ export function initAlignmentEditor(config) {
 
     $(document).on('click', '.oer-align-editor .oer-ae-back', function () {
         showEdit(panelOf(this));
+    });
+
+    $(document).on('click', '.oer-align-editor .oer-ae-axis-add', function () {
+        const $button = $(this);
+        const $panel = panelOf(this);
+        const $dim = $panel.find(`.oer-recatalog-dim[data-term="${RELATION}"]`);
+        const title = $button.attr('data-title');
+        if (addChip($dim, $button.attr('data-id'), title)) {
+            announce($panel, t('Añadido:') + ' ' + title);
+            $dim.find('.oer-term-search').trigger('focus');
+        }
     });
 
     // The axis chips change the pending count as well (final review B8, I3).

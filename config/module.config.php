@@ -1030,6 +1030,9 @@ return [
         'Materia', // @translate
         'Eje temático', // @translate
         'Un recurso lleva como máximo tres ejes temáticos. Quita uno para añadir otro.', // @translate
+        'Sugeridos por la materia:', // @translate
+        'Añadir eje', // @translate
+        'Añadido:', // @translate
         'Licencia', // @translate
         'Autoría', // @translate
         'Editor', // @translate
