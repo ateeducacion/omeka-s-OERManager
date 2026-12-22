@@ -256,9 +256,24 @@ class ModuleRuntimeTest extends TestCase
                 return $this->fieldset;
             }
         };
-        $this->module([])->addBrowseConfigElements((new Event())->setTarget($form));
+        // Omeka's browse-defaults-form.js parses the element value as JSON on
+        // load, so the element needs the current config, as core's own have.
+        $browse = new class {
+            public array $calls = [];
+            public function getBrowseConfig(string $context, string $resourceType, ?int $userId = null): array
+            {
+                $this->calls[] = [$context, $resourceType, $userId];
+                return ['sort_by' => 'modified', 'sort_order' => 'desc'];
+            }
+        };
+        $this->module(['Omeka\Browse' => $browse])->addBrowseConfigElements((new Event())->setTarget($form));
         $this->assertCount(2, $fieldset->elements);
         $this->assertSame(7, $fieldset->elements['columns_admin_oer_items']['options']['columns_user_id']);
+        $this->assertSame(
+            '{"sort_by":"modified","sort_order":"desc"}',
+            $fieldset->elements['browse_defaults_admin_oer_items']['attributes']['value'] ?? null
+        );
+        $this->assertSame([['admin', 'oer_items', 7]], $browse->calls);
     }
 
     public function testSaveListenerOnlyLogsLearningResourceIssues(): void
