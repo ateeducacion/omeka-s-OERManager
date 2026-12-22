@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-22)**, pending the owner's decision. TASK-083. It develops ADR-0027 Q4. No code yet.
+**Aceptado (2026-12-22)**, by the owner. TASK-083. It develops ADR-0027 Q4.
 
 ## Contexto
 
@@ -18,7 +18,7 @@ never blocks publication. It left to TASK-083 how it is recorded. Facts that bou
 - `schema:accessibilitySummary` is installed and unused on the development instance (2026-12-22). schema.org
   defines it as a readable summary of accessibility features or shortcomings.
 
-## Propuesta
+## Decisión
 
 1. **One private value of `schema:accessibilitySummary` on the REA** with the curator's text: what fails and
    where («El vídeo no tiene subtítulos»). Private: the curator and the proposer read it, the public site does
@@ -44,7 +44,10 @@ never blocks publication. It left to TASK-083 how it is recorded. Facts that bou
 - **A CustomVocab of accessibility problems.** Lets problems be counted by kind, at the cost of another list to
   agree and maintain. It can come later without migrating anything: a term can be added beside the text.
 
-## Decisiones que se piden al propietario
+## Respuestas del propietario (2026-12-22)
+
+The three questions as they were asked, with the answers: **1, private; 2, free text for now; 3, yes, the
+integrity column counts it.**
 
 1. **Is the warning private** (recommended), or does the public site show it? Publishing it tells the people it
    affects; it also exposes the proposer, and the text is written for internal use.
@@ -52,7 +55,7 @@ never blocks publication. It left to TASK-083 how it is recorded. Facts that bou
 3. **Does the integrity column count it** (recommended)? The REA then shows a warning until it is solved. The
    alternative is a mark of its own, which costs a new column or filter.
 
-## Consecuencias si se acepta
+## Consecuencias
 
 - To check when implementing: that a proposer cannot remove the warning by editing their REA in Omeka's native
   form, as `ReaWriteGuard` already ensures for the status.
