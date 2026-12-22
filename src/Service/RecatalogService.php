@@ -99,7 +99,8 @@ class RecatalogService
      * @param array<string,array<int,string>> $justifications term => {itemId => texto}
      *   justificación IA por saber/criterio (TASK-023); se anota como dcterms:description
      * @param string|null $undoOf `dcterms:modified` del evento que esta escritura revierte
-     * @param bool $axesOverLimit only for the migration of the axes vocabulary (AxisMigration)
+     * @param bool $migration only for the migration of the axes vocabulary (AxisMigration), where nobody
+     *        looks at each REA: the limit of axes does not hold and the property's text values stay
      * @return array{updated:bool,properties:string[],unchanged?:bool,event?:array<string,string>}
      */
     public function apply(
@@ -108,7 +109,7 @@ class RecatalogService
         string $contributor,
         array $justifications = [],
         ?string $undoOf = null,
-        bool $axesOverLimit = false
+        bool $migration = false
     ): array {
         // Con precisión de segundo, dos escrituras seguidas (un doble clic en
         // «Deshacer») comparten sello y `lastEvent()` tendría que desempatar por
@@ -147,7 +148,7 @@ class RecatalogService
             $addedIds = array_values(array_diff($ids, $current['ids']));
             // A REA already over the limit may lose axes, and an undo restores what
             // there was; only adding one above the limit is refused.
-            $limited = 'dcterms:relation' === $term && null === $undoOf && !$axesOverLimit;
+            $limited = 'dcterms:relation' === $term && null === $undoOf && !$migration;
             if ($limited && $addedIds && count($ids) > self::MAX_AXES) {
                 throw new \RuntimeException(sprintf(
                     'Un recurso lleva como máximo %d ejes temáticos. Quita alguno antes de añadir otro.',
@@ -174,6 +175,10 @@ class RecatalogService
                     $term,
                     $justifications[$term] ?? []
                 );
+            }
+            $texts = $migration ? $this->textValues($item, $term) : [];
+            if ($texts) {
+                $data[$term] = [...($data[$term] ?? []), ...$texts];
             }
         }
         if (!$clear) {
@@ -463,6 +468,23 @@ class RecatalogService
             ];
         }
         return $values;
+    }
+
+    /**
+     * The values of a link property that are not links, ready to be written back.
+     *
+     * @return list<array<string,mixed>>
+     */
+    private function textValues(ItemRepresentation $item, string $term): array
+    {
+        $texts = [];
+        foreach ($item->value($term, ['all' => true, 'default' => []]) as $value) {
+            if (!str_starts_with((string) $value->type(), 'resource')) {
+                // Through JSON: the annotations of a value come as objects.
+                $texts[] = json_decode((string) json_encode($value, JSON_THROW_ON_ERROR), true);
+            }
+        }
+        return $texts;
     }
 
     /**

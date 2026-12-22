@@ -11,6 +11,8 @@ use OERManager\Service\RecatalogService;
  * to another. Every write goes through RecatalogService, so each REA keeps its
  * curation event (ADR-0015).
  *
+ * Text values of the property are not axes and stay as they were.
+ *
  * The panel's undo cannot bring the previous axes back by itself: once the
  * setting points to the new set they are no longer valid targets, and undo
  * drops those. `revert()` restores them from the report of the run, after the
@@ -139,7 +141,7 @@ class AxisMigration
                 } elseif ($write) {
                     $event = (string) ($row['event'] ?? '');
                     $event = '' !== $event ? $event : (string) ($this->recatalog->lastEvent($id)['when'] ?? '');
-                    $this->recatalog->apply($id, [self::TERM => $before], $contributor, [], $event);
+                    $this->recatalog->apply($id, [self::TERM => $before], $contributor, [], $event, true);
                     $result['outcome'] = 'reverted';
                 }
             } catch (\Exception $e) {
