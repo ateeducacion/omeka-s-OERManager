@@ -154,6 +154,25 @@ final class ImportLotCommandTest extends TestCase
         $this->assertSame('skipped', $outcome($kept . '-2.json'));
     }
 
+    public function testAnEarlierResultThatCannotBeKeptIsNotOverwritten(): void
+    {
+        if (function_exists('posix_geteuid') && 0 === posix_geteuid()) {
+            $this->markTestSkipped('root ignores directory permissions');
+        }
+        $file = $this->lotFile();
+        file_put_contents($this->dir . '/resultado.json', 'earlier');
+        chmod($this->dir, 0555);
+        try {
+            $this->cli()->run(new ImportLotCommand(), self::input($file));
+            $this->fail('expected a refusal');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('not overwritten', $e->getMessage());
+        } finally {
+            chmod($this->dir, 0755);
+        }
+        $this->assertSame('earlier', file_get_contents($this->dir . '/resultado.json'));
+    }
+
     public function testADryRunReplacesTheEarlierDryRun(): void
     {
         $file = $this->lotFile();
