@@ -120,12 +120,16 @@
 /* TASK-088: the responsible declaration, a longer text that scrolls inside the panel. */
 #page-actions .oer-workflow-declaration {
     width: 34em;
-    max-height: calc(100vh - 12em);
+    max-height: calc(100vh - 8em);
     overflow-y: auto;
 }
 
 .oer-workflow-declaration-text p {
     margin: 0 0 6px;
+}
+
+.oer-workflow-declaration-text li + li {
+    margin-top: 4px;
 }
 
 .oer-workflow-declaration-text ol {
