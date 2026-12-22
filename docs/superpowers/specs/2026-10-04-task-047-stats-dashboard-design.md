@@ -236,3 +236,28 @@ unfolding each stage (the folded stage keeps its name and total), and the layout
 revision reads a user setting and assembles the layout URL, and the CLI harness had no user-settings target nor
 router. The harness now sets the first user as target (read only) and the HTTP router: 29 OK, 0 FAIL on 71 REA
 (126 × 18 heatmap, 187 gaps, all in 2026). The logged-in admin check is still pending.
+
+## Addendum 2026-12-22 — scale measured, no cache (TASK-052)
+
+Measured on a disposable copy of the development catalogue filled by `test/container/stats-scale-fixture.sql`
+to the size of production (86 524 items, 818 sites), as a `rea_curador` with permission on the REA and
+curriculum sites only, so IsolatedSites is included. `test/container/stats-scale-bench.php`, PHP 8.4, no
+opcache, database on the same machine. The time is `StatsReport`, without the page's HTML.
+
+| Case | Time | SQL | Peak memory |
+|---|---|---|---|
+| Page, 3 000 REA | 1.8–2.1 s | 6 870 | 136 MB |
+| Coverage or dimension CSV, 3 000 REA | 1.2 s | 3 865 | 114 MB |
+| Completeness CSV, 3 000 REA | 1.7 s | 6 474 | 132 MB |
+| Page, 10 000 REA (`STATS_CAP`) | 7.0–7.5 s | 20 912 | 351 MB |
+
+- **Decision: no cache and no direct aggregate query.** Two seconds and a quarter of the 512 MB limit are
+  acceptable for a page read now and then, and a cache would need invalidation on every write path.
+- **Where the SQL goes:** one query per REA for its values (3 252 with the linked terms), one per REA for its
+  media (2 997, the `missing_downloadable` rule of ADR-0028) and 522 for linked terms. A global administrator
+  costs the same number of queries.
+- **Not covered: the database's network latency.** With about 6 900 round trips, each millisecond adds about
+  7 s (arithmetic, not measured). Time the page in the TASK-071 rehearsal.
+- **Remedy if that is slow, or as the catalogue nears 10 000 REA:** load the values and the media of each page
+  of 500 with one query each in `CatalogSnapshot::walk()`. That would save about 6 000 of the 6 870 queries.
+  A cache comes after that, not before.
