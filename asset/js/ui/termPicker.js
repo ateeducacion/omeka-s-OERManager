@@ -9,6 +9,9 @@
  * como modificada es este widget, y el panel solo lo consume.
  */
 
+import { RELATION } from '../core/alignmentTree.js';
+import { canAddAxis } from '../core/axisLimit.js';
+
 /**
  * Fired (jQuery) on a dimension whenever its chips change. Since TASK-065
  * part B only the chip selectors left (Etapa, Eje temático) have chips; the
@@ -158,9 +161,17 @@ function showDrop($container, results, existingIds) {
     $container.addClass('chosen-container-active chosen-with-drop');
 }
 
+function axesFull($dim) {
+    return RELATION === $dim.attr('data-term') && !canAddAxis($dim.find('.chosen-choices .search-choice').length);
+}
+
 /** Añade un chip si no estaba ya. Devuelve si lo añadió. */
 export function addChip($dim, id, title, justification) {
     if ($dim.find(`.chosen-choices .search-choice[data-id="${id}"]`).length) {
+        return false;
+    }
+    // TASK-086: three axes at most; the server checks again.
+    if (axesFull($dim)) {
         return false;
     }
     const $choice = buildSearchChoice(id, title, justification);
@@ -220,6 +231,11 @@ export function initTermPicker(config) {
         const $result = $(this);
         const $dim = $result.closest('.oer-recatalog-dim');
         const $container = $result.closest('.chosen-container');
+        if (axesFull($dim)) {
+            $container.find('.chosen-results').empty().append($('<li>').addClass('no-results').attr('role', 'status')
+                .text(Omeka.jsTranslate('Un recurso lleva como máximo tres ejes temáticos. Quita uno para añadir otro.')));
+            return;
+        }
         addChip($dim, $result.data('id'), $result.attr('data-title'));
         $container.find('.oer-term-search').val('').trigger('focus');
         $container.find('.chosen-results').empty();

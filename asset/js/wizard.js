@@ -14,6 +14,7 @@ import {
   declaredGroups, applyDeclared, anchoringEmpty,
   TITLE_TERM, LICENCE_TERM, TEACHES_TERM, ASSESSES_TERM,
 } from './core/wizardModel.js';
+import { canAddAxis } from './core/axisLimit.js';
 
 const root = document.getElementById('oer-wizard');
 const configNode = document.getElementById('oer-wizard-config');
@@ -752,11 +753,19 @@ function subAxes() {
   // an alphabetical checklist. No invented categories: the data has none.
   const chips = h('div', { class: 'oer-wz-chips', 'aria-live': 'polite' });
   const listBox = h('div', { class: 'oer-wz-axes' });
+  const limit = h('p', { class: 'oer-wz-help', role: 'status' });
   const toggle = (axis, on) => {
     state.axes = on ? [...state.axes, { id: axis.id, title: axis.title }] : state.axes.filter((a) => a.id !== axis.id);
     changed();
     paintChips();
+    paintLimit();
     refreshCounts();
+  };
+  // TASK-086: with three axes marked, the others cannot be ticked until one is removed.
+  const paintLimit = () => {
+    const open = canAddAxis(state.axes.length);
+    listBox.querySelectorAll('input[data-axis]').forEach((box) => { box.disabled = !open && !box.checked; });
+    limit.textContent = open ? '' : t('Ya has marcado tres. Quita uno para elegir otro.');
   };
   const paintChips = () => {
     chips.replaceChildren(...(state.axes.length
@@ -769,6 +778,7 @@ function subAxes() {
             if (box) {
               box.checked = false;
             }
+            paintLimit();
           } }, '✕')))]
       : []));
   };
@@ -783,19 +793,20 @@ function subAxes() {
           h('span', { class: 'oer-wz-choice-text' }, h('span', {}, axis.title),
             axis.description ? h('span', { class: 'oer-wz-check-desc' }, axis.description) : null)))))
       : [h('p', { class: 'oer-wz-help' }, t('Nada coincide con «%s». Prueba con otra palabra.', ui.axisQ))]));
+    paintLimit();
   };
   paintChips();
   paintList();
   const searchId = nextId('wz-axis-q');
   return h('fieldset', { class: 'oer-wz-field', style: 'gap: 14px' },
     h('legend', {}, h('h3', {}, t('Ejes temáticos'), h('span', { class: 'oer-wz-optional', style: 'font-size: 15px' }, ' · ' + t('opcional')))),
-    h('p', { class: 'oer-wz-help', style: 'font-size: 15px' }, t('Marca los ejes que trabaja tu recurso. Puedes dejarlo en blanco.')),
+    h('p', { class: 'oer-wz-help', style: 'font-size: 15px' }, t('Marca los ejes que trabaja tu recurso, tres como máximo. Puedes dejarlo en blanco.')),
     h('div', { class: 'oer-wz-search' },
       h('label', { for: searchId, class: 'oer-wz-visually-hidden' }, t('Buscar un eje temático')),
       icon('search'),
       h('input', { id: searchId, class: 'oer-wz-input', type: 'search', placeholder: t('Buscar, por ejemplo: sostenibilidad'), value: ui.axisQ,
         oninput: (e) => { ui.axisQ = e.target.value; paintList(); } })),
-    chips, listBox);
+    chips, limit, listBox);
 }
 
 /** TASK-080: the first file of the list that declares an anchoring. */
