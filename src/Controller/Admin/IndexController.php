@@ -45,6 +45,7 @@ use OERManager\Service\Workflow\ReaState;
 use OERManager\Service\Workflow\ReaStateReader;
 use OERManager\Service\Workflow\ReaWritePolicy;
 use OERManager\Service\Workflow\RecatalogRule;
+use OERManager\Service\Workflow\ResponsibleDeclaration;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
@@ -1520,6 +1521,8 @@ class IndexController extends AbstractActionController
             'ok' => 'Recurso educativo propuesto para revisión.', // @translate
             'invalid' => 'No se pudo proponer el recurso educativo: su estado actual no lo permite.', // @translate
             'denied' => 'No tienes permiso para proponer este recurso educativo.', // @translate
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+            ResponsibleDeclaration::ERROR => 'Para proponer el recurso educativo, lee y acepta la declaración responsable.', // @translate
         ],
         'reject' => [
             'ok' => 'Propuesta rechazada.', // @translate
@@ -1576,7 +1579,12 @@ class IndexController extends AbstractActionController
                 if (!$item->userIsAllowed('update')) {
                     return ['updated' => false, 'error' => ReaWritePolicy::NOT_OWNER];
                 }
-                return $this->workflowService->propose($item, $who);
+                // TASK-088: the version of the declaration the person accepted.
+                $declaration = $this->params()->fromPost('declaration');
+                if (!ResponsibleDeclaration::accepts($declaration)) {
+                    return ['updated' => false, 'error' => ResponsibleDeclaration::ERROR];
+                }
+                return $this->workflowService->propose($item, $who, $declaration);
             }
         );
     }
@@ -1880,6 +1888,7 @@ class IndexController extends AbstractActionController
                 ReaWritePolicy::message(ReaWritePolicy::NOT_OWNER)
             );
         }
+        $refusal = $messages[$result['error'] ?? ''] ?? $messages['invalid'];
         if ($ajax) {
             if ($ok) {
                 // TASK-070: «Cola (N)» follows what really happened. It drops
@@ -1891,12 +1900,12 @@ class IndexController extends AbstractActionController
                 $result['leftQueue'] = $wasQueued && null !== $after && !$isQueued;
                 $result['enteredQueue'] = !$wasQueued && $isQueued;
             }
-            return new JsonModel($result + ['message' => $ok ? $messages['ok'] : $messages['invalid']]);
+            return new JsonModel($result + ['message' => $ok ? $messages['ok'] : $refusal]);
         }
         if ($ok) {
             $this->messenger()->addSuccess($messages['ok']);
         } else {
-            $this->messenger()->addError($messages['invalid']);
+            $this->messenger()->addError($refusal);
         }
         return $this->redirectToItem($id);
     }

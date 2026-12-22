@@ -328,11 +328,14 @@ try {
     $cCsrf = $c->csrf('/admin/oer-manager/drawer-details?id=' . $r1);
     check('CSRF tokens read from the pages', '' !== $pCsrf && '' !== $cCsrf);
     $seCsrf = $pCsrf; // a token of another session must not work either
-    $r = $browsers['site_editor']->post('propose', ['id' => $r1, 'csrf' => $seCsrf]);
+    $r = $browsers['site_editor']->post('propose', ['id' => $r1, 'csrf' => $seCsrf,
+        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     check('site_editor cannot propose (denied)', $denied === ($r['http'] ?? 0), json_encode($r));
-    $r = $browsers['editor']->post('propose', ['id' => $r1, 'csrf' => $seCsrf]);
+    $r = $browsers['editor']->post('propose', ['id' => $r1, 'csrf' => $seCsrf,
+        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     check('editor cannot propose (denied)', $denied === ($r['http'] ?? 0), json_encode($r));
-    $r = $p->post('propose', ['id' => $r1, 'csrf' => $pCsrf]);
+    $r = $p->post('propose', ['id' => $r1, 'csrf' => $pCsrf,
+        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     check('proposer proposes R1', true === ($r['updated'] ?? null) && 'Propuesto' === ($r['status'] ?? null), json_encode($r));
     $r = $p->post('reject-proposal', ['id' => $r1, 'csrf' => $pCsrf, 'reason' => 'x']);
     check('proposer cannot reject (denied)', $denied === ($r['http'] ?? 0), json_encode($r));
@@ -346,7 +349,8 @@ try {
     check('«Mis propuestas» lists R1 with its reason',
         str_contains($mine, TAG . ' R1') && str_contains($mine, 'Falta revisar la licencia ' . $suffix));
     check('«Mis propuestas» lists only the proposer\'s REA', !str_contains($mine, (string) $source?->displayTitle()));
-    $r = $p->post('propose', ['id' => $r1, 'csrf' => $pCsrf]);
+    $r = $p->post('propose', ['id' => $r1, 'csrf' => $pCsrf,
+        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     check('proposer proposes R1 again', 'Propuesto' === ($r['status'] ?? null), json_encode($r));
     $item = $read($r1);
     check('re-proposing cleared the old reason', null === $item->value('curation:note'));
@@ -436,7 +440,8 @@ try {
 
     $r5 = $make($fix($copy('R5 motivos del vocabulario', false, $reaSiteId, false)));
     $p5Csrf = $p->csrf('/admin/item/' . $r5);
-    $r = $p->post('propose', ['id' => $r5, 'csrf' => $p5Csrf]);
+    $r = $p->post('propose', ['id' => $r5, 'csrf' => $p5Csrf,
+        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     check('proposer proposes R5', 'Propuesto' === ($r['status'] ?? null), json_encode($r));
 
     [, $drawer] = $c->request('GET', '/admin/oer-manager/drawer-details?id=' . $r5);

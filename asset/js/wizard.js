@@ -118,6 +118,8 @@ const ui = {
   duplicates: null, focus: true,
   // TASK-080: the anchoring each uploaded `.elpx` declares, by resource key (never saved).
   declared: {},
+  // TASK-088: accepted anew each time the page opens, never kept in the browser's draft.
+  accepted: false,
 };
 
 const storage = {
@@ -941,7 +943,26 @@ function stepReview() {
     section(t('Datos'), [h('dl', {}, fields.flatMap((field) => [h('dt', {}, field.label), h('dd', {}, valueText(field.term))]))], 2),
     section(t('Curso y materia'), [h('p', { style: 'font-weight: 600; color: var(--wz-ink)' }, summary(state)),
       picked.length ? h('ul', {}, picked.map((p) => h('li', {}, p.code ? h('span', { class: 'oer-wz-code' }, p.code) : null, h('span', {}, p.title)))) : null], 3)));
+  parts.push(declarationBlock());
   return parts;
+}
+
+/** TASK-088: the text comes from the server and is recorded as shown, so it is not translated. */
+function declarationBlock() {
+  const { intro, points, closing } = cfg.declaration;
+  return h('section', { class: 'oer-wz-field' },
+    h('h3', {}, t('Declaración responsable')),
+    h('div', { lang: 'es' }, h('p', {}, intro), h('ol', {}, points.map((point) => h('li', {}, point))), h('p', {}, closing)),
+    h('label', { class: 'oer-wz-check' },
+      h('input', { type: 'checkbox', checked: ui.accepted, onchange: (e) => { ui.accepted = e.target.checked; paintPropose(); } }),
+      h('span', { class: 'oer-wz-choice-text' }, t('He leído la declaración y la acepto.'))));
+}
+
+/** Enables «Guardar y proponer» in place: a full render would lose the focus of the check box. */
+function paintPropose() {
+  const blocked = missing(state, cfg.requiredTerms).length > 0 || !ui.accepted;
+  root.querySelectorAll('[data-wz-propose]').forEach((button) => { button.disabled = ui.busy || blocked; });
+  root.querySelectorAll('[data-wz-accept-help]').forEach((help) => { help.hidden = ui.accepted; });
 }
 
 // ---- Saving ----------------------------------------------------------------
@@ -956,7 +977,7 @@ async function save(propose) {
   ui.error = null;
   render();
   const form = new FormData();
-  form.append('state', JSON.stringify(savePayload(state, propose)));
+  form.append('state', JSON.stringify(savePayload(state, propose, ui.accepted ? cfg.declaration.version : '')));
   let result;
   try {
     result = await postForm(urls.save, form);
@@ -1066,14 +1087,17 @@ function navigation() {
   if (ui.step < 4) {
     end.push(nextButton());
   } else {
-    end.push(h('button', { type: 'button', class: 'oer-wz-btn is-primary', disabled: ui.busy || codes.length > 0,
-      'aria-describedby': codes.length ? helpId : null, onclick: () => save(true) }, t('Guardar y proponer')));
+    end.push(h('button', { type: 'button', class: 'oer-wz-btn is-primary', disabled: ui.busy || codes.length > 0 || !ui.accepted,
+      'data-wz-propose': '', 'aria-describedby': codes.length ? helpId : null, onclick: () => save(true) }, t('Guardar y proponer')));
   }
   const nav = [h('div', { class: 'oer-wz-nav' },
     h('div', {}, canGoBack() ? backButton() : null),
     h('div', { class: 'oer-wz-nav-end' }, ui.busy ? h('span', { class: 'oer-wz-busy', role: 'status' }, t('Guardando…')) : null, ...end))];
   if (ui.step === 4 && codes.length) {
     nav.push(h('p', { id: helpId, class: 'oer-wz-help oer-wz-nav-help' }, t('Completa lo que falta para poder proponerlo. El borrador solo necesita el título.')));
+  } else if (ui.step === 4) {
+    nav.push(h('p', { class: 'oer-wz-help oer-wz-nav-help', 'data-wz-accept-help': '', hidden: ui.accepted },
+      t('Para proponerlo, lee y acepta la declaración responsable.')));
   }
   return nav;
 }

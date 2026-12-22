@@ -11,6 +11,7 @@ use OERManager\Service\ReaTemplateFields;
 use OERManager\Service\RecatalogService;
 use OERManager\Service\Wizard\ReaWizardSave;
 use OERManager\Service\Wizard\WizardUploadStore;
+use OERManager\Service\Workflow\ResponsibleDeclaration;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Test\Support\RepresentationFactory;
 use Omeka\Api\Exception\ValidationException;
@@ -149,6 +150,7 @@ final class ReaWizardSaveTest extends TestCase
             'resources' => [['key' => 'r1', 'kind' => 'upload', 'token' => $this->token()]],
             'alignment' => ['lrmi:educationalLevel' => [11], 'schema:about' => [21], 'lrmi:teaches' => [31]],
             'propose' => false,
+            'declaration' => ResponsibleDeclaration::VERSION,
         ];
     }
 
@@ -329,6 +331,25 @@ final class ReaWizardSaveTest extends TestCase
         $result = $this->save()->save($state, self::schema(), null, 7, 'Ana P');
         $this->assertSame(['ok' => false, 'id' => 100, 'error' => 'incomplete', 'missing' => ['subject'],
             'created' => [['key' => 'r1', 'id' => 204]]], $result);
+        foreach ($this->commits as [, , $data]) {
+            $this->assertArrayNotHasKey('curation:status', $data);
+        }
+    }
+
+    /** TASK-088: without the current text accepted the REA stays a draft. */
+    public function testProposingNeedsTheCurrentDeclaration(): void
+    {
+        $this->governance->method('apply')->willReturn(['updated' => true]);
+        $this->recatalog->method('apply')->willReturn(['updated' => true]);
+        $item = $this->item(100, 'Fracciones');
+        $item->method('media')->willReturn([$this->createMock(MediaRepresentation::class)]);
+        $this->created = $item;
+        foreach (['', 'an-older-text', ['x']] as $declaration) {
+            $state = $this->state(['propose' => true, 'declaration' => $declaration]);
+            $result = $this->save()->save($state, self::schema(), null, 7, 'Ana P');
+            $this->assertSame('declaration_required', $result['error']);
+            $this->assertSame(100, $result['id']);
+        }
         foreach ($this->commits as [, , $data]) {
             $this->assertArrayNotHasKey('curation:status', $data);
         }

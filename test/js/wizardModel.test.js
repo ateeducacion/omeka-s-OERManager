@@ -73,7 +73,7 @@ test('the save payload carries values, the resources in order and every anchorin
   const s = complete();
   s.id = 100;
   s.axes = [{ id: 70, title: 'x' }];
-  assert.deepEqual(savePayload(s, true), {
+  assert.deepEqual(savePayload(s, true, 'v1'), {
     id: 100,
     values: s.values,
     resources: [{ key: 'r1', kind: 'upload', token: 'a'.repeat(32) }],
@@ -82,6 +82,7 @@ test('the save payload carries values, the resources in order and every anchorin
       'lrmi:assesses': [41], 'dcterms:relation': [70],
     },
     propose: true,
+    declaration: 'v1',
   });
   const many = complete();
   many.resources = [

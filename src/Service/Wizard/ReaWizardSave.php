@@ -10,6 +10,7 @@ use OERManager\Service\GovernanceSettings;
 use OERManager\Service\ReaSite;
 use OERManager\Service\ReaTemplateFields;
 use OERManager\Service\RecatalogService;
+use OERManager\Service\Workflow\ResponsibleDeclaration;
 use OERManager\Service\Workflow\WorkflowService;
 use Omeka\Api\Exception\ValidationException;
 use Omeka\Api\Manager as ApiManager;
@@ -73,7 +74,8 @@ class ReaWizardSave
      * @param array<string,mixed> $state `values` (term => strings), `resources`
      *   (in order, each with a `key`: `{kind:upload,token}` or `{kind:media,id}`,
      *   a media the REA already has; a `{kind:url}` is refused, ADR-0025 addendum 2),
-     *   `alignment` (term => ids), `propose` (bool)
+     *   `alignment` (term => ids), `propose` (bool), `declaration` (the version of the
+     *   responsible declaration the person accepted, needed to propose, TASK-088)
      * @param array{data:list<array<string,mixed>>} $schema ReaWizardSchema data fields with their `options`
      * @return array<string,mixed>
      */
@@ -136,7 +138,8 @@ class ReaWizardSave
             $meetsTemplate,
             $keepTemplate,
             $contributor,
-            (bool) ($state['propose'] ?? false)
+            (bool) ($state['propose'] ?? false),
+            $state['declaration'] ?? null
         );
         if (!$answer['ok'] && [] !== $media['created']) {
             $answer['created'] = $media['created'];
@@ -167,7 +170,8 @@ class ReaWizardSave
         bool $meetsTemplate,
         bool $keepTemplate,
         string $contributor,
-        bool $propose
+        bool $propose,
+        mixed $declaration
     ): array {
         $step = self::STEP_MEDIA;
         try {
@@ -213,7 +217,10 @@ class ReaWizardSave
             if ($missing) {
                 return ['ok' => false, 'id' => $id, 'error' => 'incomplete', 'missing' => $missing];
             }
-            $proposed = $this->workflow->propose($item, $contributor);
+            if (!ResponsibleDeclaration::accepts($declaration)) {
+                return ['ok' => false, 'id' => $id, 'error' => ResponsibleDeclaration::ERROR];
+            }
+            $proposed = $this->workflow->propose($item, $contributor, $declaration);
             if (!($proposed['updated'] ?? false)) {
                 return ['ok' => false, 'id' => $id, 'error' => (string) ($proposed['error'] ?? 'invalid_transition')];
             }

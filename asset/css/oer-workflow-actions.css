@@ -116,3 +116,20 @@
         transform: translateY(-4px);
     }
 }
+
+/* TASK-088: the responsible declaration, a longer text that scrolls inside the panel. */
+#page-actions .oer-workflow-declaration {
+    width: 34em;
+    max-height: calc(100vh - 12em);
+    overflow-y: auto;
+}
+
+.oer-workflow-declaration-text p {
+    margin: 0 0 6px;
+}
+
+.oer-workflow-declaration-text ol {
+    margin: 0 0 6px;
+    padding-left: 1.5em;
+    list-style: decimal;
+}
