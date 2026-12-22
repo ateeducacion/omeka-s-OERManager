@@ -34,6 +34,17 @@ final class ModuleConfigTest extends TestCase
         }
     }
 
+    /**
+     * Omeka core only registers a strategy for its own ApiJsonModel. Without
+     * this one, every JsonModel the controllers return falls through to the
+     * PHP renderer and ends in a 500, unless another module (e.g. Common)
+     * happens to register it.
+     */
+    public function testJsonViewStrategyIsRegistered(): void
+    {
+        $this->assertContains('ViewJsonStrategy', $this->config['view_manager']['strategies'] ?? []);
+    }
+
     public function testAdminChildRouteIsRegistered(): void
     {
         $route = $this->config['router']['routes']['admin']['child_routes']['oer-manager'] ?? null;

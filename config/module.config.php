@@ -17,6 +17,10 @@ return [
         'template_path_stack' => [
             dirname(__DIR__) . '/view',
         ],
+        // Core only renders its own ApiJsonModel; plain JsonModel needs this.
+        'strategies' => [
+            'ViewJsonStrategy',
+        ],
     ],
     'controllers' => [
         'factories' => [
