@@ -5,12 +5,14 @@ namespace OERManager\Service\Ai;
 use OERManager\Service\Llm\LlmUsage;
 use OERManager\Service\Content\ItemContext;
 use OERManager\Service\Llm\LlmClientInterface;
+use OERManager\Service\RecatalogService;
 
 /**
  * Clasificador de ejes temáticos (dcterms:relation). El set de ejes es pequeño y
  * plano (configurable, ADR-0006), así que cabe entero en un único prompt: el LLM
  * elige los relevantes y se mapean a ids de la lista cerrada. Clasificación
- * barata y de alta accuracy sin recuperación previa.
+ * barata y de alta accuracy sin recuperación previa. Como máximo
+ * RecatalogService::MAX_AXES, los más relevantes (TASK-086).
  */
 final class TagClassifier implements ClassifierInterface, TraceableInterface
 {
@@ -55,7 +57,7 @@ final class TagClassifier implements ClassifierInterface, TraceableInterface
             'Ejes temáticos',
             $candidates,
             $context->fineText(),
-            0
+            RecatalogService::MAX_AXES
         );
         // Perfil de inferencia compartido: temperatura solo si está configurada
         // (los Opus 4.6+ la rechazan); se traza para comparar entre proveedores.
@@ -76,7 +78,7 @@ final class TagClassifier implements ClassifierInterface, TraceableInterface
             'response' => $response->text(),
             'selected_indices' => $indices,
         ];
-        $ids = $this->mapIndicesToIds($indices, $candidates);
+        $ids = array_slice($this->mapIndicesToIds($indices, $candidates), 0, RecatalogService::MAX_AXES);
         return $ids ? ['dcterms:relation' => $ids] : [];
     }
 }

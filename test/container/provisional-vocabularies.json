@@ -1,0 +1,369 @@
+{
+  "status": "provisional",
+  "source": "T-612 of memoria-rea-ate, gestion/encargo-contenidos.md, 2026-12-22",
+  "themes": [
+    {
+      "id": "tematica:lengua-y-literatura",
+      "title": "Lengua y literatura",
+      "definition": "Recursos para leer, escribir, hablar y escuchar en lengua castellana, y sobre obras, autoras y autores. Incluye la animación a la lectura y las bibliotecas escolares.",
+      "replaces": [
+        "Lectura y bibliotecas escolares",
+        "Escritura",
+        "Oralidad"
+      ],
+      "subjects": [
+        "Lengua Castellana y Literatura",
+        "Literatura Dramática",
+        "Literatura Universal",
+        "Ámbito Lingüístico y Social",
+        "Comunicación y representación de la realidad",
+        "Literatura Canaria"
+      ]
+    },
+    {
+      "id": "tematica:lenguas-extranjeras",
+      "title": "Lenguas extranjeras",
+      "definition": "Recursos para aprender inglés, francés, alemán u otros idiomas, o para aprender otras áreas en esos idiomas (AICLE, Bachibac).",
+      "replaces": [
+        "Lenguas Extranjeras",
+        "AICLE",
+        "Bachibac"
+      ],
+      "subjects": [
+        "Lengua extranjera",
+        "Segunda Lengua Extranjera",
+        "Comunicación y representación de la realidad (Inglés)"
+      ]
+    },
+    {
+      "id": "tematica:cultura-clasica",
+      "title": "Cultura clásica",
+      "definition": "Recursos sobre latín, griego, mitología y la historia y la cultura de Grecia y Roma.",
+      "replaces": [],
+      "subjects": [
+        "Latín",
+        "Griego",
+        "Cultura Clásica",
+        "Taller de Etimología Grecolatina",
+        "La Mitología y las Artes"
+      ]
+    },
+    {
+      "id": "tematica:matematicas",
+      "title": "Matemáticas",
+      "definition": "Recursos sobre números, álgebra, medida, geometría, estadística, probabilidad y resolución de problemas.",
+      "replaces": [
+        "Matemáticas"
+      ],
+      "subjects": [
+        "Matemáticas",
+        "Matemáticas A",
+        "Matemáticas B",
+        "Matemáticas General",
+        "Matemáticas aplicadas a las ciencias sociales",
+        "Bioestadística",
+        "Ámbito Científico-tecnológico"
+      ]
+    },
+    {
+      "id": "tematica:ciencias-de-la-naturaleza",
+      "title": "Ciencias de la naturaleza",
+      "definition": "Recursos sobre los seres vivos, el cuerpo humano, la Tierra, el universo, la materia, la energía y el método científico. Incluye biología, geología, física y química.",
+      "replaces": [
+        "Ciencias Naturales",
+        "Biología y Geología",
+        "Física y Química"
+      ],
+      "subjects": [
+        "Biología",
+        "Biología Humana",
+        "Biología y Geología",
+        "Biología, Geología y Ciencias ambientales",
+        "Ciencias Generales",
+        "Cultura Científica",
+        "Física",
+        "Física y Química",
+        "Química",
+        "Geología y Ciencias Ambientales",
+        "Iniciación a la Astronomía",
+        "Técnicas de Laboratorio",
+        "Descubrimiento y exploración del entorno",
+        "Conocimiento del Medio Natural, Social y cultural",
+        "Ámbito Científico-tecnológico",
+        "Anatomía Aplicada",
+        "Medio Natural Canario"
+      ]
+    },
+    {
+      "id": "tematica:ciencias-sociales",
+      "title": "Ciencias sociales",
+      "definition": "Recursos sobre geografía, historia, sociedad e instituciones. Si tratan de Canarias, llevan también «Patrimonio de Canarias».",
+      "replaces": [],
+      "subjects": [
+        "Geografía",
+        "Geografía e Historia",
+        "Historia de España",
+        "Historia del Mundo Contemporáneo",
+        "Conocimiento del Medio Natural, Social y cultural",
+        "Ámbito Lingüístico y Social",
+        "Historia de Canarias",
+        "Historia y Geografía de Canarias"
+      ]
+    },
+    {
+      "id": "tematica:filosofia-y-valores",
+      "title": "Filosofía y valores",
+      "definition": "Recursos sobre filosofía, ética, ciudadanía, psicología, antropología y sociología. La convivencia en el centro va en «Emociones y convivencia».",
+      "replaces": [],
+      "subjects": [
+        "Filosofía",
+        "Historia de la Filosofía",
+        "Educación en Valores Cívicos y Éticos",
+        "Psicología",
+        "Antropología y Sociología"
+      ]
+    },
+    {
+      "id": "tematica:economia-y-emprendimiento",
+      "title": "Economía y emprendimiento",
+      "definition": "Recursos sobre economía, consumo, finanzas personales, cooperativas escolares, fiscalidad e iniciativa emprendedora.",
+      "replaces": [
+        "Impulsa"
+      ],
+      "subjects": [
+        "Economía",
+        "Economía Personal y Social",
+        "Economía y emprendimiento",
+        "Economía, Emprendimiento y Actividad Empresarial",
+        "Empresa y Diseño de Modelos de Negocio",
+        "Fundamentos de Administración y Gestión"
+      ]
+    },
+    {
+      "id": "tematica:artes-dibujo-y-musica",
+      "title": "Artes, dibujo y música",
+      "definition": "Recursos sobre dibujo artístico y técnico, pintura, escultura, diseño, fotografía, música, danza, teatro y cine, y sobre su historia.",
+      "replaces": [],
+      "subjects": [
+        "Análisis Musical",
+        "Artes Escénicas",
+        "Coro y Técnica Vocal",
+        "Cultura Audiovisual",
+        "Dibujo Artístico",
+        "Dibujo Técnico",
+        "Dibujo Técnico aplicado a las Artes Plásticas y al Diseño",
+        "Diseño",
+        "Educación Artística",
+        "Educación Plástica, Visual y Audiovisual",
+        "Expresión Artística",
+        "Fotografía",
+        "Fundamentos Artísticos",
+        "Historia de la Música y de la Danza",
+        "Historia del Arte",
+        "Imagen y Sonido",
+        "Lenguaje y Práctica Musical",
+        "Movimientos Culturales y Artísticos",
+        "Música",
+        "Música y Sociedad",
+        "Música, Expresión y Espectáculos",
+        "Proyectos Artísticos",
+        "Taller de Artes Integradas",
+        "Talleres Artísticos: Cerámica y Estampación",
+        "Técnicas de Expresión Gráfico-Plástica",
+        "Volumen",
+        "Comunicación y representación de la realidad"
+      ]
+    },
+    {
+      "id": "tematica:tecnologia-programacion-y-robotica",
+      "title": "Tecnología, programación y robótica",
+      "definition": "Recursos sobre diseño y construcción de objetos, electrónica, impresión 3D, pensamiento computacional, programación, robótica y proyectos STEAM.",
+      "replaces": [
+        "Tecnología",
+        "Pensamiento computacional y robótica",
+        "Diseño e impresión 3D",
+        "STEAM"
+      ],
+      "subjects": [
+        "Tecnología",
+        "Tecnología e Ingeniería",
+        "Electrotecnia",
+        "Ámbito Práctico",
+        "Tecnología y Digitalización",
+        "Informática y Digitalización"
+      ]
+    },
+    {
+      "id": "tematica:competencia-digital-y-medios",
+      "title": "Competencia digital y medios",
+      "definition": "Recursos para buscar información, crear contenidos digitales, usar internet con seguridad y equilibrio, y trabajar con la radio, la prensa y otros medios. No incluye la programación.",
+      "replaces": [
+        "TIC",
+        "Competencia informacional",
+        "Herramientas para crear contenidos digitales",
+        "Seguridad",
+        "Salud digital",
+        "Comunicación",
+        "Radio",
+        "Prensa escolar"
+      ],
+      "subjects": [
+        "Digitalización",
+        "Cultura y Ciudadanía Digital",
+        "Tecnología y Digitalización",
+        "Informática y Digitalización"
+      ]
+    },
+    {
+      "id": "tematica:actividad-fisica-y-deporte",
+      "title": "Actividad física y deporte",
+      "definition": "Recursos sobre ejercicio, juegos motores, deporte y expresión corporal.",
+      "replaces": [
+        "Actividad Física y Deportiva"
+      ],
+      "subjects": [
+        "Educación Física",
+        "Acondicionamiento Físico",
+        "Juegos y Deportes Tradicionales de Canarias"
+      ]
+    },
+    {
+      "id": "tematica:patrimonio-de-canarias",
+      "title": "Patrimonio de Canarias",
+      "definition": "Recursos sobre la naturaleza, la historia, la cultura y la sociedad de Canarias: flora, fauna, espacios naturales, clima, tradiciones, artesanía, música, literatura, gastronomía, deportes autóctonos, arquitectura y economía de las islas.",
+      "replaces": [
+        "Enseñanzas. Contenidos Canarios",
+        "Patrimonio",
+        "Cultura",
+        "Historia",
+        "Sociedad y economía",
+        "Ciencia",
+        "Escritoras y escritores",
+        "Pintura y escultura",
+        "Música tradicional",
+        "Etnografía y Artesanía",
+        "Vestuario y complementos",
+        "Deportes autóctonos",
+        "Alimentación y cocina",
+        "Paisaje y Arquitectura",
+        "Espacios naturales",
+        "Fauna",
+        "Flora"
+      ],
+      "subjects": [
+        "Historia de Canarias",
+        "Historia y Geografía de Canarias",
+        "Literatura Canaria",
+        "Medio Natural Canario",
+        "Juegos y Deportes Tradicionales de Canarias"
+      ]
+    },
+    {
+      "id": "tematica:medio-ambiente-y-sostenibilidad",
+      "title": "Medio ambiente y sostenibilidad",
+      "definition": "Recursos sobre la conservación de la naturaleza, el cambio climático, las energías renovables, los residuos, el consumo responsable y los huertos escolares.",
+      "replaces": [
+        "Educación Ambiental",
+        "Sostenibilidad",
+        "Cambio Climático",
+        "Clima",
+        "Reciclaje",
+        "Huertos Escolares ecológicos"
+      ],
+      "subjects": []
+    },
+    {
+      "id": "tematica:salud-y-habitos-saludables",
+      "title": "Salud y hábitos saludables",
+      "definition": "Recursos sobre alimentación, higiene, descanso, prevención y cuidado del cuerpo. El bienestar emocional va en «Emociones y convivencia».",
+      "replaces": [
+        "Escuela y Salud",
+        "Alimentación",
+        "Cocina",
+        "Cuidado e higiene",
+        "Descanso. Ocio y tiempo libre"
+      ],
+      "subjects": [
+        "Anatomía Aplicada",
+        "Crecimiento en armonía"
+      ]
+    },
+    {
+      "id": "tematica:emociones-y-convivencia",
+      "title": "Emociones y convivencia",
+      "definition": "Recursos para reconocer y regular las emociones, cuidar la salud emocional, afrontar el duelo, resolver conflictos y mejorar el clima del centro.",
+      "replaces": [
+        "Emociones",
+        "Salud emocional",
+        "Convivencia"
+      ],
+      "subjects": [
+        "Educación Emocional y para la Creatividad",
+        "Crecimiento en armonía"
+      ]
+    },
+    {
+      "id": "tematica:igualdad-y-educacion-afectivo-sexual",
+      "title": "Igualdad y educación afectivo-sexual",
+      "definition": "Recursos sobre igualdad de género, diversidad, prevención de la violencia y la discriminación, relaciones afectivas y sexualidad.",
+      "replaces": [
+        "Igualdad",
+        "Educar para la Igualdad",
+        "Educación Afectivo Sexual y de Género",
+        "Salud afectivo-sexual"
+      ],
+      "subjects": []
+    },
+    {
+      "id": "tematica:inclusion-y-atencion-a-la-diversidad",
+      "title": "Inclusión y atención a la diversidad",
+      "definition": "Recursos creados para el alumnado con necesidades específicas de apoyo educativo o para atender distintos ritmos y formas de aprender.",
+      "replaces": [
+        "Atención a la diversidad (NEAE)"
+      ],
+      "subjects": []
+    },
+    {
+      "id": "tematica:comunidad-educativa-y-orientacion",
+      "title": "Comunidad educativa y orientación",
+      "definition": "Recursos sobre la participación de las familias, el paso entre etapas, la orientación académica y profesional, y los proyectos solidarios del centro.",
+      "replaces": [
+        "Familia y Participación Educativa",
+        "Escuelas solidarias",
+        "Tránsito"
+      ],
+      "subjects": [
+        "Formación y Orientación Personal y Profesional"
+      ]
+    }
+  ],
+  "retired": [
+    "Áreas programas o redes vinculadas de la Consejería de educación",
+    "VI - Área programa redes vinculadas de la CEUCD",
+    "Recurso destacado",
+    "Aprendizaje móvil",
+    "Flipped classroom",
+    "Juegos y gamificación",
+    "Realidad aumentada",
+    "Realidad virtual",
+    "Visitas virtuales"
+  ],
+  "rejectReasons": [
+    "La licencia no permite publicar el recurso",
+    "Falta la licencia o la temática",
+    "El recurso no se ve o no funciona",
+    "Hay enlaces o archivos que no funcionan",
+    "No hay ningún archivo descargable",
+    "Hay erratas visibles",
+    "Otro motivo"
+  ],
+  "discardReasons": [
+    "No es un recurso de la Consejería",
+    "No es un recurso educativo",
+    "Ya está publicado",
+    "Sus derechos no permiten publicarlo",
+    "No se ha aportado un archivo descargable",
+    "Está obsoleto",
+    "Otro motivo"
+  ]
+}
