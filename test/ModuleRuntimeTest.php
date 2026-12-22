@@ -435,7 +435,7 @@ class ModuleRuntimeTest extends TestCase
             $item = $this->createMock(ItemRepresentation::class);
             $item->method('resourceClass')->willReturn(new ResourceClassRepresentation());
             $item->method('userIsAllowed')->willReturn(false);
-            $item->method('value')->willReturn($value);
+            $item->method('value')->willReturnCallback(static fn ($term) => 'curation:status' === $term ? $value : null);
             $view = new \Laminas\View\Renderer\PhpRenderer();
             ob_start();
             $module->addWorkflowActions((new Event())->setTarget($view)->setParam('resource', $item));
@@ -600,7 +600,7 @@ class ModuleRuntimeTest extends TestCase
                 'Omeka\AuthenticationService' => $auth,
                 StatusGuardAlias::class => new StatusGuardAlias(),
                 WorkflowScope::class => $scope ?? new WorkflowScope(),
-            ]);
+            ] + $this->reaStateServices([5]));
             $module->guardWorkflowValues(
                 (new Event())->setParam('entity', $entity)->setParam('errorStore', $errors)
             );
@@ -608,7 +608,7 @@ class ModuleRuntimeTest extends TestCase
         };
         $lr = 'lrmi:LearningResource';
         $status = fn (string $text, bool $public = false, array $ann = []) => $this->valueEntity('curation:status', $text, $public, $ann);
-        $proposed = [self::row($lr, 'status', 'Propuesto')];
+        $proposed = [self::row($lr, 'curation:status', 'Propuesto')];
 
         // A proposer writes «Publicado» by hand: rejected.
         $this->assertArrayHasKey('curation:status', $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_proponente'));
@@ -617,7 +617,7 @@ class ModuleRuntimeTest extends TestCase
         // Making the status public again is a change.
         $this->assertNotSame([], $run($this->entity(5, $lr, [$status('Propuesto', true)]), $proposed, 'rea_proponente'));
         // Forging who published: the annotation is compared too.
-        $stamped = [self::row($lr, 'status', 'Publicado', false, 40)];
+        $stamped = [self::row($lr, 'curation:status', 'Publicado', false, 40)];
         $annRows = [['resource_id' => 40, 'term' => 'dcterms:contributor', 'type' => 'literal', 'value' => 'Cu',
             'uri' => null, 'lang' => null, 'value_resource_id' => null, 'is_public' => '0']];
         $same = [$status('Publicado', false, [$this->valueEntity('dcterms:contributor', 'Cu')])];
@@ -630,7 +630,7 @@ class ModuleRuntimeTest extends TestCase
         $this->assertNotSame([], $run($this->entity(null, $lr, [$status('Publicado')]), [], 'rea_curador'));
         $this->assertNotSame([], $run(
             $this->entity(6, $lr, [$status('Publicado')]),
-            [self::row('dctype:Text', 'status', 'Publicado')],
+            [self::row('dctype:Text', 'curation:status', 'Publicado')],
             'rea_curador'
         ));
         // A note by hand on a REA leaving the class is still a change to a REA.
@@ -653,6 +653,42 @@ class ModuleRuntimeTest extends TestCase
         $other = new WorkflowScope();
         $errors = $other->run(6, fn () => $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_curador', $other));
         $this->assertNotSame([], $errors);
+
+        // ADR-0037: the accessibility warning of a governed REA, removed in the native form.
+        $summary = 'schema:accessibilitySummary';
+        $warned = [self::row($lr, $summary, 'Sin subtítulos')];
+        $kept = $this->entity(5, $lr, [$this->valueEntity($summary, 'Sin subtítulos')]);
+        $this->assertSame([], $run($kept, $warned, 'rea_proponente'));
+        $this->assertArrayHasKey($summary, $run($this->entity(5, $lr, []), $warned, 'rea_proponente'));
+        // Leaving the class in the same save is no way round it.
+        $this->assertArrayHasKey($summary, $run($this->entity(5, 'dctype:Text', []), $warned, 'rea_proponente'));
+        // schema.org's property stays free on items this module does not govern.
+        $this->assertSame([], $run($this->entity(7, $lr, []), $warned, 'editor'));
+        $this->assertSame([], $run($this->entity(null, $lr, [$this->valueEntity($summary, 'x')]), [], 'editor'));
+    }
+
+    /** ADR-0037 §6: whoever opens the item page reads the warning next to the state, buttons or not. */
+    public function testTheItemPageShowsTheAccessibilityWarning(): void
+    {
+        $api = $this->createMock(Manager::class);
+        $acl = $this->createMock(\Omeka\Permissions\Acl::class);
+        $acl->method('userIsAllowed')->willReturn(false);
+        $module = $this->module($this->reaStateServices([0]) + [
+            'Omeka\Acl' => $acl,
+            WorkflowService::class => new WorkflowService($api, new \OERManager\Service\Curation\CurationWriter($api)),
+        ]);
+        $value = $this->createMock(\Omeka\Api\Representation\ValueRepresentation::class);
+        $value->method('value')->willReturn('Sin subtítulos');
+        $item = $this->createMock(ItemRepresentation::class);
+        $item->method('resourceClass')->willReturn(new ResourceClassRepresentation());
+        $item->method('value')->willReturnCallback(
+            static fn ($term) => 'schema:accessibilitySummary' === $term ? $value : null
+        );
+        $view = new \Laminas\View\Renderer\PhpRenderer();
+        ob_start();
+        $module->addWorkflowActions((new Event())->setTarget($view)->setParam('resource', $item));
+        $this->assertSame('oer-manager/common/accessibility-warning', ob_get_clean());
+        $this->assertSame(['text' => 'Sin subtítulos'], end($view->partials)[1]);
     }
 
     /** TASK-076: the hydrated entity goes to the writer; a non-entity is ignored. */

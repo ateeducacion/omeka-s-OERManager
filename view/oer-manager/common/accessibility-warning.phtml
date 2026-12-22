@@ -1,0 +1,18 @@
+<?php
+/**
+ * The curator's accessibility warning on the native item page (ADR-0037 §6),
+ * next to the state badge: closed it takes one badge, open it shows the text.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var string $text
+ */
+$translate = $this->plugin('translate');
+$escape = $this->plugin('escapeHtml');
+?>
+<details class="oer-accessibility-warning">
+    <summary class="oer-workflow-badge">
+        <span class="oer-workflow-badge-glyph" aria-hidden="true">⚠</span>
+        <?php echo $escape($translate('Aviso de accesibilidad')); ?>
+    </summary>
+    <p class="oer-accessibility-warning-text"><?php echo $escape($text); ?></p>
+</details>

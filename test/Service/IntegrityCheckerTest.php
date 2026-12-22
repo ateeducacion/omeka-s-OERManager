@@ -143,4 +143,17 @@ final class IntegrityCheckerTest extends TestCase
         $codes = array_column($checker->check($typed, false)->getIssues(), 'code');
         $this->assertNotContains('missing_required', $codes);
     }
+
+    /** ADR-0037 §4: the stored text turns into the warning. */
+    public function testAStoredAccessibilityWarningIsReported(): void
+    {
+        $codes = fn (array $values): array => array_column(
+            $this->checker(null)->check($this->item(1, 'REA', $values))->getIssues(),
+            'code'
+        );
+        $this->assertContains('accessibility_warning', $codes([
+            'schema:accessibilitySummary' => [$this->value('Sin subtítulos')],
+        ]));
+        $this->assertNotContains('accessibility_warning', $codes([]));
+    }
 }

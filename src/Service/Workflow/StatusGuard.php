@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OERManager\Service\Workflow;
 
+use OERManager\Service\Governance\GovernanceFields;
+
 /**
  * Who may change `curation:status`/`curation:note` on a REA (security reviews
  * of TASK-067). They are plain values, so anyone with item update — a
@@ -27,6 +29,9 @@ class StatusGuard
 {
     public const TERMS = [WorkflowStatus::STATUS_TERM, WorkflowStatus::NOTE_TERM];
 
+    /** Every term read for the guard: the two above and the accessibility warning (ADR-0037). */
+    private const GUARDED = [...self::TERMS, GovernanceFields::ACCESSIBILITY];
+
     /**
      * @param array<string, list<array>> $before term => canonical values in the database
      * @param array<string, list<array>> $after term => canonical values after hydration
@@ -49,6 +54,21 @@ class StatusGuard
             return true;
         }
         return 'global_admin' !== $role;
+    }
+
+    /**
+     * ADR-0037: the curator's accessibility warning changes only through
+     * GovernanceService, which records the event and keeps it private. The
+     * property is schema.org's, so the caller asks this only about a REA the
+     * module governs.
+     *
+     * @param array<string, list<array>> $before
+     * @param array<string, list<array>> $after
+     */
+    public function rejectsAccessibility(array $before, array $after, ?string $role, bool $scoped): bool
+    {
+        $term = GovernanceFields::ACCESSIBILITY;
+        return !$scoped && 'global_admin' !== $role && ($before[$term] ?? []) !== ($after[$term] ?? []);
     }
 
     /**
@@ -81,8 +101,8 @@ class StatusGuard
     }
 
     /**
-     * From the `value` rows of the two terms (ordered by id, `term` = local
-     * name) and the rows of their annotations (`resource_id` = annotation id,
+     * From the `value` rows of the guarded terms (ordered by id, `term` =
+     * prefix:local) and the rows of their annotations (`resource_id` = annotation id,
      * `term` = prefix:local, ordered by id).
      *
      * @param list<array<string, mixed>> $rows
@@ -110,7 +130,7 @@ class StatusGuard
                 continue;
             }
             $annotationId = (int) ($row['value_annotation_id'] ?? 0);
-            $out['curation:' . $row['term']][] = self::canonical(
+            $out[(string) $row['term']][] = self::canonical(
                 $row['type'],
                 $row['value'],
                 $row['uri'],
@@ -135,7 +155,7 @@ class StatusGuard
         $out = [];
         foreach ($values as $value) {
             $term = self::term($value->getProperty());
-            if (!in_array($term, self::TERMS, true)) {
+            if (!in_array($term, self::GUARDED, true)) {
                 continue;
             }
             $annotation = [];

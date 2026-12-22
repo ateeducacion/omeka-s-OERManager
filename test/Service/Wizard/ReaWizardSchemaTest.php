@@ -56,6 +56,7 @@ final class ReaWizardSchemaTest extends TestCase
 
     public function testAnchoringAndMachineTermsAreNeverDataFields(): void
     {
+        $this->assertContains('schema:accessibilitySummary', ReaWizardSchema::MACHINE_TERMS);
         $terms = array_merge(ReaWizardSchema::ANCHORING_TERMS, ReaWizardSchema::MACHINE_TERMS);
         $schema = ReaWizardSchema::fromTemplate(array_map(fn (string $t) => self::prop($t), [...$terms, 'dcterms:title']));
         $this->assertSame(['dcterms:title', 'dcterms:license'], array_column($schema['data'], 'term'));

@@ -18,5 +18,6 @@ export const TERM_LABELS = Object.freeze({
     'dcterms:creator': 'Autoría',
     'dcterms:publisher': 'Editor',
     'dcterms:rightsHolder': 'Titular de derechos',
-    'dcterms:source': 'Fuente'
+    'dcterms:source': 'Fuente',
+    'schema:accessibilitySummary': 'Aviso de accesibilidad'
 });

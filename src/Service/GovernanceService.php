@@ -12,9 +12,11 @@ use OERManager\Service\Governance\GovernanceFields;
 use OERManager\Service\Governance\LicenceStatus;
 use OERManager\Service\Governance\VocabEntries;
 use OERManager\Service\Seal\ReaSealState;
+use OERManager\Service\Workflow\WorkflowScope;
+use OERManager\Service\Workflow\WorkflowStatus;
 
 /**
- * Reads and writes the five governance fields of RF-015, through the same
+ * Reads and writes the governance fields (GovernanceFields), through the same
  * ledger as recataloguing (ADR-0020). Not testable on the host: it needs the
  * Omeka core. Everything it decides lives in the pure pieces it calls.
  */
@@ -25,7 +27,8 @@ class GovernanceService
         private CurationWriter $writer,
         private VocabEntries $licenceVocab,
         private VocabEntries $publisherVocab,
-        private Settings $settings
+        private Settings $settings,
+        private WorkflowScope $scope
     ) {
     }
 
@@ -90,6 +93,18 @@ class GovernanceService
         $item = $this->api->read('items', $itemId)->getContent();
         $current = $this->currentValues($item);
 
+        // ADR-0037 §2: a discarded REA keeps the warning it has.
+        if (
+            array_key_exists(GovernanceFields::ACCESSIBILITY, $normalised['values'])
+            && WorkflowStatus::DISCARDED === $this->status($item)
+        ) {
+            return [
+                'updated' => false,
+                'errors' => [GovernanceFields::ACCESSIBILITY => 'discarded'],
+                'skipped' => [],
+            ];
+        }
+
         // Checked here, on the read the write already needs, not at preview
         // time: a value somebody set since the preview must not be overwritten.
         $skipped = [];
@@ -135,7 +150,13 @@ class GovernanceService
         if ($eventValue) {
             $data['dcterms:provenance'] = [$eventValue];
         }
-        $this->writer->commit($itemId, $clear, $data);
+        $commit = fn () => $this->writer->commit($itemId, $clear, $data);
+        // StatusGuard accepts a change of the warning only from here (ADR-0037).
+        if (isset($terms[GovernanceFields::ACCESSIBILITY])) {
+            $this->scope->run($itemId, $commit);
+        } else {
+            $commit();
+        }
 
         $summary = ['when' => $when, 'summary' => CurationEvent::summary($event)];
         if (!$reread) {
@@ -182,12 +203,22 @@ class GovernanceService
             );
         }
         $result = $this->apply($itemId, $restore, $contributor, $event['when'], false, $batch);
+        if ('discarded' === ($result['errors'][GovernanceFields::ACCESSIBILITY] ?? null)) {
+            $result['error'] =
+                'El recurso educativo está descartado: su aviso de accesibilidad no se puede cambiar.'; // @translate
+        }
         $result['undoneAt'] = $event['when'];
         return $result;
     }
 
+    private function status(ItemRepresentation $item): ?string
+    {
+        $value = $item->value(WorkflowStatus::STATUS_TERM);
+        return $value ? WorkflowStatus::normalize((string) $value->value()) : null;
+    }
+
     /**
-     * Current state of the five governance fields, in the same typed shape
+     * Current state of the governance fields, in the same typed shape
      * apply() writes and compares: a `uri` entry for URI-shaped values (native
      * `uri` type or a URI-typed CustomVocab), a `value` entry otherwise. `uri()`
      * is the discriminator, not `type()`: a term-typed CustomVocab reports the
@@ -328,6 +359,9 @@ class GovernanceService
                 'property_id' => $propertyId,
                 '@annotation' => $annotation,
             ];
+            if (GovernanceFields::isPrivate($term)) {
+                $data['is_public'] = false;
+            }
             if ($isUri) {
                 $data['@id'] = $entry['uri'];
                 if (isset($entry['label']) && '' !== $entry['label']) {

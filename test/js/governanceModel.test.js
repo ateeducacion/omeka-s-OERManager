@@ -126,7 +126,7 @@ test('rows lists the five governance fields in GovernanceFields order, with thei
         'dcterms:creator',
         'dcterms:publisher',
         'dcterms:rightsHolder',
-        'dcterms:source'
+        'dcterms:source', 'schema:accessibilitySummary'
     ]);
     assert.equal(result[0].text, 'https://x/by/4.0/');
     assert.equal(result[0].missing, false);
@@ -168,7 +168,8 @@ test('rows treats a uri key that is explicitly null as unset, like PHP isset(), 
 
 test('rows tolerates a governance payload with no values at all', () => {
     const result = rows({});
-    assert.equal(result.length, 5);
+    assert.equal(result.length, 6);
+    assert.equal(result[5].label, 'Aviso de accesibilidad');
     assert.ok(result.every((row) => row.missing === true));
 });
 
@@ -195,4 +196,11 @@ test('el sello abre el primer campo que le falta', () => {
     assert.equal(sealFixTerm({ values: { [TERMS.LICENCE]: [{ uri: 'x' }] } }), TERMS.CREATOR);
     assert.equal(sealFixTerm({ values: { [TERMS.LICENCE]: [{ uri: 'x' }], [TERMS.CREATOR]: [{ value: 'A' }] } }), TERMS.RIGHTS_HOLDER);
     assert.equal(sealFixTerm({ values: { [TERMS.LICENCE]: [{ uri: 'x' }], [TERMS.CREATOR]: [{ value: 'A' }], [TERMS.RIGHTS_HOLDER]: [{ value: 'G' }] } }), null);
+});
+
+test('the accessibility warning is one text of at most 500 characters', () => {
+    const term = TERMS.ACCESSIBILITY;
+    assert.deepEqual(buildPayload({ accessibility: ' Sin subtítulos ' }), { [term]: ['Sin subtítulos'] });
+    assert.deepEqual(validate({ accessibility: 'ñ'.repeat(500) }), {});
+    assert.deepEqual(validate({ accessibility: 'ñ'.repeat(501) }), { [term]: 'too-long' });
 });

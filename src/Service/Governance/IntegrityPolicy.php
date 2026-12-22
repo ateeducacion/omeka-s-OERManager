@@ -250,6 +250,16 @@ final class IntegrityPolicy
             ];
         }
 
+        // ADR-0037 §4: a curator pointed out a problem that is still there. It never blocks.
+        if (true === ($flow['accessibilityWarning'] ?? null)) {
+            $issues[] = [
+                'severity' => 'warning',
+                'code' => 'accessibility_warning',
+                'field' => GovernanceFields::ACCESSIBILITY,
+                'message' => 'Tiene un aviso de accesibilidad sin resolver.', // @translate
+            ];
+        }
+
         return $issues;
     }
 

@@ -367,4 +367,16 @@ final class IntegrityPolicyTest extends TestCase
             $this->assertFalse(IntegrityPolicy::blocksPublish($code), $code);
         }
     }
+
+    /** ADR-0037 §4: a warning that never blocks publication. */
+    public function testAnAccessibilityWarningIsAWarningThatNeverBlocks(): void
+    {
+        $issues = IntegrityPolicy::issuesFor($this->healthy(), [], false, null, ['accessibilityWarning' => true]);
+        $issue = $issues[array_search('accessibility_warning', $this->codes($issues), true)];
+        $this->assertSame('warning', $issue['severity']);
+        $this->assertSame('schema:accessibilitySummary', $issue['field']);
+        $this->assertFalse(IntegrityPolicy::blocksPublish('accessibility_warning'));
+        $none = IntegrityPolicy::issuesFor($this->healthy(), [], false, null, ['accessibilityWarning' => false]);
+        $this->assertNotContains('accessibility_warning', $this->codes($none));
+    }
 }

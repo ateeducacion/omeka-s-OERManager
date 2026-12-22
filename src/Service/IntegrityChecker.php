@@ -4,6 +4,7 @@ namespace OERManager\Service;
 
 use OERManager\Service\Curriculum\CurModel;
 use OERManager\Service\Curriculum\CurriculumTerms;
+use OERManager\Service\Governance\GovernanceFields;
 use OERManager\Service\Governance\IntegrityPolicy;
 use OERManager\Service\Governance\VocabEntries;
 use OERManager\Service\Workflow\WorkflowStatus;
@@ -85,6 +86,7 @@ class IntegrityChecker
                     'status' => $this->statusOf($item),
                     'inReaSite' => $this->reaSite?->contains((int) $item->id()),
                     'hasFile' => self::hasFile($item),
+                    'accessibilityWarning' => null !== $item->value(GovernanceFields::ACCESSIBILITY),
                 ]
             )
         );
