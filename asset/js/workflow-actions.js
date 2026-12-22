@@ -34,7 +34,7 @@
                         close(other, false);
                     }
                 });
-                var field = details.querySelector('[name="reason"]');
+                var field = details.querySelector('[name="reason"], [name="declaration"]');
                 if (field) {
                     field.focus();
                 }

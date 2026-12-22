@@ -20,6 +20,7 @@ use OERManager\Service\Wizard\ReaWizardSchema;
 use OERManager\Service\Wizard\UploadPolicy;
 use OERManager\Service\Wizard\WizardUploadStore;
 use OERManager\Service\Workflow\RecatalogRule;
+use OERManager\Service\Workflow\ResponsibleDeclaration;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
 use Omeka\Api\Representation\ItemRepresentation;
@@ -74,6 +75,8 @@ class ReaWizardController extends AbstractActionController
         'incomplete' => 'El recurso educativo se ha guardado como borrador, pero le falta algo para poder proponerlo.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
         'invalid_transition' => 'El recurso educativo se ha guardado, pero no se puede proponer en su estado actual.', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        ResponsibleDeclaration::ERROR => 'El recurso educativo se ha guardado como borrador. Para proponerlo, lee y acepta la declaración responsable.', // @translate
         'unexpected' => 'No se pudo guardar. Vuelve a intentarlo dentro de un momento.', // @translate
         'no_file' => 'No se ha recibido ningún fichero.', // @translate
         'too_large' => 'El fichero es demasiado grande para el catálogo.', // @translate
@@ -347,6 +350,8 @@ class ReaWizardController extends AbstractActionController
                 static fn (array $p) => $p['required'] ? (string) $p['term'] : null,
                 (array) ($this->templateProperties)()
             ))),
+            // TASK-088: shown and accepted in step ④.
+            'declaration' => ResponsibleDeclaration::forForm(),
             'defaultLicence' => GovernanceSettings::parseDefaultLicence(
                 $this->settings->get(GovernanceSettings::DEFAULT_LICENCE)
             ),

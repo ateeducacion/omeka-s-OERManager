@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Test\Service\Workflow;
 
 use OERManager\Service\Curation\CurationWriter;
+use OERManager\Service\Workflow\ResponsibleDeclaration;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
@@ -145,6 +146,38 @@ final class WorkflowServiceTest extends TestCase
         // The whole note is cleared each time, so the reason and its detail go together.
         $this->assertSame([5, 6], $this->writes[0]['clear_property_values']);
         $this->assertSame([], $this->writes[2][WorkflowStatus::NOTE_TERM]);
+    }
+
+    /**
+     * TASK-088: the acceptance is its own private, appended value with the whole text, because the
+     * status annotation goes with the next transition and the text will change.
+     */
+    public function testProposingRecordsTheAcceptedDeclaration(): void
+    {
+        $service = $this->service();
+        $service->propose($this->rea(null), 'Ana', ResponsibleDeclaration::VERSION);
+
+        $this->written(0); // only status and note are cleared: earlier acceptances stay
+        [$record] = $this->writes[0]['dcterms:provenance'];
+        $this->assertFalse($record['is_public']);
+        $this->assertStringContainsString(ResponsibleDeclaration::VERSION, $record['@value']);
+        foreach (ResponsibleDeclaration::POINTS as $point) {
+            $this->assertStringContainsString($point, $record['@value']);
+        }
+        $annotation = $record['@annotation'];
+        $this->assertSame('Ana', $annotation['dcterms:contributor'][0]['@value']);
+        $this->assertSame(ResponsibleDeclaration::MARKER, $annotation['dcterms:provenance'][0]['@value']);
+        $this->assertSame(
+            $this->writes[0][WorkflowStatus::STATUS_TERM][0]['@annotation']['dcterms:modified'][0]['@value'],
+            $annotation['dcterms:modified'][0]['@value']
+        );
+    }
+
+    /** The lot import proposes without a person signing: no acceptance is made up. */
+    public function testProposingWithoutADeclarationRecordsNone(): void
+    {
+        $this->service()->propose($this->rea(null), 'Importer');
+        $this->assertArrayNotHasKey('dcterms:provenance', $this->writes[0]);
     }
 
     public function testPublicOutOfFlowReaCanBeRegularisedEitherWay(): void

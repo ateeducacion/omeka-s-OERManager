@@ -490,7 +490,7 @@ try {
     foreach ([
         35 => ['discard', ['id' => $lrF, 'reason' => $discardTerms[0] ?? 'motivo de prueba']],
         36 => ['unpublish', ['id' => $lrF, 'reason' => 'motivo de prueba']],
-        37 => ['propose', ['id' => $lrF]],
+        37 => ['propose', ['id' => $lrF, 'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]],
     ] as $n => [$action, $fields]) {
         $r = $post('C', $action, $fields);
         $row($n, "C posts «{$action}» on F's LR item in S2", null === $r['error']
@@ -500,11 +500,13 @@ try {
             $answer($r) . '; status ' . $storedStatus($lrF) . '; public ' . $storedPublic($lrF));
     }
     $draftOfA = $rea('Borrador');
-    $r = $post('B', 'propose', ['id' => $draftOfA]);
+    $r = $post('B', 'propose', ['id' => $draftOfA,
+        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     $row(38, 'B posts «propose» on A\'s Borrador', null === $r['error'] && 403 === $r['status']
         && 'not_owner' === ($r['vars']['error'] ?? null) && '[]' === $storedStatus($draftOfA) && 0 === $storedPublic($draftOfA),
         'HTTP 403 not_owner; no status; still private', $answer($r) . '; status ' . $storedStatus($draftOfA));
-    $r = $post('A', 'propose', ['id' => $draftOfA]);
+    $r = $post('A', 'propose', ['id' => $draftOfA,
+        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     $row(39, 'A posts «propose» on own Borrador (control)', null === $r['error'] && true === ($r['vars']['updated'] ?? null)
         && 'Propuesto' === $workflow->statusOf($read($draftOfA)), 'updated, Propuesto', $answer($r));
 

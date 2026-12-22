@@ -173,8 +173,11 @@ function ids(list) {
   return [...new Set((list || []).map((x) => Number(x.id)).filter((id) => id > 0))];
 }
 
-/** The body of `save`: never the schema, never the status. */
-export function savePayload(state, propose) {
+/**
+ * The body of `save`: never the schema, never the status. `declaration` is the
+ * version of the responsible declaration the person accepted (TASK-088).
+ */
+export function savePayload(state, propose, declaration = '') {
   const resources = (state.resources || []).map((r) => (r.kind === 'upload' ? { key: r.key, kind: 'upload', token: r.token }
     : r.kind === 'url' ? { key: r.key, kind: 'url', url: String(r.url || '').trim() }
       : { key: r.key, kind: 'media', id: r.id }));
@@ -190,6 +193,7 @@ export function savePayload(state, propose) {
       [AXES_TERM]: ids(state.axes),
     },
     propose: Boolean(propose),
+    declaration,
   };
 }
 

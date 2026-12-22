@@ -183,7 +183,8 @@ class IndexControllerTest extends TestCase
         $this->dependencies['mediaSource']->method('imagesFor')->willReturn([]);
         $this->controller = new IndexController(...$arguments);
         $this->params = new class {
-            public array $post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise'];
+            public array $post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise',
+                'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION];
             public array $query = [];
             public function fromPost($key = null, $default = null)
             {
@@ -335,7 +336,8 @@ class IndexControllerTest extends TestCase
             $this->request->ajax = $ajax;
             foreach ($statuses as $action => $status) {
                 $this->workflowStatus = $status;
-                $this->params->post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise'];
+                $this->params->post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise',
+                'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION];
                 $result = $this->controller->{$action . 'Action'}();
                 $this->assertSame(
                     $ajax ? 'not_found' : 'admin',
@@ -379,6 +381,24 @@ class IndexControllerTest extends TestCase
         $this->request->ajax = true;
         $this->assertTrue($this->controller->proposeAction()->getVariable('updated'));
         $this->assertSame(1, $this->updates);
+    }
+
+    /** TASK-088: «Proponer» needs the responsible declaration, in both contracts. */
+    public function testProposingWithoutTheDeclarationWritesNothing(): void
+    {
+        foreach ([null, '', 'an-older-text', ['x']] as $declaration) {
+            $this->params->post['declaration'] = $declaration;
+            foreach ([true, false] as $ajax) {
+                $this->request->ajax = $ajax;
+                $result = $this->controller->proposeAction();
+                if ($ajax) {
+                    $this->assertFalse($result->getVariable('updated'));
+                    $this->assertSame('declaration_required', $result->getVariable('error'));
+                    $this->assertStringContainsString('declaración', $result->getVariable('message'));
+                }
+                $this->assertSame(0, $this->updates);
+            }
+        }
     }
 
     public function testWorkflowActionsReturnAjaxAndHtmlOutcomes(): void
@@ -1545,7 +1565,8 @@ class IndexControllerTest extends TestCase
         $this->assertSame([7, 7], $removed);
 
         $this->workflowStatus = WorkflowStatus::PROPOSED;
-        $this->params->post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise'];
+        $this->params->post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise',
+                'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION];
         $this->assertTrue($this->data('rejectProposal')['updated']);
         $this->assertSame([7, 7], $removed, 'a rejection keeps the proposal');
 
