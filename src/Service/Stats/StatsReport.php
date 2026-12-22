@@ -384,7 +384,7 @@ final class StatsReport
             // ADR-0013: nunca mentir en silencio sobre un total.
             $rows[] = [
                 '# NOTA',
-                'Resultado acotado a los primeros ' . CatalogSnapshot::STATS_CAP . ' REA del catálogo',
+                'Resultado acotado a los primeros ' . CatalogSnapshot::STATS_CAP . ' recursos educativos del catálogo',
             ];
         }
         return ['filename' => $filename, 'csv' => $this->csvExport->toCsv($headers, $rows)];

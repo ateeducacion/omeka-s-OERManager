@@ -25,6 +25,8 @@ $drawerDetailsUrl = $this->url('admin/oer-manager', ['action' => 'drawer-details
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-master-view.css', 'OERManager'));
 // ADR-0024: the alignment editor's own look (fonts load only when it renders).
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-alignment-editor.css', 'OERManager'));
+// TASK-090 / ADR-0032: the detail drawer's width, tokens and shell look.
+$this->headLink()->appendStylesheet($this->assetUrl('css/oer-drawer.css', 'OERManager'));
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-workflow-badge.css', 'OERManager'));
 // TASK-028: única entrada, módulos ES (asset/js/main.js).
 $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'module');
@@ -142,7 +144,7 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
 // en cualquier caso: sin JS no había nada que pulsar aquí.
 ?>
 <div class="oer-selection-bar" hidden>
-    <span class="oer-selection-count" data-singular="<?php echo $escape($translate('%s REA seleccionado')); /* @translate */ ?>" data-plural="<?php echo $escape($translate('%s REA seleccionados')); /* @translate */ ?>"></span>
+    <span class="oer-selection-count" data-singular="<?php echo $escape($translate('%s recurso educativo seleccionado')); /* @translate */ ?>" data-plural="<?php echo $escape($translate('%s recursos educativos seleccionados')); /* @translate */ ?>"></span>
     <?php if (!empty($canBatchGovernance)): ?>
     <a href="#" class="button oer-batch-governance-open sidebar-content"
        data-sidebar-selector="#oer-batch-sidebar"
@@ -157,9 +159,9 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
 </div>
 
 <p class="oer-select-matching-strip" hidden
-   data-page-all="<?php echo $escape($translate('Los %1$s REA de esta página están seleccionados.')); /* @translate */ ?>"
+   data-page-all="<?php echo $escape($translate('Los %1$s recursos educativos de esta página están seleccionados.')); /* @translate */ ?>"
    data-select-matching="<?php echo $escape($translate('Seleccionar los %1$s que coinciden con el filtro para las acciones en lote')); /* @translate */ ?>"
-   data-matching-all="<?php echo $escape($translate('Los %1$s REA que coinciden con el filtro están seleccionados para las acciones en lote; la visibilidad sigue actuando solo sobre las filas marcadas.')); /* @translate */ ?>"
+   data-matching-all="<?php echo $escape($translate('Los %1$s recursos educativos que coinciden con el filtro están seleccionados para las acciones en lote; la visibilidad sigue actuando solo sobre las filas marcadas.')); /* @translate */ ?>"
    data-clear="<?php echo $escape($translate('Deshacer selección')); /* @translate */ ?>">
     <span class="oer-select-matching-text"></span>
     <button type="button" class="oer-select-matching-action"></button>
@@ -187,7 +189,7 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
         <tr data-resource-id="<?php echo $item->id(); ?>"
             data-edit-url="<?php echo $escape($item->url('edit')); ?>"
             data-integrity="<?php echo $escape($integrityStatuses[$item->id()] ?? 'ok'); ?>">
-            <td class="oer-column-select"><input type="checkbox" class="oer-row-select" name="resource_ids[]" value="<?php echo $item->id(); ?>" aria-label="<?php echo $escape($translate('Seleccionar REA')); ?>"></td>
+            <td class="oer-column-select"><input type="checkbox" class="oer-row-select" name="resource_ids[]" value="<?php echo $item->id(); ?>" aria-label="<?php echo $escape($translate('Seleccionar recurso educativo')); ?>"></td>
             <td class="oer-column-title">
                 <div class="oer-title-cell">
                     <?php

@@ -38,9 +38,9 @@ const FIELD_ERROR_TEXT = {
 const PREVIEW_ERROR_TEXT = {
     'no-field': 'Marca al menos un campo.',
     mode: 'Modo no válido.',
-    empty: 'La selección no contiene REA.',
+    empty: 'La selección no contiene recursos educativos.',
     too_many: 'La selección supera el máximo permitido por lote; acota el filtro.',
-    class_unresolved: 'No se encuentra la clase de REA en esta instalación.',
+    class_unresolved: 'No se encuentra la clase de recurso educativo en esta instalación.',
     computed_truncated: 'El filtro de integridad o de anclaje supera el tope de cálculo; combínalo con otro filtro.',
     plan_expired: 'La previsualización ha caducado. Vuelve a previsualizar.',
     dispatch: 'No se pudo iniciar el lote.',
@@ -58,7 +58,7 @@ const JOB_ERROR_TEXT = {
     job_error: 'El lote terminó con error. Revisa el registro de trabajos.',
     job_stopped: 'El lote se detuvo.',
     job_completed: 'El lote terminó; su resumen ya no está disponible.',
-    plan_unreadable: 'No se puede leer qué REA tocó este lote; no se ha deshecho nada.',
+    plan_unreadable: 'No se puede leer qué recursos educativos tocó este lote; no se ha deshecho nada.',
     unexpected: 'El lote terminó con error. Revisa el registro de trabajos.'
 };
 
@@ -153,8 +153,8 @@ function paintStrip() {
 
 function targetText() {
     return 'matching' === selection.scope
-        ? t('Se aplicará a los %1$s REA que coinciden con el filtro.').replace('%1$s', selection.totalMatching)
-        : t('Se aplicará a %1$s REA seleccionados.').replace('%1$s', selectedIds().length);
+        ? t('Se aplicará a los %1$s recursos educativos que coinciden con el filtro.').replace('%1$s', selection.totalMatching)
+        : t('Se aplicará a %1$s recursos educativos seleccionados.').replace('%1$s', selectedIds().length);
 }
 
 function buildFields(root, governance) {
@@ -247,7 +247,7 @@ function renderPreview(root, response, onApply) {
 
     if (!model.canApply) {
         const none = document.createElement('p');
-        none.textContent = t('No hay nada que escribir: todos los REA ya tienen valor en los campos marcados.');
+        none.textContent = t('No hay nada que escribir: todos los recursos educativos ya tienen valor en los campos marcados.');
         box.appendChild(none);
         box.hidden = false;
         return;
@@ -256,7 +256,7 @@ function renderPreview(root, response, onApply) {
     const apply = document.createElement('button');
     apply.type = 'button';
     apply.className = 'button oer-batch-apply';
-    apply.textContent = t('Aplicar a %1$s REA').replace('%1$s', response.total);
+    apply.textContent = t('Aplicar a %1$s recursos educativos').replace('%1$s', response.total);
     if (model.needsOverwriteConfirm) {
         const confirm = document.createElement('label');
         const box2 = document.createElement('input');
@@ -294,7 +294,7 @@ function renderProgress(root, state, urls, csrf, kind = 'batch') {
         bar.value = model.percent;
         const label = document.createElement('p');
         label.textContent = state.total
-            ? t('%1$s de %2$s REA').replace('%1$s', state.done).replace('%2$s', state.total)
+            ? t('%1$s de %2$s recursos educativos').replace('%1$s', state.done).replace('%2$s', state.total)
             : t('Iniciando…');
         const cancel = document.createElement('button');
         cancel.type = 'button';
@@ -371,7 +371,7 @@ function renderUndoProgress(root, state, urls, csrf) {
         bar.value = model.percent;
         const label = document.createElement('p');
         label.textContent = state.total
-            ? t('Deshaciendo: %1$s de %2$s REA').replace('%1$s', state.done).replace('%2$s', state.total)
+            ? t('Deshaciendo: %1$s de %2$s recursos educativos').replace('%1$s', state.done).replace('%2$s', state.total)
             : t('Iniciando…');
         const cancel = document.createElement('button');
         cancel.type = 'button';
@@ -401,7 +401,7 @@ function renderUndoProgress(root, state, urls, csrf) {
         box.appendChild(summary);
         if (model.review.length) {
             const intro = document.createElement('p');
-            intro.textContent = t('Revisa a mano estos REA:');
+            intro.textContent = t('Revisa a mano estos recursos educativos:');
             const list = document.createElement('ul');
             model.review.forEach(({ id, code }) => {
                 const li = document.createElement('li');
@@ -443,7 +443,7 @@ function rowSummary(row) {
         parts.push(t(MODE_TEXT[row.mode]));
     }
     if (null !== row.planned && undefined !== row.planned) {
-        parts.push(t('%1$s REA en el plan').replace('%1$s', row.planned));
+        parts.push(t('%1$s recursos educativos en el plan').replace('%1$s', row.planned));
     }
     return parts.join(' · ');
 }
@@ -458,7 +458,7 @@ function confirmUndo(root, row, urls, csrf) {
     const text = document.createElement('p');
     const summary = rowSummary(row);
     text.textContent = `${t('Deshacer el lote %1$s').replace('%1$s', row.title)}${summary ? ` (${summary})` : ''}. `
-        + t('Se restaurarán los valores anteriores al lote. Los REA modificados después del lote no se tocarán y aparecerán en el resultado.');
+        + t('Se restaurarán los valores anteriores al lote. Los recursos educativos modificados después del lote no se tocarán y aparecerán en el resultado.');
     const go = document.createElement('button');
     go.type = 'button';
     go.className = 'button oer-batch-undo-go';

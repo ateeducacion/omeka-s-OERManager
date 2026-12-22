@@ -257,7 +257,7 @@ foreach ($items as $item) {
 
 if (null === $withTemplate) {
     skip('un REA con plantilla sigue evaluando la licencia (D-6)',
-        'ningún REA del catálogo tiene plantilla asignada todavía — PEND-012 sigue abierto');
+        'ningún recursos educativos del catálogo tiene plantilla asignada todavía — PEND-012 sigue abierto');
 } else {
     // D-6: con plantilla, el mínimo SIGUE evaluándose. Antes de la rebanada 2
     // este REA no habría producido missing_license ni missing_alignment jamás,

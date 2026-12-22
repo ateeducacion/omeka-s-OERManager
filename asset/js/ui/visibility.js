@@ -134,8 +134,8 @@ export function initVisibility(config) {
             return;
         }
         const message = isPublic
-            ? Omeka.jsTranslate('¿Hacer público %1$s REA?').replace('%1$s', ids.length)
-            : Omeka.jsTranslate('¿Hacer privado %1$s REA?').replace('%1$s', ids.length);
+            ? Omeka.jsTranslate('¿Hacer público %1$s recursos educativos?').replace('%1$s', ids.length)
+            : Omeka.jsTranslate('¿Hacer privado %1$s recursos educativos?').replace('%1$s', ids.length);
         if (!window.confirm(message)) {
             return;
         }
@@ -143,7 +143,7 @@ export function initVisibility(config) {
             paintUpdated(response.updated || [], isPublic);
             if (response.denied && response.denied.length) {
                 window.alert(
-                    Omeka.jsTranslate('No se pudieron actualizar %1$s REA por falta de permiso.')
+                    Omeka.jsTranslate('No se pudieron actualizar %1$s recursos educativos por falta de permiso.')
                         .replace('%1$s', response.denied.length)
                 );
             }

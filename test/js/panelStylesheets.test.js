@@ -9,7 +9,7 @@ import { readdirSync, readFileSync } from 'node:fs';
  * so the proposer saw the editor unstyled.
  */
 const VIEWS = new URL('../../view/oer-manager/admin/index/', import.meta.url);
-const PANEL_STYLESHEETS = ['css/oer-master-view.css', 'css/oer-alignment-editor.css'];
+const PANEL_STYLESHEETS = ['css/oer-master-view.css', 'css/oer-alignment-editor.css', 'css/oer-drawer.css'];
 
 const panelViews = readdirSync(VIEWS)
     .filter((name) => name.endsWith('.phtml'))

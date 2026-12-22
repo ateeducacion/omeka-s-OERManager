@@ -42,12 +42,19 @@ function stageSection(stageId, heading, body, collapsed) {
         + `<summary><h4>${heading}</h4></summary>${body}</details>`;
 }
 
+export const DEFAULT_UNIT = { one: 'recurso educativo', other: 'recursos educativos' };
+
+/** TASK-089: the unit is a string, or {one, other} for «1 recurso educativo» / «3 recursos educativos». */
+function unit(total, reaLabel) {
+    return typeof reaLabel === 'string' ? reaLabel : (total === 1 ? reaLabel.one : reaLabel.other);
+}
+
 function totalBadge(total, reaLabel) {
-    return ` <span class="oer-stats-total">${total} ${escapeHtml(reaLabel)}</span>`;
+    return ` <span class="oer-stats-total">${total} ${escapeHtml(unit(total, reaLabel))}</span>`;
 }
 
 /** «Etapa y curso»: one block per stage with its distinct REA total, courses in level order. */
-export function renderStageCounts(groups, reaLabel = 'REA', collapsed = []) {
+export function renderStageCounts(groups, reaLabel = DEFAULT_UNIT, collapsed = []) {
     if (!groups.length) {
         return '<p class="oer-stats-empty">—</p>';
     }
@@ -95,7 +102,7 @@ export function courseOptions(groups, stageId) {
  * course. `totals` = distinct REA per stage key (from «Etapa y curso»), shown in
  * the summary so a folded stage still says how much it holds.
  */
-export function renderSubjectCounts(groups, collapsed = [], totals = {}, reaLabel = 'REA') {
+export function renderSubjectCounts(groups, collapsed = [], totals = {}, reaLabel = DEFAULT_UNIT) {
     if (!groups.length) {
         return '<p class="oer-stats-empty">—</p>';
     }

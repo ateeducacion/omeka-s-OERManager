@@ -13,8 +13,9 @@ import { escapeHtml } from './escape.js';
 export const DEFAULT_LABELS = {
     subject: 'Materia',
     notApplicable: 'No existe en este curso',
-    gap: 'Sin REA',
-    rea: 'REA'
+    gap: 'Sin recursos educativos',
+    reaOne: 'recurso educativo',
+    rea: 'recursos educativos'
 };
 
 /** 0 for a gap, 1..5 on a logarithmic scale for a count, null for n/a. */
@@ -84,7 +85,7 @@ function cell(count, max, rowLabel, column, labels) {
     if (level === 0) {
         return `<td class="oer-heat-gap" title="${escapeHtml(`${where}: ${labels.gap}`)}">0</td>`;
     }
-    return `<td class="oer-heat-${level}" title="${escapeHtml(`${where}: ${count} ${labels.rea}`)}">${count}</td>`;
+    return `<td class="oer-heat-${level}" title="${escapeHtml(`${where}: ${count} ${count === 1 ? (labels.reaOne ?? labels.rea) : labels.rea}`)}">${count}</td>`;
 }
 
 export function renderHeatmap(coverage, labels = DEFAULT_LABELS) {

@@ -105,7 +105,7 @@ function stageTotals(data) {
 }
 
 function paintStages(data, labels) {
-    paint('etapa', renderStageCounts(data.stageCounts, labels.rea, layout.collapsed.etapa));
+    paint('etapa', renderStageCounts(data.stageCounts, { one: labels.reaOne, other: labels.rea }, layout.collapsed.etapa));
 }
 
 function wireSubjects(data, labels) {
@@ -126,7 +126,7 @@ function wireSubjects(data, labels) {
             filterSubjectGroups(groups, stage, course),
             layout.collapsed.materia,
             stageTotals(data),
-            labels.rea
+            { one: labels.reaOne, other: labels.rea }
         ));
         setQuery(exportLink, { stage, course });
     }

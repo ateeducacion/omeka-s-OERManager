@@ -43,8 +43,8 @@ final class ReaAcl
 
     /** @var array<string, string> role => label */
     public const LABELS = [
-        self::PROPOSER => 'Proponente REA', // @translate
-        self::CURATOR => 'Curador REA', // @translate
+        self::PROPOSER => 'Proponente de recursos educativos', // @translate
+        self::CURATOR => 'Curador de recursos educativos', // @translate
     ];
 
     /**

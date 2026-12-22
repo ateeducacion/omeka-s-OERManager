@@ -319,4 +319,72 @@ final class CurModelTest extends TestCase
         }
         $this->assertSame('', CurModel::block($deep));
     }
+
+    /** TASK-090: a criteria block reads as the competence it groups. */
+    public function testBlockDescriptionPrefersTheGroupedCompetence(): void
+    {
+        $competence = $this->curItem(9, 'cur:CompetenciaEspecifica', 'C1', [
+            'skos:definition' => [$this->value('Generar ideas de proyecto')],
+        ]);
+        $block = $this->curItem(8, 'cur:BloqueCompetencial', 'BC1', [
+            'cur:agrupa' => [$this->value('', $competence, 'resource:item')],
+            'skos:scopeNote' => [$this->value('Con este bloque se comprobará…')],
+        ]);
+        $this->assertSame('Generar ideas de proyecto', CurModel::blockDescription($block));
+    }
+
+    public function testBlockDescriptionFallsBackToDefinitionThenScopeNote(): void
+    {
+        $emptyCompetence = $this->curItem(9, 'cur:CompetenciaEspecifica', 'C1', []);
+        $withDefinition = $this->curItem(8, 'cur:BloqueCompetencial', 'BC1', [
+            'cur:agrupa' => [$this->value('', $emptyCompetence, 'resource:item')],
+            'skos:definition' => [$this->value('Definición del bloque')],
+            'skos:scopeNote' => [$this->value('Nota de alcance')],
+        ]);
+        $this->assertSame('Definición del bloque', CurModel::blockDescription($withDefinition));
+
+        $onlyScope = $this->curItem(7, 'cur:BloqueCompetencial', 'BC2', [
+            'skos:scopeNote' => [$this->value('Nota de alcance')],
+        ]);
+        $this->assertSame('Nota de alcance', CurModel::blockDescription($onlyScope));
+        $this->assertSame('', CurModel::blockDescription($this->curItem(6, 'cur:BloqueCompetencial', 'BC3', [])));
+    }
+
+    /** Final review of 2a, I2: 59 real blocks group two competences; both are shown. */
+    public function testBlockDescriptionJoinsEveryGroupedCompetence(): void
+    {
+        $first = $this->curItem(9, 'cur:CompetenciaEspecifica', 'C1', ['skos:definition' => [$this->value('Primera')]]);
+        $second = $this->curItem(10, 'cur:CompetenciaEspecifica', 'C2', ['skos:definition' => [$this->value('Segunda')]]);
+        $block = $this->curItem(8, 'cur:BloqueCompetencial', 'BC1', [
+            'cur:agrupa' => [$this->value('', $first, 'resource:item'), $this->value('', $second, 'resource:item')],
+        ]);
+        $this->assertSame("Primera\nSegunda", CurModel::blockDescription($block));
+    }
+
+    /** Decision 2026-12-16: the REA's subjects and courses as the classifier's starting point. */
+    public function testAnchorHintResolvesSubjectsAndCourses(): void
+    {
+        $stage = $this->curItem(1, 'cur:Etapa', 'Primaria');
+        $course5 = $this->curItem(15, 'cur:Curso', '5º Primaria', ['cur:etapa' => [$this->value('', $stage, 'resource:item')]]);
+        $course6 = $this->curItem(16, 'cur:Curso', '6º Primaria', ['cur:etapa' => [$this->value('', $stage, 'resource:item')]]);
+        $materia = $this->curItem(40, 'cur:Materia', 'Conocimiento del Medio (Primaria)', [
+            'skos:prefLabel' => [$this->value('Conocimiento del Medio (Primaria)')],
+        ]);
+        $subject = $this->curItem(151, 'cur:MateriaCurso', 'Medio · 5º Primaria', [
+            'cur:etapa' => [$this->value('', $stage, 'resource:item')],
+            'cur:curso' => [$this->value('', $course5, 'resource:item')],
+            'cur:materia' => [$this->value('', $materia, 'resource:item')],
+        ]);
+        $notACourse = $this->curItem(99, 'cur:Materia', 'X', []);
+
+        $this->assertSame(
+            ['etapaIds' => [1], 'subjectNames' => ['Conocimiento del Medio (Primaria)'], 'courseIds' => [15]],
+            CurModel::anchorHint([$subject], [$course5, $course6, $notACourse])
+        );
+        $this->assertSame(
+            ['etapaIds' => [1], 'subjectNames' => [], 'courseIds' => [15, 16]],
+            CurModel::anchorHint([], [$course5, $course6, $notACourse])
+        );
+        $this->assertSame(['etapaIds' => [], 'subjectNames' => [], 'courseIds' => []], CurModel::anchorHint([$notACourse], []));
+    }
 }

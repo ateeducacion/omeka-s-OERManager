@@ -37,8 +37,8 @@ final class PanelAreas
         'integrity' => 'Integridad', // @translate
     ];
 
-    public const PANEL_ERROR_TEXT = 'No se ha podido cargar el detalle de este REA.'; // @translate
-    public const MEDIA_EMPTY_TEXT = 'Este REA no tiene ningún medio.'; // @translate
+    public const PANEL_ERROR_TEXT = 'No se ha podido cargar el detalle de este recurso educativo.'; // @translate
+    public const MEDIA_EMPTY_TEXT = 'Este recurso educativo no tiene ningún medio.'; // @translate
 
     /**
      * El vacío es una invitación a actuar, no un parte: desde TASK-033 el botón

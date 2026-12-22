@@ -723,7 +723,7 @@ class IndexController extends AbstractActionController
 
         if (null === $this->reaSite->siteId()) {
             $this->messenger()->addWarning(
-                'Sin sitio REA configurado: el aviso «REA sin sitio REA» no se evalúa.' // @translate
+                'Sin sitio REA configurado: el aviso «Recurso educativo sin sitio REA» no se evalúa.' // @translate
             );
         }
         foreach ($this->curriculumSiteWarnings() as [$template, $args]) {
@@ -1517,39 +1517,39 @@ class IndexController extends AbstractActionController
      */
     private const WORKFLOW_MESSAGES = [
         'propose' => [
-            'ok' => 'REA propuesto para revisión.', // @translate
-            'invalid' => 'No se pudo proponer el REA: su estado actual no lo permite.', // @translate
-            'denied' => 'No tienes permiso para proponer este REA.', // @translate
+            'ok' => 'Recurso educativo propuesto para revisión.', // @translate
+            'invalid' => 'No se pudo proponer el recurso educativo: su estado actual no lo permite.', // @translate
+            'denied' => 'No tienes permiso para proponer este recurso educativo.', // @translate
         ],
         'reject' => [
             'ok' => 'Propuesta rechazada.', // @translate
-            'invalid' => 'No se pudo rechazar el REA: su estado actual no lo permite.', // @translate
-            'denied' => 'No tienes permiso para rechazar este REA.', // @translate
+            'invalid' => 'No se pudo rechazar el recurso educativo: su estado actual no lo permite.', // @translate
+            'denied' => 'No tienes permiso para rechazar este recurso educativo.', // @translate
         ],
         'publish' => [
-            'ok' => 'REA publicado.', // @translate
-            'invalid' => 'No se pudo publicar el REA: su estado actual no lo permite.', // @translate
-            'denied' => 'No tienes permiso para publicar este REA.', // @translate
+            'ok' => 'Recurso educativo publicado.', // @translate
+            'invalid' => 'No se pudo publicar el recurso educativo: su estado actual no lo permite.', // @translate
+            'denied' => 'No tienes permiso para publicar este recurso educativo.', // @translate
         ],
         'discard' => [
-            'ok' => 'REA descartado.', // @translate
-            'invalid' => 'No se pudo descartar el REA: su estado actual no lo permite.', // @translate
-            'denied' => 'No tienes permiso para descartar este REA.', // @translate
+            'ok' => 'Recurso educativo descartado.', // @translate
+            'invalid' => 'No se pudo descartar el recurso educativo: su estado actual no lo permite.', // @translate
+            'denied' => 'No tienes permiso para descartar este recurso educativo.', // @translate
         ],
         'unpublish' => [
-            'ok' => 'REA despublicado: vuelve a la cola como propuesto.', // @translate
-            'invalid' => 'No se pudo despublicar el REA: su estado actual no lo permite.', // @translate
-            'denied' => 'No tienes permiso para despublicar este REA.', // @translate
+            'ok' => 'Recurso educativo despublicado: vuelve a la cola como propuesto.', // @translate
+            'invalid' => 'No se pudo despublicar el recurso educativo: su estado actual no lo permite.', // @translate
+            'denied' => 'No tienes permiso para despublicar este recurso educativo.', // @translate
         ],
         'withdraw' => [
-            'ok' => 'Propuesta retirada: el REA vuelve a borrador.', // @translate
-            'invalid' => 'No se pudo retirar la propuesta: el REA ya no está propuesto.', // @translate
+            'ok' => 'Propuesta retirada: el recurso educativo vuelve a borrador.', // @translate
+            'invalid' => 'No se pudo retirar la propuesta: el recurso educativo ya no está propuesto.', // @translate
             'denied' => 'No tienes permiso para retirar esta propuesta.', // @translate
         ],
         'reopen' => [
-            'ok' => 'REA reabierto: vuelve a la cola como propuesto.', // @translate
-            'invalid' => 'No se pudo reabrir el REA: su estado actual no lo permite.', // @translate
-            'denied' => 'No tienes permiso para reabrir este REA.', // @translate
+            'ok' => 'Recurso educativo reabierto: vuelve a la cola como propuesto.', // @translate
+            'invalid' => 'No se pudo reabrir el recurso educativo: su estado actual no lo permite.', // @translate
+            'denied' => 'No tienes permiso para reabrir este recurso educativo.', // @translate
         ],
     ];
 
@@ -1749,10 +1749,10 @@ class IndexController extends AbstractActionController
         );
     }
 
-    public const NOT_FOUND_MESSAGE = 'El REA no existe o no se puede leer.'; // @translate
+    public const NOT_FOUND_MESSAGE = 'El recurso educativo no existe o no se puede leer.'; // @translate
 
     // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-    public const GOVERNANCE_UNDO_MESSAGE = 'El último cambio de este REA es de licencia o autoría: solo el equipo curador puede deshacerlo.'; // @translate
+    public const GOVERNANCE_UNDO_MESSAGE = 'El último cambio de este recurso educativo es de licencia o autoría: solo el equipo curador puede deshacerlo.'; // @translate
 
     /**
      * Esqueleto común de una transición: POST, CSRF, motivo si hace falta,

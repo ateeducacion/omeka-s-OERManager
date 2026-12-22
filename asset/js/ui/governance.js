@@ -1,4 +1,4 @@
-import { TERMS, buildPayload, validate, rows, sealLine } from '../core/governanceModel.js';
+import { TERMS, buildPayload, validate, rows, sealLine, sealFixTerm } from '../core/governanceModel.js';
 import { messageFor } from '../core/messages.js';
 import { GOVERNANCE_SLOT } from './drawerDetails.js';
 import { refreshIntegrity } from './panelIntegrity.js';
@@ -88,30 +88,41 @@ function parseGovernance(section) {
     }
 }
 
-function buildForm(governance) {
+/** TASK-090 part 3: with `onlyTerm`, only that field (the pencil's). */
+function buildForm(governance, onlyTerm) {
     const formEl = document.createElement('div');
     formEl.className = 'oer-governance-edit-form';
     const initial = {};
 
-    const licence = buildVocabField(TERMS.LICENCE, 'Licencia', governance, 'licence');
-    formEl.appendChild(licence.el);
-    initial.licence = licence.initial;
+    if (!onlyTerm || TERMS.LICENCE === onlyTerm) {
+        const licence = buildVocabField(TERMS.LICENCE, 'Licencia', governance, 'licence');
+        formEl.appendChild(licence.el);
+        initial.licence = licence.initial;
+    }
 
-    const authors = buildAuthorsField(governance);
-    formEl.appendChild(authors.el);
-    initial.creator = authors.initial;
+    if (!onlyTerm || TERMS.CREATOR === onlyTerm) {
+        const authors = buildAuthorsField(governance);
+        formEl.appendChild(authors.el);
+        initial.creator = authors.initial;
+    }
 
-    const publisher = buildVocabField(TERMS.PUBLISHER, 'Editor', governance, 'publisher');
-    formEl.appendChild(publisher.el);
-    initial.publisher = publisher.initial;
+    if (!onlyTerm || TERMS.PUBLISHER === onlyTerm) {
+        const publisher = buildVocabField(TERMS.PUBLISHER, 'Editor', governance, 'publisher');
+        formEl.appendChild(publisher.el);
+        initial.publisher = publisher.initial;
+    }
 
-    const rightsHolder = buildTextField(TERMS.RIGHTS_HOLDER, 'Titular de derechos', rightsHolderInitial(governance));
-    formEl.appendChild(rightsHolder.el);
-    initial.rightsHolder = rightsHolder.initial;
+    if (!onlyTerm || TERMS.RIGHTS_HOLDER === onlyTerm) {
+        const rightsHolder = buildTextField(TERMS.RIGHTS_HOLDER, 'Titular de derechos', rightsHolderInitial(governance));
+        formEl.appendChild(rightsHolder.el);
+        initial.rightsHolder = rightsHolder.initial;
+    }
 
-    const source = buildTextField(TERMS.SOURCE, 'Fuente', firstEntryRaw((governance.values || {})[TERMS.SOURCE]));
-    formEl.appendChild(source.el);
-    initial.source = source.initial;
+    if (!onlyTerm || TERMS.SOURCE === onlyTerm) {
+        const source = buildTextField(TERMS.SOURCE, 'Fuente', firstEntryRaw((governance.values || {})[TERMS.SOURCE]));
+        formEl.appendChild(source.el);
+        initial.source = source.initial;
+    }
 
     const formError = document.createElement('p');
     formError.className = 'oer-governance-form-error';
@@ -238,16 +249,37 @@ function showFormError(formEl, message) {
  * render is built to agree with (Task 10), so a save cannot show something
  * the phtml itself would not show for the same data.
  */
+const PEN_SVG = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+    + ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/>'
+    + '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+
+/** TASK-090 part 3: the pencil of one field (static SVG, no data in it). */
+function buildPen(term, label) {
+    const pen = document.createElement('button');
+    pen.type = 'button';
+    pen.className = 'oer-gov-pen';
+    pen.dataset.term = term;
+    const name = Omeka.jsTranslate('Editar') + ' ' + Omeka.jsTranslate(label).toLowerCase();
+    pen.setAttribute('aria-label', name);
+    pen.title = name;
+    pen.innerHTML = PEN_SVG;
+    return pen;
+}
+
 function renderReadRows(section, governanceAnswer) {
     const dl = section.querySelector('dl');
     if (!dl) {
         return;
     }
+    const editable = !!section.dataset.governance;
     dl.textContent = '';
     rows(governanceAnswer).forEach((row) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'oer-gov-row';
+        wrap.dataset.term = row.term;
         const dt = document.createElement('dt');
         dt.textContent = Omeka.jsTranslate(row.label);
-        dl.appendChild(dt);
+        wrap.appendChild(dt);
 
         const dd = document.createElement('dd');
         const span = document.createElement('span');
@@ -265,7 +297,11 @@ function renderReadRows(section, governanceAnswer) {
             warn.textContent = Omeka.jsTranslate('No está en la lista de licencias aprobadas');
             dd.appendChild(warn);
         }
-        dl.appendChild(dd);
+        if (editable) {
+            dd.appendChild(buildPen(row.term, row.label));
+        }
+        wrap.appendChild(dd);
+        dl.appendChild(wrap);
     });
 }
 
@@ -362,33 +398,91 @@ function updateSealIcon(cell, seal) {
  * element the event handed over, not re-queried from a wider root.
  * @param {Element} section
  */
+/**
+ * TASK-090 part 3, ruling R2: the seal, when not granted, offers the first
+ * field it misses. Only when the curator can edit (`data-governance`).
+ */
+function addSealFix(section) {
+    const seal = section.querySelector('.oer-seal');
+    const old = seal ? seal.querySelector('.oer-seal-fix') : null;
+    if (old) {
+        old.remove();
+    }
+    const governance = parseGovernance(section);
+    if (!seal || !governance || 'granted' === seal.dataset.state) {
+        return;
+    }
+    const term = sealFixTerm(governance);
+    if (!term) {
+        return;
+    }
+    const label = (rows(governance).find((row) => row.term === term) || {}).label || '';
+    const fix = document.createElement('button');
+    fix.type = 'button';
+    fix.className = 'button oer-seal-fix';
+    fix.dataset.term = term;
+    fix.textContent = Omeka.jsTranslate('Completar') + ': ' + Omeka.jsTranslate(label).toLowerCase();
+    seal.appendChild(fix);
+}
+
 function mountSection(section) {
     const panelEl = section.closest('.oer-detail-panel');
-    const formSlot = section.querySelector('.oer-governance-form');
-    if (!panelEl || !formSlot) {
+    if (!panelEl) {
         return;
     }
 
     let governance = null;
     let initial = null;
 
-    function closeForm() {
-        section.dataset.mode = 'read';
-        formSlot.textContent = '';
-        governance = null;
-        initial = null;
+    let openTerm = null;
+
+    function pens() {
+        return Array.from(section.querySelectorAll('.oer-gov-pen'));
     }
 
-    function openForm() {
+    function closeForm() {
+        const row = openTerm ? section.querySelector(`.oer-gov-row[data-term="${openTerm}"]`) : null;
+        const form = section.querySelector('.oer-governance-edit-form');
+        if (form) {
+            form.remove();
+        }
+        if (row) {
+            delete row.dataset.editing;
+        }
+        section.dataset.mode = 'read';
+        pens().forEach((pen) => {
+            pen.disabled = false;
+        });
+        const back = openTerm ? section.querySelector(`.oer-gov-pen[data-term="${openTerm}"]`) : null;
+        governance = null;
+        initial = null;
+        openTerm = null;
+        if (back) {
+            back.focus();
+        }
+        addSealFix(section);
+    }
+
+    /** TASK-090 part 3: one field opens in its own row; the other pencils wait. */
+    function openField(term) {
         governance = parseGovernance(section);
-        if (!governance) {
+        const row = section.querySelector(`.oer-gov-row[data-term="${term}"]`);
+        if (!governance || !row || openTerm) {
             return;
         }
-        const built = buildForm(governance);
+        const built = buildForm(governance, term);
         initial = built.initial;
-        formSlot.textContent = '';
-        formSlot.appendChild(built.formEl);
+        openTerm = term;
+        row.dataset.editing = 'true';
+        row.querySelector('dd').appendChild(built.formEl);
         section.dataset.mode = 'edit';
+        pens().forEach((pen) => {
+            pen.disabled = true;
+        });
+        const fix = section.querySelector('.oer-seal-fix');
+        if (fix) {
+            fix.remove();
+        }
         const first = built.formEl.querySelector('select, input');
         if (first) {
             first.focus();
@@ -396,7 +490,7 @@ function mountSection(section) {
     }
 
     function submit() {
-        const formEl = formSlot.firstElementChild;
+        const formEl = section.querySelector('.oer-governance-edit-form');
         if (!formEl || !governance) {
             return;
         }
@@ -467,13 +561,28 @@ function mountSection(section) {
             });
     }
 
-    $(section).on('click', '.oer-governance-edit', openForm);
-    $(formSlot).on('click', '.oer-governance-add-author', () => addAuthorRow(formSlot.firstElementChild));
-    $(formSlot).on('click', '.oer-governance-remove-author', function () {
+    $(section).on('click', '.oer-gov-pen', function () {
+        openField(this.dataset.term);
+    });
+    $(section).on('click', '.oer-seal-fix', function () {
+        openField(this.dataset.term);
+    });
+    $(section).on('click', '.oer-governance-add-author', () => addAuthorRow(section.querySelector('.oer-governance-edit-form')));
+    $(section).on('click', '.oer-governance-remove-author', function () {
         $(this).closest('.oer-governance-author-row').remove();
     });
-    $(formSlot).on('click', '.oer-governance-cancel', closeForm);
-    $(formSlot).on('click', '.oer-governance-save', submit);
+    $(section).on('click', '.oer-governance-cancel', closeForm);
+    $(section).on('click', '.oer-governance-save', submit);
+    // Esc cancels the open field (review focus 2).
+    $(section).on('keydown', '.oer-governance-edit-form', (event) => {
+        // Only the field closes, not the drawer behind it (drawer.js listens on document).
+        if ('Escape' === event.key) {
+            event.preventDefault();
+            event.stopPropagation();
+            closeForm();
+        }
+    });
+    addSealFix(section);
 }
 
 /**

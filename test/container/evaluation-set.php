@@ -49,6 +49,10 @@ if (PHP_SAPI !== 'cli') {
  *                   this model; Jev and the reranker keep the STORED configuration, as production builds
  *                   them. Built in memory; the stored settings are not touched
  *   --classifier-reasoning=effort  with --classifier: reasoning effort for that model; default off
+ *   --hint=truth|wrong  decision 2026-12-16: give the classifier the REA's course and subject as
+ *                   ProposeRunner does in production. `truth` uses the package's own (the best case);
+ *                   `wrong` keeps its first course but swaps the subject for another of that course,
+ *                   to check the blind fallback. Without it: no hint, as before.
  *   --guided        TASK-055 (ADR-0029): give the cataloguer the package's declared anchoring and the
  *                   extractor's declared piece, as production does. The truth IS that declaration, so a
  *                   guided run checks the path end to end; it is not a measure of the model. Without it
@@ -112,7 +116,12 @@ $settings = $services->get('Omeka\Settings');
 
 $options = getopt('', ['no-llm', 'ids:', 'out:', 'runs:', 'resume', 'exclude:', 'rescore', 'price:', 'label:',
     'strategy:', 'threshold:', 'caps:', 'guided', 'model:', 'rerank:', 'rerank-reasoning:',
-    'classifier:', 'classifier-reasoning:']);
+    'classifier:', 'classifier-reasoning:', 'hint:']);
+$hintMode = (string) ($options['hint'] ?? '');
+if (!in_array($hintMode, ['', 'truth', 'wrong'], true)) {
+    fwrite(STDERR, "--hint must be truth or wrong\n");
+    exit(1);
+}
 $rerankReasoning = trim((string) ($options['rerank-reasoning'] ?? ''));
 $rerankModel = trim((string) ($options['rerank'] ?? ''));
 $modelOverride = trim((string) ($options['model'] ?? ''));
@@ -694,6 +703,7 @@ $report = [
     'config' => [
         'label' => (string) ($options['label'] ?? ''),
         'mode' => $guided ? 'guided' : 'blind',
+        'hint' => $hintMode,
         'model_override' => $modelOverride,
         'rerank_model' => $rerankModel,
         'rerank_reasoning' => $rerankReasoning,
@@ -772,6 +782,21 @@ foreach (array_values(array_unique($ids)) as $id) {
         $row['title'], count($truth['lrmi:educationalLevel']), count($truth['schema:about']),
         count($truth['lrmi:teaches']), count($truth['lrmi:assesses']), count($truth['unresolved']), $row['media_mb']);
 
+    // Decision 2026-12-16: the hint ProposeRunner would pass (course and subject ids).
+    $hint = [];
+    if ('truth' === $hintMode) {
+        $hint = ['courses' => $truth['lrmi:educationalLevel'], 'subjects' => $truth['schema:about']];
+    } elseif ('wrong' === $hintMode && $truth['lrmi:educationalLevel']) {
+        $course = (int) $truth['lrmi:educationalLevel'][0];
+        $others = array_values(array_filter(
+            $services->get(\OERManager\Service\CurriculumSearch::class)
+                ->searchDimension('schema:about', '', ['level' => [$course]], 50),
+            static fn (array $one): bool => !in_array((int) $one['id'], $truth['schema:about'], true)
+        ));
+        $hint = ['courses' => [$course], 'subjects' => $others ? [(int) $others[0]['id']] : []];
+    }
+    $row['hint'] = $hint;
+
     // Sampling is not deterministic (temperature > 0): one run per REA is not a
     // measure. Each run is scored on its own; failed runs (provider timeout…)
     // are counted apart and never scored as zero.
@@ -785,7 +810,8 @@ foreach (array_values(array_unique($ids)) as $id) {
                 null,
                 // Guided: what ProposeRunner hands over in production (ADR-0029).
                 $guided ? ['alignment' => array_intersect_key($truth, array_flip(DIMENSIONS)),
-                    'unresolved' => $truth['unresolved']] : null
+                    'unresolved' => $truth['unresolved']] : null,
+                $hint
             );
         } catch (\Throwable $e) {
             $row['runs'][] = ['error' => get_class($e) . ': ' . $e->getMessage()];
@@ -799,6 +825,12 @@ foreach (array_values(array_unique($ids)) as $id) {
             'timings' => $debug['timings'] ?? [],
             'usage' => EvaluationMetrics::usage($debug),
             'leaf_steps' => leafSteps($debug['curricular'] ?? []),
+            // Decision 2026-12-16: whether the hint was confirmed by the blind subject choice and used.
+            'hint_step' => array_intersect_key(
+                current(array_filter((array) ($debug['curricular'] ?? []),
+                    static fn ($s): bool => 'hint' === ($s['step'] ?? null))) ?: [],
+                ['confirmed' => 1, 'fallback' => 1]
+            ),
         ];
         $result += scoreRun($result, $truth, $scorer, $api);
         $row['runs'][] = $result;

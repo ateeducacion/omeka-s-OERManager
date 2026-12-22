@@ -256,9 +256,24 @@ class ModuleRuntimeTest extends TestCase
                 return $this->fieldset;
             }
         };
-        $this->module([])->addBrowseConfigElements((new Event())->setTarget($form));
+        // Omeka's browse-defaults-form.js parses the element value as JSON on
+        // load, so the element needs the current config, as core's own have.
+        $browse = new class {
+            public array $calls = [];
+            public function getBrowseConfig(string $context, string $resourceType, ?int $userId = null): array
+            {
+                $this->calls[] = [$context, $resourceType, $userId];
+                return ['sort_by' => 'modified', 'sort_order' => 'desc'];
+            }
+        };
+        $this->module(['Omeka\Browse' => $browse])->addBrowseConfigElements((new Event())->setTarget($form));
         $this->assertCount(2, $fieldset->elements);
         $this->assertSame(7, $fieldset->elements['columns_admin_oer_items']['options']['columns_user_id']);
+        $this->assertSame(
+            '{"sort_by":"modified","sort_order":"desc"}',
+            $fieldset->elements['browse_defaults_admin_oer_items']['attributes']['value'] ?? null
+        );
+        $this->assertSame([['admin', 'oer_items', 7]], $browse->calls);
     }
 
     public function testSaveListenerOnlyLogsLearningResourceIssues(): void
@@ -899,7 +914,7 @@ class ModuleRuntimeTest extends TestCase
 
     public function testAddFormLocksAndExplainsForReaTemplateOnly(): void
     {
-        $note = 'Los REA se crean privados; se publican al curarlos.';
+        $note = 'Los recursos educativos se crean privados; se publican al curarlos.';
         // The REA template in the query: non-admin actors get the lock and the notice.
         foreach (['rea_proponente' => true, 'editor' => true, 'global_admin' => false] as $role => $locked) {
             $module = $this->governedModule($role, []);
@@ -921,7 +936,7 @@ class ModuleRuntimeTest extends TestCase
 
     public function testBatchNoticeAppearsWhenASelectedItemIsGoverned(): void
     {
-        $note = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        $note = 'Los recursos educativos de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
         $cases = [
             'one governed' => [[$this->itemRep(1), $this->itemRep(7)], true],
             'none governed' => [[$this->itemRep(1), $this->itemRep(2)], false],
@@ -939,8 +954,8 @@ class ModuleRuntimeTest extends TestCase
     /** R10: no notice for global_admin; curators are told only visibility and owner changes are dropped. */
     public function testBatchNoticeIsWordedPerRole(): void
     {
-        $curator = 'Los cambios de visibilidad o propietario de los REA de la selección se omitirán.';
-        $other = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        $curator = 'Los cambios de visibilidad o propietario de los recursos educativos de la selección se omitirán.';
+        $other = 'Los recursos educativos de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
         foreach (['global_admin' => '', 'rea_curador' => $curator, 'rea_proponente' => $other, 'editor' => $other] as $role => $note) {
             $view = new \Laminas\View\Renderer\PhpRenderer();
             $view->vars['resources'] = [$this->itemRep(7)];
@@ -953,7 +968,7 @@ class ModuleRuntimeTest extends TestCase
 
     public function testBatchNoticeOnAllShowsUnlessTheQueryExcludesReaClass(): void
     {
-        $note = 'Los REA de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
+        $note = 'Los recursos educativos de la selección siguen el flujo de curación: se omitirán y quedarán en el registro del trabajo.';
         $api = $this->createMock(Manager::class);
         $api->method('search')->willReturn(new Response([$this->itemRep(42)]));
         foreach ([[[], true], [['resource_class_id' => ['42']], true], [['resource_class_id' => ['5']], false]] as [$query, $shown]) {

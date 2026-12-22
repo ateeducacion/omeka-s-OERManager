@@ -11,8 +11,8 @@ use OERManager\Service\Llm\LlmClientInterface;
  * Clasificador curricular bottom-up (ADR-0010). Etapa(s) y materia(s) delimitan
  * el contexto (Fase A) en multi-select, sin fijar curso; el LLM selecciona
  * saberes y criterios por su descripción cruzando etapas/materias/cursos (Fases
- * B/C); los criterios se acotan a los cursos derivados de los saberes elegidos
- * (más precisos; fallback sin saberes → criterios de la materia). Curso
+ * B/C); los criterios se acotan a los cursos de los saberes ancla (más
+ * precisos; fallback sin saberes → criterios de la materia). Curso
  * (lrmi:educationalLevel) y materia (schema:about) se DERIVAN de las hojas
  * elegidas (Fase D) → subgrafo coherente por construcción. La etapa solo acota:
  * nunca se escribe (ADR-0022: navegación).
@@ -108,8 +108,9 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
 
     /**
      * Hojas ancla por dimensión (TASK-062): con Jev y tope, todas las de P(sí) ≥
-     * umbral, aunque solo se propongan las K primeras; de ellas salen el curso
-     * derivado y el filtro de cursos de los criterios. Sin Jev, las elegidas.
+     * umbral, aunque solo se propongan las K primeras; de las de saberes sale el
+     * filtro de cursos de los criterios. El curso escrito sale solo de las hojas
+     * propuestas (ADR-0016). Sin Jev, las elegidas.
      *
      * @var array<string,list<array<string,mixed>>>
      */
@@ -138,6 +139,83 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
         $this->gathered = [];
         $this->anchors = [];
 
+        $hint = $context->hint();
+        if ($hint['courses'] || $hint['subjects']) {
+            $mark = count($this->trace);
+            $resolved = $this->resolver->describeHint($hint['courses'], $hint['subjects']);
+            $confirmed = $this->confirmHintedSubjects($context, $resolved);
+            $result = false === $confirmed ? [] : $this->classifyWithin($context, $resolved);
+            $found = !empty($result[self::TEACHES]) || !empty($result[self::ASSESSES]);
+            $step = ['step' => 'hint', 'used' => true, 'confirmed' => $confirmed, 'fallback' => !$found,
+                'courses' => $hint['courses'], 'subjects' => $hint['subjects']];
+            if ($found) {
+                $this->trace[] = $step;
+                return $result;
+            }
+            // Nothing inside the hint: forget that attempt and search blind.
+            array_splice($this->trace, $mark);
+            $this->trace[] = $step;
+            $this->justifications = [];
+            $this->suggestions = [];
+            $this->gathered = [];
+            $this->anchors = [];
+        }
+        return $this->classifyBlind($context);
+    }
+
+    /**
+     * Decision 2026-12-16 (strict fallback): a hinted subject is trusted only
+     * when the blind subject choice, made among all the subjects of the
+     * hint's stages and without being told the hint, includes it. A wrong
+     * subject still finds leaves inside itself, so "nothing found" alone
+     * cannot catch it. Null when the hint has no subject to check.
+     *
+     * @param array{etapaIds:list<int>, subjectNames:list<string>, courseIds:list<int>} $resolved
+     */
+    private function confirmHintedSubjects(ItemContext $context, array $resolved): ?bool
+    {
+        $hinted = array_values(array_map('strval', $resolved['subjectNames'] ?? []));
+        $etapaIds = array_values(array_map('intval', $resolved['etapaIds'] ?? []));
+        if (!$hinted || !$etapaIds) {
+            return null;
+        }
+        $chosen = $this->pickSubjectNames($this->gatherFamilies($etapaIds), $context->coarseText());
+        return (bool) array_intersect($hinted, $chosen);
+    }
+
+    /**
+     * Decision 2026-12-16: the REA's own subjects (or, without them, its
+     * courses) delimit the search instead of the stage and subject steps.
+     *
+     * @param array{etapaIds:list<int>, subjectNames:list<string>, courseIds:list<int>} $resolved
+     * @return array<string,int[]>
+     */
+    private function classifyWithin(ItemContext $context, array $resolved): array
+    {
+        $etapaIds = array_values(array_map('intval', $resolved['etapaIds'] ?? []));
+        $courseIds = array_values(array_map('intval', $resolved['courseIds'] ?? []));
+        $subjectNames = array_values(array_map('strval', $resolved['subjectNames'] ?? []));
+        if (!$etapaIds) {
+            return [];
+        }
+        $coarse = $context->coarseText();
+        if (!$subjectNames) {
+            // Only courses: choose the subject among those courses' subjects.
+            $families = array_filter(
+                $this->gatherFamilies($etapaIds),
+                static fn (array $family): bool => (bool) array_intersect(array_keys($family['courses']), $courseIds)
+            );
+            $subjectNames = $this->pickSubjectNames($families, $coarse);
+            if (!$subjectNames) {
+                return [];
+            }
+        }
+        return $this->classifyLeaves($etapaIds, $subjectNames, $courseIds, $coarse, $context->fineText());
+    }
+
+    /** @return array<string,int[]> */
+    private function classifyBlind(ItemContext $context): array
+    {
         // Pasos gruesos (etapa/materia/bloque) con la ficha; pasos finos
         // (saberes/criterios) con ficha + crudo de medios (ADR-0011).
         $coarse = $context->coarseText();
@@ -161,9 +239,29 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
         // escriben; el curso escrito se deriva en la Fase D.
         $courseIds = $this->pickCourseIds($families, $subjectNames, $coarse);
 
+        return $this->classifyLeaves($etapaIds, $subjectNames, $courseIds, $coarse, $fine);
+    }
+
+    /**
+     * Fases B–D: knowledge, criteria and the course and subject derived from them.
+     *
+     * @param int[] $etapaIds
+     * @param string[] $subjectNames
+     * @param int[] $courseIds
+     * @return array<string,int[]>
+     */
+    private function classifyLeaves(
+        array $etapaIds,
+        array $subjectNames,
+        array $courseIds,
+        string $coarse,
+        string $fine
+    ): array {
         $result = [];
         /** @var array<int,bool> $derivedCourses */
         $derivedCourses = [];
+        /** @var array<int,bool> $anchorCourses cursos de las anclas de saberes: acotan los criterios */
+        $anchorCourses = [];
         /** @var array<int,bool> $subjectIds */
         $subjectIds = [];
 
@@ -185,23 +283,22 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
         $teachesRows = $this->selectRows('Saberes básicos', $teaches, $fine, self::TEACHES, $withJev ? $narrow : null);
         if ($teachesRows) {
             $result[self::TEACHES] = array_map(static fn (array $c): int => (int) $c['id'], $teachesRows);
-            $anchors = $this->anchors[self::TEACHES] ?? $teachesRows;
-            $this->collectLineage($anchors, $teachesRows, $derivedCourses, $subjectIds);
+            $this->collectCourses($this->anchors[self::TEACHES] ?? $teachesRows, $anchorCourses);
+            $this->collectLineage($teachesRows, $derivedCourses, $subjectIds);
         }
 
         // Fase C — Criterios; acotados a los cursos de los saberes elegidos (si los hay).
         $assesses = $this->gatherLeaves(self::ASSESSES, $etapaIds, $subjectNames, $courseIds);
-        if ($derivedCourses) {
+        if ($anchorCourses) {
             $assesses = array_values(array_filter(
                 $assesses,
-                static fn (array $c): bool => isset($derivedCourses[(int) ($c['courseId'] ?? 0)])
+                static fn (array $c): bool => isset($anchorCourses[(int) ($c['courseId'] ?? 0)])
             ));
         }
         $assessesRows = $this->selectRows('Criterios de evaluación', $assesses, $fine, self::ASSESSES);
         if ($assessesRows) {
             $result[self::ASSESSES] = array_map(static fn (array $c): int => (int) $c['id'], $assessesRows);
-            $anchors = $this->anchors[self::ASSESSES] ?? $assessesRows;
-            $this->collectLineage($anchors, $assessesRows, $derivedCourses, $subjectIds);
+            $this->collectLineage($assessesRows, $derivedCourses, $subjectIds);
         }
 
         // Fase D — Derivación: curso y materia = padres reales de las hojas.
@@ -496,26 +593,36 @@ final class CurricularClassifier implements ClassifierInterface, TraceableInterf
     }
 
     /**
-     * Acumula el linaje como conjuntos: cursos de las anclas, materias de las
-     * filas propuestas (TASK-062; sin tope, ambas son las mismas filas).
+     * Acumula el linaje de las filas PROPUESTAS como conjuntos: curso y materia
+     * salen de las mismas hojas, así ningún curso queda sin materia que lo
+     * sostenga (ADR-0016). Las anclas de Jev más allá del tope no escriben curso:
+     * solo acotan los criterios (collectCourses).
      *
-     * @param array<int,array<string,mixed>> $anchorRows
      * @param array<int,array<string,mixed>> $rows
      * @param array<int,bool> $courseIds
      * @param array<int,bool> $subjectIds
      */
-    private function collectLineage(array $anchorRows, array $rows, array &$courseIds, array &$subjectIds): void
+    private function collectLineage(array $rows, array &$courseIds, array &$subjectIds): void
     {
-        foreach ($anchorRows as $c) {
-            $cId = (int) ($c['courseId'] ?? 0);
-            if ($cId > 0) {
-                $courseIds[$cId] = true;
-            }
-        }
+        $this->collectCourses($rows, $courseIds);
         foreach ($rows as $c) {
             $sId = (int) ($c['subjectId'] ?? 0);
             if ($sId > 0) {
                 $subjectIds[$sId] = true;
+            }
+        }
+    }
+
+    /**
+     * @param array<int,array<string,mixed>> $rows
+     * @param array<int,bool> $courseIds
+     */
+    private function collectCourses(array $rows, array &$courseIds): void
+    {
+        foreach ($rows as $c) {
+            $cId = (int) ($c['courseId'] ?? 0);
+            if ($cId > 0) {
+                $courseIds[$cId] = true;
             }
         }
     }

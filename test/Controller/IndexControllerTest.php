@@ -979,7 +979,7 @@ class IndexControllerTest extends TestCase
         $this->dependencies['formElementManager']->method('get')->willReturn($form);
         $this->dependencies['reaSite']->method('exists')->willReturnCallback(static fn (int $id): bool => 1 === $id);
         $settings = $this->dependencies['settings'];
-        $off = 'Sin sitio REA configurado: el aviso «REA sin sitio REA» no se evalúa.';
+        $off = 'Sin sitio REA configurado: el aviso «Recurso educativo sin sitio REA» no se evalúa.';
 
         $this->request->post = false;
         $this->controller->configAction();

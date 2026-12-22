@@ -1,0 +1,169 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OERManager\Test\Cli;
+
+use OERManager\Cli\ImportLotCommand;
+use OERManager\Service\Import\LotImporter;
+use OERManager\Service\Import\LotUrlPolicy;
+use OERManager\Test\Support\CliHarness;
+use Omeka\Api\Exception\NotFoundException;
+use Omeka\Api\Manager;
+use Omeka\Api\Response;
+use PHPUnit\Framework\TestCase;
+
+/** TASK-072: oer:import-lot (spec 2026-12-18, section 5). */
+final class ImportLotCommandTest extends TestCase
+{
+    private string $dir;
+    private ?array $received = null;
+    private ?int $owner = null;
+    private array $outcomes = ['created'];
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/oer_import_lot_' . bin2hex(random_bytes(6));
+        mkdir($this->dir);
+    }
+
+    protected function tearDown(): void
+    {
+        array_map('unlink', glob($this->dir . '/*') ?: []);
+        rmdir($this->dir);
+    }
+
+    private function lotFile(string $name = 'lote.json', ?array $lot = null): string
+    {
+        $path = $this->dir . '/' . $name;
+        file_put_contents($path, json_encode($lot ?? [
+            'format' => 'oermanager-lot/1',
+            'lot' => ['key' => 'rd-01', 'title' => 'Lote 1'],
+            'resources' => [['key' => 'formidable:1', 'dcterms:title' => 'Uno']],
+        ]));
+        return $path;
+    }
+
+    private function cli(string $role = 'rea_curador'): CliHarness
+    {
+        // The command reads only id(), name() and role() (UserRepresentation has no test stub).
+        $user = new class ($role) {
+            public function __construct(private string $role)
+            {
+            }
+            public function id(): int
+            {
+                return 42;
+            }
+            public function name(): string
+            {
+                return 'Curadora';
+            }
+            public function role(): string
+            {
+                return $this->role;
+            }
+        };
+        $api = $this->createMock(Manager::class);
+        $api->method('search')->willReturnCallback(static fn (string $r, array $q) => new Response(
+            'users' === $r && 'cur@example.org' === ($q['email'] ?? null) ? [$user] : []
+        ));
+        $api->method('read')->willReturnCallback(static function (string $r, $id) {
+            if ('sites' === $r && 3 === (int) $id) {
+                return new Response((object) ['id' => 3]);
+            }
+            throw new NotFoundException('missing');
+        });
+        $importer = $this->createMock(LotImporter::class);
+        $importer->method('import')->willReturnCallback(function (array $parsed, array $options) {
+            $this->received = $options;
+            return ['format' => LotImporter::RESULT_FORMAT, 'lot' => 'rd-01', 'item_set' => 812, 'dry_run' => false,
+                'unknown_keys' => [], 'resources' => array_map(
+                    static fn (string $o): array => ['key' => 'formidable:1', 'outcome' => $o],
+                    $this->outcomes
+                )];
+        });
+        return new CliHarness([
+            'Omeka\\ApiManager' => $api,
+            LotImporter::FACTORY => function (int $ownerId) use ($importer) {
+                $this->owner = $ownerId;
+                return $importer;
+            },
+        ]);
+    }
+
+    private static function input(string $file, array $extra = []): array
+    {
+        return $extra + ['source' => $file, 'site' => '3', 'as' => 'cur@example.org',
+            'allowHost' => 'www3.gobiernodecanarias.org,.gobiernodecanarias.org'];
+    }
+
+    public function testImportsAsTheCuratorAndWritesTheResultNextToTheLot(): void
+    {
+        $cli = $this->cli();
+        $file = $this->lotFile();
+        $this->assertSame(0, $cli->run(new ImportLotCommand(), self::input($file)));
+
+        $this->assertSame(42, $this->owner);
+        $this->assertSame(3, $this->received['site']);
+        $this->assertSame('Curadora', $this->received['contributor']);
+        $this->assertFalse($this->received['dryRun']);
+        $this->assertSame(100 * 1024 * 1024, $this->received['maxBytes']);
+        $this->assertInstanceOf(LotUrlPolicy::class, $this->received['policy']);
+        $this->assertNull($this->received['policy']->refusal('https://sub.gobiernodecanarias.org/a.pdf'));
+        $result = json_decode((string) file_get_contents($this->dir . '/resultado.json'), true);
+        $this->assertSame('rd-01', $result['lot']);
+    }
+
+    public function testASplitLotGetsItsOwnResultFileAndFailuresExitOne(): void
+    {
+        $this->outcomes = ['created', 'failed'];
+        $cli = $this->cli();
+        $file = $this->lotFile('lote-02.json');
+        $this->assertSame(1, $cli->run(new ImportLotCommand(), self::input($file, ['dryRun' => true, 'maxMb' => '50'])));
+        // A dry run never overwrites the result of a real run.
+        $this->assertFileExists($this->dir . '/resultado-02.dry-run.json');
+        $this->assertFileDoesNotExist($this->dir . '/resultado-02.json');
+        $this->assertTrue($this->received['dryRun']);
+        $this->assertSame(50 * 1024 * 1024, $this->received['maxBytes']);
+    }
+
+    public function testAFileLevelProblemImportsNothing(): void
+    {
+        $cli = $this->cli();
+        $file = $this->lotFile('lote.json', ['format' => 'otro', 'lot' => [], 'resources' => []]);
+        try {
+            $cli->run(new ImportLotCommand(), self::input($file));
+            $this->fail('expected a refusal');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('format', $e->getMessage());
+        }
+        $this->assertNull($this->received);
+    }
+
+    /** @return iterable<string, array{array<string,mixed>, string, string}> */
+    public static function refusals(): iterable
+    {
+        yield 'no site' => [['site' => null], 'rea_curador', '--site'];
+        yield 'unknown site' => [['site' => '9'], 'rea_curador', 'site 9'];
+        yield 'no user' => [['as' => null], 'rea_curador', '--as'];
+        yield 'unknown user' => [['as' => 'nadie@example.org'], 'rea_curador', 'nadie@example.org'];
+        yield 'not a curator' => [[], 'rea_proponente', 'curator'];
+        yield 'no hosts' => [['allowHost' => null], 'rea_curador', '--allow-host'];
+        yield 'bad size' => [['maxMb' => '0'], 'rea_curador', '--max-mb'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('refusals')]
+    public function testRefusesWithoutWhatTheImportNeeds(array $override, string $role, string $message): void
+    {
+        $cli = $this->cli($role);
+        $input = array_filter(array_merge(self::input($this->lotFile()), $override), static fn ($v) => null !== $v);
+        try {
+            $cli->run(new ImportLotCommand(), $input);
+            $this->fail('expected a refusal');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString($message, $e->getMessage());
+        }
+        $this->assertNull($this->received);
+    }
+}

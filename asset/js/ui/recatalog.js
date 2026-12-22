@@ -158,6 +158,11 @@ export function refusalText(response, fallback) {
 }
 
 export function initRecatalog(config) {
+    // TASK-090 part 2c: the read mode's ways into the editor.
+    $(document).on('click', '.oer-read-fix, .oer-ai-stored-review', function () {
+        $(this).closest('.oer-area-alignment').find('.oer-anchor-edit').trigger('click');
+    });
+
     document.addEventListener(ANCHOR_SLOT, (event) => {
         const { itemId, recatalog, slot, bar } = event.detail;
         // TASK-035: el servidor decide por REA y usuario (RecatalogRule) y lo
@@ -200,7 +205,7 @@ export function initRecatalog(config) {
     });
 
     $(document).on('click', '.oer-recatalog-undo-btn', function () {
-        if (!window.confirm(Omeka.jsTranslate('¿Deshacer la última re-catalogación de este REA?'))) {
+        if (!window.confirm(Omeka.jsTranslate('¿Deshacer la última re-catalogación de este recurso educativo?'))) {
             return;
         }
         // `[data-item-id]` y no `.oer-recatalog`: desde TASK-033 el deshacer

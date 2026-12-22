@@ -118,7 +118,7 @@ $governanceFieldText = static function (array $entries): string {
 // materia sostiene. Los textos se redactan para ser ciertos en ambos.
 $orphanReasons = [
     'course-without-subject' => $translate('ninguna materia lo sostiene'),
-    'course-not-declared' => $translate('sin un curso que lo agrupe en este REA'),
+    'course-not-declared' => $translate('sin un curso que lo agrupe en este recurso educativo'),
 ];
 
 $severityLabels = [
@@ -322,8 +322,23 @@ $recatalogAttr = $escape((string) json_encode(
                 <span class="oer-workflow-draft"><?php echo $escape($translate('Borrador')); ?></span>
                 <?php endif; ?>
             </span>
+            <?php if ($canReopen): ?>
+            <form method="post" action="<?php echo $escape($reopenUrl); ?>" class="oer-workflow-form oer-drawer-workflow-form">
+                <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
+                <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
+                <button type="submit" class="button oer-dr-quiet"><?php echo $escape($translate('Reabrir')); ?></button>
+            </form>
+            <?php endif; ?>
+            <?php foreach ($reasonActions as $key => [$show, , $toggle]): ?>
+            <?php if ($show): ?>
+            <button type="button" class="button oer-dr-quiet oer-workflow-reason-toggle" aria-expanded="false"
+                    aria-controls="oer-workflow-reason-<?php echo $escape($key); ?>"><?php echo $escape($toggle); ?></button>
+            <?php endif; ?>
+            <?php endforeach; ?>
             <?php if ($canPublish): ?>
             <?php
+            // TASK-090: last in the markup as on screen, so the Tab order
+            // matches the visual order (WCAG 2.4.3).
             // «Confirmar y publicar» (ADR-0023 §3): workflowDrawer.js añade la
             // re-catalogación pendiente del editor abierto, si la hay; el
             // servidor la escribe primero y no publica si falla.
@@ -331,22 +346,9 @@ $recatalogAttr = $escape((string) json_encode(
             <form method="post" action="<?php echo $escape($publishUrl); ?>" class="oer-workflow-form oer-drawer-workflow-form oer-drawer-publish-form">
                 <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
                 <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
-                <button type="submit" class="button"><?php echo $escape($translate('Confirmar y publicar')); ?></button>
+                <button type="submit" class="button oer-dr-primary"><?php echo $escape($translate('Confirmar y publicar')); ?></button>
             </form>
             <?php endif; ?>
-            <?php if ($canReopen): ?>
-            <form method="post" action="<?php echo $escape($reopenUrl); ?>" class="oer-workflow-form oer-drawer-workflow-form">
-                <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
-                <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
-                <button type="submit" class="button"><?php echo $escape($translate('Reabrir')); ?></button>
-            </form>
-            <?php endif; ?>
-            <?php foreach ($reasonActions as $key => [$show, , $toggle]): ?>
-            <?php if ($show): ?>
-            <button type="button" class="button oer-workflow-reason-toggle" aria-expanded="false"
-                    aria-controls="oer-workflow-reason-<?php echo $escape($key); ?>"><?php echo $escape($toggle); ?></button>
-            <?php endif; ?>
-            <?php endforeach; ?>
         </div>
         <?php foreach ($reasonActions as $key => [$show, $url, , $reasonLabel, $submit, $terms]): ?>
         <?php if ($show): ?>
@@ -413,7 +415,7 @@ $recatalogAttr = $escape((string) json_encode(
         );
     };
     ?>
-    <nav class="section-nav oer-panel-tabs" aria-label="<?php echo $escape($translate('Secciones del REA')); ?>">
+    <nav class="section-nav oer-panel-tabs" aria-label="<?php echo $escape($translate('Secciones del recurso educativo')); ?>">
     <ul role="tablist">
         <?php foreach ($panelTabs as $key => $label): ?>
         <?php $tabCount = $panelIssues['counts'][$key] ?? []; ?>
@@ -439,36 +441,26 @@ $recatalogAttr = $escape((string) json_encode(
         // recargarse tras confirmar: el re-catalogador repuebla el sidebar entero.
         ?>
         <section class="oer-area oer-area-alignment" data-mode="read">
+            <?php
+            // TASK-090 part 2c: a title «CODE · text» splits into its code chip and text.
+            $split = static function (string $title): array {
+                $at = strpos($title, ' · ');
+                return false === $at ? [$title, ''] : [substr($title, 0, $at), substr($title, $at + strlen(' · '))];
+            };
+            ?>
+            <div class="oer-read-head">
+                <h4 class="oer-read-title"><?php echo $escape($translate('Anclaje curricular')); ?></h4>
+                <div class="oer-anchor-bar"></div>
+            </div>
             <div class="oer-anchor-read">
                 <?php if (PanelAreas::STATE_EMPTY === $anchor['state']): ?>
                 <p class="oer-drawer-empty">
                     <?php echo $escape($translate(PanelAreas::ALIGNMENT_EMPTY_TEXT)); ?>
                 </p>
                 <?php else: ?>
-                <?php foreach ($anchor['alignment']['groups'] as $group): ?>
-                <div class="oer-align-group">
-                    <p class="oer-align-course"><?php echo $escape($group['subjects']
-                        ? sprintf('%s · %s', $group['courseTitle'], implode(', ', $group['subjects']))
-                        : $group['courseTitle']); ?></p>
-                    <?php foreach (['lrmi:teaches' => 'teaches', 'lrmi:assesses' => 'assesses'] as $term => $key): ?>
-                    <p class="oer-align-line"><?php echo $escape(sprintf(
-                        '%s: %s',
-                        $termLabels[$term],
-                        $group[$key] ? implode(' · ', $group[$key]) : '—'
-                    )); ?></p>
-                    <?php endforeach; ?>
-                </div>
-                <?php endforeach; ?>
-                <?php if ($anchor['alignment']['axes']): ?>
-                <p class="oer-align-axes"><?php echo $escape(sprintf(
-                    '%s: %s',
-                    $termLabels['dcterms:relation'],
-                    implode(' · ', $anchor['alignment']['axes'])
-                )); ?></p>
-                <?php endif; ?>
                 <?php if ($anchor['alignment']['orphans']): ?>
                 <div class="oer-align-orphans">
-                    <h5><?php echo $escape($translate('Sin encajar')); ?></h5>
+                    <h5><?php echo $escape($translate('Sin encajar')); ?> · <?php echo count($anchor['alignment']['orphans']); ?></h5>
                     <?php foreach ($anchor['alignment']['orphans'] as $orphan): ?>
                     <p class="oer-align-orphan"><?php
                         $label = $termLabels[$orphan['term']] ?? $orphan['term'];
@@ -478,17 +470,97 @@ $recatalogAttr = $escape((string) json_encode(
                             : sprintf('%s: %s', $label, $orphan['title']));
                     ?></p>
                     <?php endforeach; ?>
+                    <?php // Ruling R1: the fix is a write, so it goes through the editor's review. ?>
+                    <?php if (!empty($recatalogData['allowed'])): ?>
+                    <button type="button" class="button oer-read-fix"><?php echo $escape($translate('Resolver en el editor')); ?></button>
+                    <?php endif; ?>
+                </div>
+                <?php endif; ?>
+                <?php foreach ($anchor['alignment']['groups'] as $group): ?>
+                <section class="oer-read-course">
+                    <h5 class="oer-read-course-title"><?php echo $escape($group['courseTitle']); ?></h5>
+                    <?php foreach ($group['subjectGroups'] ?? [] as $subject): ?>
+                    <?php
+                    $name = '' === $subject['title']
+                        ? $translate('Otros')
+                        : (preg_replace('/ · ' . preg_quote($group['courseTitle'], '/') . '$/u', '', $subject['title']) ?? $subject['title']);
+                    $leaves = array_merge(
+                        array_map(static fn (string $one): array => ['S', $one], $subject['teaches']),
+                        array_map(static fn (string $one): array => ['C', $one], $subject['assesses'])
+                    );
+                    ?>
+                    <div class="oer-read-subject">
+                        <div class="oer-read-subject-head">
+                            <span class="oer-read-subject-name"><?php echo $escape($name); ?></span>
+                            <span class="oer-read-counts"><?php echo $escape(sprintf('S %d · C %d', count($subject['teaches']), count($subject['assesses']))); ?></span>
+                        </div>
+                        <?php if ($leaves): ?>
+                        <p class="oer-read-codes">
+                            <?php foreach ($leaves as [$kind, $title]): ?>
+                            <span class="oer-read-code"><?php echo $escape($kind . ' ' . $split($title)[0]); ?></span>
+                            <?php endforeach; ?>
+                        </p>
+                        <details class="oer-read-texts">
+                            <summary><?php echo $escape($translate('Ver textos')); ?></summary>
+                            <ul>
+                                <?php foreach ($leaves as [$kind, $title]): ?>
+                                <?php [$code, $text] = $split($title); ?>
+                                <li><span class="oer-read-code"><?php echo $escape($kind . ' ' . $code); ?></span> <?php echo $escape($text); ?></li>
+                                <?php endforeach; ?>
+                            </ul>
+                        </details>
+                        <?php else: ?>
+                        <p class="oer-read-only"><?php echo $escape($translate('Solo la materia, sin saberes ni criterios')); ?></p>
+                        <?php endif; ?>
+                    </div>
+                    <?php endforeach; ?>
+                </section>
+                <?php endforeach; ?>
+                <?php if ($anchor['alignment']['axes']): ?>
+                <div class="oer-align-axes">
+                    <h5><?php echo $escape($termLabels['dcterms:relation']); ?></h5>
+                    <p><?php foreach ($anchor['alignment']['axes'] as $axis): ?><span class="oer-read-chip"><?php echo $escape($axis); ?></span> <?php endforeach; ?></p>
                 </div>
                 <?php endif; ?>
                 <?php endif; ?>
             </div>
             <div class="oer-anchor-slot" data-recatalog="<?php echo $recatalogAttr; ?>"></div>
-            <div class="oer-anchor-bar"></div>
         </section>
     </div>
 
     <div <?php echo $panelAttrs('resource'); ?>>
         <?php echo $tabIssues('resource'); ?>
+            <?php $record = $area('record'); ?>
+            <section class="oer-area oer-area-record">
+                <h4><?php echo $escape($translate(PanelAreas::LABELS['record'])); ?></h4>
+                <?php if (PanelAreas::STATE_EMPTY === $record['state']): ?>
+                <p class="oer-drawer-empty"><?php echo $escape($translate('Sin ficha descriptiva.')); ?></p>
+                <?php else: ?>
+                <dl class="oer-rec-list">
+                    <?php foreach ($record['record'] as $term => $text): ?>
+                    <?php
+                    // TASK-090 part 4 (ruling R2): the description and any long
+                    // value are clamped, with «Ver más» to read them whole.
+                    $long = 'dcterms:description' === $term || mb_strlen((string) $text) > 280;
+                    ?>
+                    <div class="oer-rec-row<?php echo $long ? ' oer-rec-long' : ''; ?>">
+                        <dt><?php echo $escape($termLabels[$term] ?? $term); ?></dt>
+                        <dd>
+                            <?php if ($long): ?>
+                            <p class="oer-rec-text"><?php echo $escape($text); ?></p>
+                            <button type="button" class="oer-rec-toggle" aria-expanded="false"
+                                    data-more="<?php echo $escape($translate('Ver más')); ?>"
+                                    data-less="<?php echo $escape($translate('Ver menos')); ?>"><?php echo $escape($translate('Ver más')); ?></button>
+                            <?php else: ?>
+                            <?php echo $escape($text); ?>
+                            <?php endif; ?>
+                        </dd>
+                    </div>
+                    <?php endforeach; ?>
+                </dl>
+                <?php endif; ?>
+            </section>
+
             <?php $media = $area('media'); ?>
             <section class="oer-area oer-area-media">
                 <h4><?php echo $escape($translate(PanelAreas::LABELS['media'])); ?></h4>
@@ -498,7 +570,7 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php else: ?>
                 <ul class="oer-media-list">
                     <?php foreach ($media['media'] as $one): ?>
-                    <li>
+                    <li class="oer-media-card">
                         <?php if (!empty($one['renderedHtml'])): ?>
                         <?php // Renderer nativo de Omeka (MediaRepresentation::render()): HTML de
                         // confianza del propio core, se pinta sin escapar igual que hace
@@ -507,6 +579,9 @@ $recatalogAttr = $escape((string) json_encode(
                         <?php endif; ?>
                         <div class="oer-media-info">
                             <span class="oer-media-name"><?php echo $escape($one['title']); ?></span>
+                            <?php if (str_ends_with(mb_strtolower((string) $one['title']), '.elpx')): ?>
+                            <span class="oer-media-badge"><?php echo $escape($translate('Paquete eXeLearning')); ?></span>
+                            <?php endif; ?>
                             <span class="oer-media-meta"><?php echo $escape(sprintf(
                                 '%s · %d KB',
                                 $one['type'],
@@ -523,20 +598,6 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php endif; ?>
             </section>
 
-            <?php $record = $area('record'); ?>
-            <section class="oer-area oer-area-record">
-                <h4><?php echo $escape($translate(PanelAreas::LABELS['record'])); ?></h4>
-                <?php if (PanelAreas::STATE_EMPTY === $record['state']): ?>
-                <p class="oer-drawer-empty"><?php echo $escape($translate('Sin ficha descriptiva.')); ?></p>
-                <?php else: ?>
-                <dl>
-                    <?php foreach ($record['record'] as $term => $text): ?>
-                    <dt><?php echo $escape($termLabels[$term] ?? $term); ?></dt>
-                    <dd><?php echo $escape($text); ?></dd>
-                    <?php endforeach; ?>
-                </dl>
-                <?php endif; ?>
-            </section>
     </div>
 
     <?php
@@ -585,7 +646,25 @@ $recatalogAttr = $escape((string) json_encode(
         data-governance="<?php echo $governanceData; ?>"
         <?php endif; ?>
     >
-        <dl>
+        <?php
+        // TASK-090 part 3: one row per field, each with its own pencil
+        // (governance.js opens that field alone). No pencil without canEdit.
+        $govPen = static function (string $term) use ($escape, $translate, $termLabels, $governance): string {
+            if (empty($governance['canEdit'])) {
+                return '';
+            }
+            return sprintf(
+                '<button type="button" class="oer-gov-pen" data-term="%1$s" aria-label="%2$s" title="%2$s">'
+                . '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+                . ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/>'
+                . '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>',
+                $escape($term),
+                $escape($translate('Editar') . ' ' . mb_strtolower((string) $termLabels[$term]))
+            );
+        };
+        ?>
+        <dl class="oer-gov-rows">
+            <div class="oer-gov-row" data-term="<?php echo $escape(GovernanceFields::LICENCE); ?>">
             <dt><?php echo $escape($termLabels[GovernanceFields::LICENCE]); ?></dt>
             <dd>
                 <?php if ('' === $licenceText): ?>
@@ -601,10 +680,13 @@ $recatalogAttr = $escape((string) json_encode(
                 </span>
                 <?php endif; ?>
                 <?php endif; ?>
+                <?php echo $govPen(GovernanceFields::LICENCE); ?>
             </dd>
+            </div>
 
             <?php foreach ($simpleGovernanceTerms as $term): ?>
             <?php $text = $governanceFieldText($govValues[$term] ?? []); ?>
+            <div class="oer-gov-row" data-term="<?php echo $escape($term); ?>">
             <dt><?php echo $escape($termLabels[$term]); ?></dt>
             <dd>
                 <?php if ('' === $text): ?>
@@ -612,7 +694,9 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php else: ?>
                 <span class="oer-value"><?php echo $escape($text); ?></span>
                 <?php endif; ?>
+                <?php echo $govPen($term); ?>
             </dd>
+            </div>
             <?php endforeach; ?>
         </dl>
 
@@ -625,7 +709,7 @@ $recatalogAttr = $escape((string) json_encode(
             if (ReaSeal::GRANTED === $seal['state']) {
                 $sealText = ReaSeal::LABEL;
             } elseif (ReaSeal::STALE === $seal['state']) {
-                $sealText = $translate('Pendiente: se actualizará al guardar el REA o al recalcular los valores derivados.'); // @translate
+                $sealText = $translate('Pendiente: se actualizará al guardar el recurso educativo o al recalcular los valores derivados.'); // @translate
             } else {
                 $sealReasons = implode('; ', array_map($translate, $seal['reasons']));
                 $sealText = $translate('Sin sello') . ('' === $sealReasons ? '' : ': ' . $sealReasons); // @translate
@@ -641,18 +725,7 @@ $recatalogAttr = $escape((string) json_encode(
         <p class="oer-governance-notice"><?php echo $escape($translate($notice)); ?></p>
         <?php endforeach; ?>
 
-        <?php // Only hides the button; governanceApplyAction checks the permission again (I2). ?>
-        <?php if (!empty($governance['canEdit'])): ?>
-        <button
-            type="button"
-            class="button oer-governance-edit"
-            data-item-id="<?php echo (int) $identity['id']; ?>"
-        >
-            <?php echo $escape($translate('Editar')); // @translate ?>
-        </button>
-        <?php endif; ?>
-        <?php // Filled by governance.js from `data-governance` above; empty in read mode. ?>
-        <div class="oer-governance-form"></div>
+        <?php // The pencils only show; governanceApplyAction checks the permission again (I2). ?>
     </section>
     </div>
 

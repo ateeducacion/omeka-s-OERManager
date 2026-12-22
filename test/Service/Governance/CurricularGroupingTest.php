@@ -17,9 +17,9 @@ use PHPUnit\Framework\TestCase;
 final class CurricularGroupingTest extends TestCase
 {
     /** @return array{id:int,title:string,courseId:?int} */
-    private function value(int $id, string $title, ?int $courseId): array
+    private function value(int $id, string $title, ?int $courseId, ?int $subjectId = null): array
     {
-        return ['id' => $id, 'title' => $title, 'courseId' => $courseId];
+        return ['id' => $id, 'title' => $title, 'courseId' => $courseId, 'subjectId' => $subjectId];
     }
 
     public function testNothingInNothingOut(): void
@@ -186,5 +186,25 @@ final class CurricularGroupingTest extends TestCase
         foreach ($result['groups'] as $group) {
             $this->assertSame(['Educación Física'], $group['subjects']);
         }
+    }
+
+    /** TASK-090 part 2c: each course group lists its subjects with their own leaves. */
+    public function testSubjectGroupsSplitACourseByItsSubjects(): void
+    {
+        $result = CurricularGrouping::build([
+            'lrmi:educationalLevel' => [$this->value(1, '5º Primaria', 1)],
+            'schema:about' => [$this->value(10, 'Medio · 5º Primaria', 1, 10), $this->value(11, 'Matemáticas · 5º Primaria', 1, 11)],
+            'lrmi:teaches' => [$this->value(20, 'SB1 · Saber', 1, 10), $this->value(21, 'SB9 · Suelto', 1, 99)],
+            'lrmi:assesses' => [$this->value(30, 'CE1 · Criterio', 1, 11)],
+        ]);
+        $groups = $result['groups'][0]['subjectGroups'];
+        $this->assertSame([10, 11, null], array_column($groups, 'subjectId'));
+        $this->assertSame(['SB1 · Saber'], $groups[0]['teaches']);
+        $this->assertSame([], $groups[0]['assesses']);
+        $this->assertSame(['CE1 · Criterio'], $groups[1]['assesses']);
+        $this->assertSame('', $groups[2]['title']);
+        $this->assertSame(['SB9 · Suelto'], $groups[2]['teaches']);
+        // The flat lists stay for other readers.
+        $this->assertSame(['SB1 · Saber', 'SB9 · Suelto'], $result['groups'][0]['teaches']);
     }
 }

@@ -683,11 +683,7 @@
    `.oer-governance-form-error` reuse `--oer-bad`, the same token
    `.oer-workflow-error` already uses for the sibling reject/publish forms.
    ========================================================================== */
-.oer-area-governance[data-mode="edit"] dl,
-.oer-area-governance[data-mode="edit"] .oer-governance-edit,
-.oer-area-governance[data-mode="read"] .oer-governance-form {
-    display: none;
-}
+/* TASK-090 part 3: a governance field opens inside its own row (oer-drawer.css). */
 
 .oer-governance-field {
     margin-bottom: 0.9em;
@@ -1539,7 +1535,7 @@
  * edición, no una lista de metadatos. Como `#sidebar` lo declara cada vista y
  * no el layout, esto no toca ninguna otra pantalla de Omeka.
  */
-#oer-detail-sidebar,
+/* The detail drawer's width lives in oer-drawer.css (TASK-090). */
 #oer-batch-sidebar {
     width: clamp(26rem, 40vw, 44rem);
 }
@@ -2130,12 +2126,6 @@ body.oer-master-view.sidebar-open footer {
 .oer-batch-governance .oer-batch-undo-partial { color: var(--oer-warn, #955c0d); }
 .oer-batch-governance .oer-batch-undo-confirm { margin-top: .75em; padding: .5em .75em; background: var(--oer-surface, #f6f6f6); }
 
-/* TASK-065 B8: the sidebar widens while editing for the master-detail editor
-   (ADR-0024); any re-render brings it back. The editor's look lives in
-   oer-alignment-editor.css. */
-#oer-detail-sidebar.oer-editing {
-    width: clamp(36rem, 76vw, 82rem);
-}
 
 /* TASK-070: a row the curator has just published, rejected or discarded. */
 /* Tint and the muted token, not opacity: the row stays usable, so its text

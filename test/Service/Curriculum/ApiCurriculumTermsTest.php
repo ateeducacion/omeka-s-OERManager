@@ -282,6 +282,17 @@ final class ApiCurriculumTermsTest extends TestCase
         $this->assertSame(['id' => 502, 'title' => '1º ESO'], $tree['course']);
     }
 
+    /** TASK-090: criteria blocks carry their competence's text; knowledge blocks keep theirs. */
+    public function testCriteriaBlocksCarryTheirDescription(): void
+    {
+        [$terms] = $this->treeFixture();
+        $tree = $terms->courseSubjectTree(500);
+
+        // The fixture's criteria block has its own skos:definition and no cur:agrupa.
+        $this->assertSame('Definición SMAT01C1', $tree['lrmi:assesses'][0]['definition']);
+        $this->assertSame('Definición SMAT01SBI', $tree['lrmi:teaches'][0]['definition']);
+    }
+
     public function testCourseSubjectTreeStopsAtThePageCap(): void
     {
         $this->settings->set(CurriculumTerms::SCHEME_SETTING, 46259);
