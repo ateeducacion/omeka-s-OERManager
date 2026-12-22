@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OERManager\Service\Import;
 
+use OERManager\Service\RecatalogService;
+
 /**
  * TASK-072: reads a migration lot in the `oermanager-lot/1` format (spec of 2026-12-18) as untrusted data.
  * Pure.
@@ -18,7 +20,7 @@ final class LotFile
     public const FORMAT = 'oermanager-lot/1';
     public const MAX_RESOURCES = 500;
     public const MAX_MEDIA = 50;
-    public const MAX_AXES = 3;
+    public const MAX_AXES = RecatalogService::MAX_AXES;
     private const MAX_TEXT = 10000;
     private const MAX_LIST = 50;
     private const LOT_KEY = '/^[a-z0-9-]{1,64}\z/';

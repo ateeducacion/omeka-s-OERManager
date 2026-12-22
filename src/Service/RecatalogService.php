@@ -37,6 +37,9 @@ class RecatalogService
         'dcterms:relation',
     ];
 
+    /** Thematic axes of one REA at most (ADR-0027 Q1, TASK-086). Mirrored in asset/js/core/axisLimit.js. */
+    public const MAX_AXES = 3;
+
     /** Dimensiones cuyo valor puede llevar justificación de la IA (TASK-023). */
     private const JUSTIFIABLE_TERMS = ['lrmi:teaches', 'lrmi:assesses'];
 
@@ -140,6 +143,14 @@ class RecatalogService
                 ));
             }
             $addedIds = array_values(array_diff($ids, $current['ids']));
+            // A REA already over the limit may lose axes, and an undo restores what
+            // there was; only adding one above the limit is refused.
+            if ('dcterms:relation' === $term && null === $undoOf && $addedIds && count($ids) > self::MAX_AXES) {
+                throw new \RuntimeException(sprintf(
+                    'Un recurso lleva como máximo %d ejes temáticos. Quita alguno antes de añadir otro.',
+                    self::MAX_AXES
+                ));
+            }
             $dimensions[$term] = [
                 'before' => $current['ids'],
                 'after' => $ids,

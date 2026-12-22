@@ -246,6 +246,50 @@ final class RecatalogServiceTest extends TestCase
     }
 
     /** TASK-064 (owner decision 5): a retired term cannot be linked anew, an existing link stays. */
+    /** @param list<int> $linked */
+    private function withAxes(array $linked): void
+    {
+        $this->settings->method('get')->willReturn(500);
+        $set = $this->item(500);
+        foreach (range(11, 15) as $id) {
+            $this->items[$id] = $this->item($id, 'Eje ' . $id, [
+                CurriculumSearch::IN_TERMSET_TERM => [$this->value('', $set, 'resource:item')],
+            ]);
+        }
+        $this->items[1] = $this->item(1, '', ['dcterms:relation' => array_map(
+            fn (int $id) => $this->value('', $this->items[$id], 'resource:item'),
+            $linked
+        )]);
+    }
+
+    /** TASK-086: three axes at most. */
+    public function testAFourthAxisIsRefusedBeforeWrite(): void
+    {
+        $this->withAxes([11]);
+        $this->service->apply(1, ['dcterms:relation' => [11, 12, 13]], 'Curator');
+        $this->assertCount(1, $this->writes);
+
+        $this->expectException(\RuntimeException::class);
+        $this->expectExceptionMessage('como máximo 3 ejes temáticos');
+        $this->service->apply(1, ['dcterms:relation' => [11, 12, 13, 14]], 'Curator');
+    }
+
+    /** A REA catalogued before the limit can lose axes, but not gain one while it is over it. */
+    public function testAReaOverTheLimitCanOnlyLoseAxes(): void
+    {
+        $this->withAxes([11, 12, 13, 14, 15]);
+        $this->service->apply(1, ['dcterms:relation' => [11, 12, 13, 14]], 'Curator');
+        $this->assertCount(4, $this->writes[0]['dcterms:relation']);
+    }
+
+    /** Undo restores what was there, even above the limit. */
+    public function testUndoRestoresMoreThanThreeAxes(): void
+    {
+        $this->withAxes([11]);
+        $this->service->apply(1, ['dcterms:relation' => [11, 12, 13, 14]], 'Curator', [], '2026-12-01T00:00:00Z');
+        $this->assertCount(4, $this->writes[0]['dcterms:relation']);
+    }
+
     public function testRetiredTargetsCannotBeLinkedAnewButExistingLinksAreKept(): void
     {
         $this->items[6] = $this->curItem(6, CurModel::SABER, 'Old', [

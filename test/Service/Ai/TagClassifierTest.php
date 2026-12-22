@@ -39,6 +39,37 @@ final class TagClassifierTest extends TestCase
         $this->assertSame('dcterms:relation', $resolver->calls[0]['dimension']);
     }
 
+    /** TASK-086: a REA has three axes at most; the model's order is its relevance. */
+    public function testKeepsTheFirstThreeAxesAndAsksForThreeAtMost(): void
+    {
+        $resolver = new FakeTermResolver(['dcterms:relation' => array_map(
+            static fn (int $id): array => ['id' => $id, 'title' => 'Eje ' . $id],
+            range(50, 55)
+        )]);
+        $llm = new FakeLlmClient(['{"selected":[5,1,4,2,3]}']);
+
+        $result = $this->make($resolver, $llm)->classify(new ItemContext('contenido', ''));
+
+        $this->assertSame([54, 50, 53], $result['dcterms:relation']);
+        $this->assertStringContainsString('Elige como máximo 3', $llm->calls[0]['messages'][0]['content']);
+    }
+
+    /** TASK-086: the model classifies against each axis's definition, not only its name. */
+    public function testSendsTheDefinitionOfEachAxis(): void
+    {
+        $resolver = new FakeTermResolver(['dcterms:relation' => [
+            ['id' => 50, 'title' => 'Cultura clásica', 'description' => 'Recursos sobre latín y griego.'],
+        ]]);
+        $llm = new FakeLlmClient(['{"selected":[1]}']);
+
+        $this->make($resolver, $llm)->classify(new ItemContext('contenido', ''));
+
+        $this->assertStringContainsString(
+            'Recursos sobre latín y griego. (Cultura clásica)',
+            $llm->calls[0]['messages'][0]['content']
+        );
+    }
+
     public function testNoAxesConfiguredReturnsEmpty(): void
     {
         $resolver = new FakeTermResolver([]);
