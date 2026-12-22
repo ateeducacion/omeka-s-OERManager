@@ -717,7 +717,7 @@ function renderAxisSuggestions($panel) {
     const $box = $panel.find('.oer-ae-axis-suggest').prop('hidden', 0 === pending.length).empty();
     if (pending.length) {
         $box.append($('<p>').text(t('Sugeridos por la materia:')));
-        pending.forEach((axis) => $box.append(button('button oer-ae-axis-add', '+ ' + axis.title, {
+        pending.forEach((axis) => $box.append(button('button oer-ae-small oer-ae-axis-add', '+ ' + axis.title, {
             'data-id': axis.id, 'data-title': axis.title, 'aria-label': t('Añadir eje') + ' ' + axis.title,
             title: axis.description || null
         })));

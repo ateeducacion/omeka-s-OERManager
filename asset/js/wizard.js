@@ -769,8 +769,8 @@ function subAxes() {
     suggestions.className = pending.length ? 'oer-wz-suggest oer-wz-declared' : '';
     suggestions.replaceChildren(...(pending.length ? [icon('bulb'),
       h('div', { class: 'oer-wz-declared-body' }, h('p', {}, t(pending.length === 1
-        ? 'Por la materia elegida, este eje puede encajar:' : 'Por la materia elegida, estos ejes pueden encajar:'))),
-      ...pending.map((axis) => h('button', { type: 'button', class: 'oer-wz-btn', title: axis.description || null, onclick: () => {
+        ? 'Por la materia elegida, este eje puede encajar:' : 'Por la materia elegida, estos ejes pueden encajar:')),
+      h('div', { class: 'oer-wz-suggest-row' }, pending.map((axis) => h('button', { type: 'button', class: 'oer-wz-btn', title: axis.description || null, onclick: () => {
         toggle(axis, true);
         const box = listBox.querySelector('input[data-axis="' + axis.id + '"]');
         if (box) {
@@ -778,7 +778,7 @@ function subAxes() {
           box.focus();
         }
         paintLimit();
-      } }, t('Marcar «%s»', axis.title)))] : []));
+      } }, t('Marcar «%s»', axis.title)))))] : []));
   };
   const toggle = (axis, on) => {
     state.axes = on ? [...state.axes, { id: axis.id, title: axis.title }] : state.axes.filter((a) => a.id !== axis.id);

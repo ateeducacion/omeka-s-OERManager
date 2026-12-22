@@ -456,6 +456,14 @@
     font-weight: 700;
 }
 
+/* TASK-086: the axes the subject suggests, one button each under the sentence. */
+.oer-wizard .oer-wz-suggest-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 6px;
+}
+
 /* TASK-080: the declared anchoring; its body takes the line, the buttons wrap below. */
 .oer-wizard .oer-wz-declared-body {
     display: flex;
