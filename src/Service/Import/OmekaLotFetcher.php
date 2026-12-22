@@ -24,7 +24,11 @@ use Omeka\Stdlib\ErrorStore;
  */
 class OmekaLotFetcher implements LotFetcher
 {
-    private const TIMEOUT = 300;
+    /** Seconds for one download: enough for a package of 1 GB on a slow line. A stalled one stops sooner. */
+    private const TIMEOUT = 3600;
+    /** Below this many bytes per second during STALL_SECONDS, the download is given up. */
+    private const STALL_BYTES = 1024;
+    private const STALL_SECONDS = 60;
 
     /**
      * @param \Closure(): Client $client Omeka\HttpClient is not shared: one per request
@@ -80,6 +84,8 @@ class OmekaLotFetcher implements LotFetcher
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_TIMEOUT => self::TIMEOUT,
             CURLOPT_CONNECTTIMEOUT => 30,
+            CURLOPT_LOW_SPEED_LIMIT => self::STALL_BYTES,
+            CURLOPT_LOW_SPEED_TIME => self::STALL_SECONDS,
             CURLOPT_MAXFILESIZE => $maxBytes,
             CURLOPT_NOPROGRESS => false,
             // Stops a body that grows past the cap even when no size was announced for this request.

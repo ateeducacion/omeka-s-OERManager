@@ -108,7 +108,7 @@ final class ImportLotCommandTest extends TestCase
         $this->assertSame(3, $this->received['site']);
         $this->assertSame('Curadora', $this->received['contributor']);
         $this->assertFalse($this->received['dryRun']);
-        $this->assertSame(100 * 1024 * 1024, $this->received['maxBytes']);
+        $this->assertSame(1024 * 1024 * 1024, $this->received['maxBytes']);
         $this->assertInstanceOf(LotUrlPolicy::class, $this->received['policy']);
         $this->assertNull($this->received['policy']->refusal('https://sub.gobiernodecanarias.org/a.pdf'));
         $result = json_decode((string) file_get_contents($this->dir . '/resultado.json'), true);
@@ -126,6 +126,59 @@ final class ImportLotCommandTest extends TestCase
         $this->assertFileDoesNotExist($this->dir . '/resultado-02.json');
         $this->assertTrue($this->received['dryRun']);
         $this->assertSame(50 * 1024 * 1024, $this->received['maxBytes']);
+    }
+
+    public function testARerunKeepsTheResultOfTheEarlierRun(): void
+    {
+        $file = $this->lotFile('lote-02.json');
+        $target = $this->dir . '/resultado-02.json';
+        $kept = $this->dir . '/resultado-02.20261221-103000';
+        $run = function (string $outcome) use ($file, $target): void {
+            $this->outcomes = [$outcome];
+            $this->assertSame(0, $this->cli()->run(new ImportLotCommand(), self::input($file)));
+            touch($target, (new \DateTimeImmutable('2026-12-21 10:30:00'))->getTimestamp());
+        };
+        $outcome = static fn (string $path): string =>
+            json_decode((string) file_get_contents($path), true)['resources'][0]['outcome'];
+
+        $run('created');
+        $run('skipped');
+        // The current name is always the last run; the earlier one keeps its own time.
+        $this->assertSame('skipped', $outcome($target));
+        $this->assertSame('created', $outcome($kept . '.json'));
+
+        // Two results of the same second: neither is lost.
+        $run('would_create');
+        $this->assertSame('would_create', $outcome($target));
+        $this->assertSame('created', $outcome($kept . '.json'));
+        $this->assertSame('skipped', $outcome($kept . '-2.json'));
+    }
+
+    public function testAnEarlierResultThatCannotBeKeptIsNotOverwritten(): void
+    {
+        if (function_exists('posix_geteuid') && 0 === posix_geteuid()) {
+            $this->markTestSkipped('root ignores directory permissions');
+        }
+        $file = $this->lotFile();
+        file_put_contents($this->dir . '/resultado.json', 'earlier');
+        chmod($this->dir, 0555);
+        try {
+            $this->cli()->run(new ImportLotCommand(), self::input($file));
+            $this->fail('expected a refusal');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('not overwritten', $e->getMessage());
+        } finally {
+            chmod($this->dir, 0755);
+        }
+        $this->assertSame('earlier', file_get_contents($this->dir . '/resultado.json'));
+    }
+
+    public function testADryRunReplacesTheEarlierDryRun(): void
+    {
+        $file = $this->lotFile();
+        $this->cli()->run(new ImportLotCommand(), self::input($file, ['dryRun' => true]));
+        $this->cli()->run(new ImportLotCommand(), self::input($file, ['dryRun' => true]));
+        $this->assertSame([$this->dir . '/resultado.dry-run.json'], glob($this->dir . '/resultado*'));
     }
 
     public function testAFileLevelProblemImportsNothing(): void
