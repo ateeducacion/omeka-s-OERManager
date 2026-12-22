@@ -18,11 +18,16 @@ use OSC\Extension\OutputFormat;
  * TASK-072: imports a migration lot (`oermanager-lot/1`, spec of 2026-12-18) through the module's own
  * workflow. Each record is created private in --site and in the lot's item set, owned by the --as
  * curator, and proposed with a curation event in their name. The result is written next to the lot
- * (lote.json → resultado.json, lote-02.json → resultado-02.json; a dry run adds .dry-run).
+ * (lote.json → resultado.json, lote-02.json → resultado-02.json; a dry run adds .dry-run). That file is
+ * always the last run's: a rerun keeps the earlier one under its own time (resultado.20261221-103000.json).
  */
 class ImportLotCommand extends AbstractOerCommand
 {
-    private const DEFAULT_MAX_MB = 100;
+    /**
+     * A guard against a runaway download, not a rule about resources: the migration loads packages over
+     * 100 MB as downloadable files (spec addendum 7). 1 GB is also what the ExeLearning module extracts.
+     */
+    private const DEFAULT_MAX_MB = 1024;
     /** Roles that may own and propose an imported REA. */
     private const ROLES = [ReaAcl::CURATOR, 'global_admin'];
 
@@ -35,7 +40,7 @@ class ImportLotCommand extends AbstractOerCommand
             ->option('--site <id>', 'Numeric ID of the site the resources go to')
             ->option('--as <email>', 'Email of the curator who owns the resources and proposes them')
             ->option('--allow-host <hosts>', 'Comma-separated hosts media may come from; .domain allows subdomains')
-            ->option('--max-mb <mb>', 'Largest medium to fetch, in MB (default 100)')
+            ->option('--max-mb <mb>', 'Largest medium to fetch, in MB (default 1024)')
             ->option('--dry-run', 'Validate and resolve everything; fetch and write nothing')
             ->usage('oer:import-lot lote.json --site 7 --as curadora@example.org --allow-host .gobiernodecanarias.org')
             ->usage('oer:import-lot lote-02.json --site 7 --as curadora@example.org --allow-host h.example --dry-run')
@@ -102,6 +107,7 @@ class ImportLotCommand extends AbstractOerCommand
         $target = self::resultPath($source, $dryRun);
         $encoded = json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
             | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR);
+        $kept = $dryRun ? null : self::keepEarlierResult($target);
         if (false === @file_put_contents($target, $encoded . "\n")) {
             throw new \RuntimeException("Failed to write the result to '{$target}'.");
         }
@@ -119,8 +125,32 @@ class ImportLotCommand extends AbstractOerCommand
         if ([] !== $result['unknown_keys']) {
             $context->reporter()->warning('Ignored keys: ' . implode(', ', $result['unknown_keys']) . '.');
         }
+        if (null !== $kept) {
+            $context->reporter()->info("The result of the earlier run is kept in '{$kept}'.");
+        }
         $context->reporter()->success(($dryRun ? 'Dry run: ' : '') . "{$summary}. Result written to '{$target}'.");
         return isset($count['failed']) ? 1 : 0;
+    }
+
+    /**
+     * Renames the result of an earlier run after the time it was written, so the report of the run that
+     * created the resources survives a rerun that only skips them. Returns the new path, or null when
+     * there was none. A file that cannot be renamed stops here, before it is overwritten.
+     */
+    private static function keepEarlierResult(string $target): ?string
+    {
+        if (!is_file($target)) {
+            return null;
+        }
+        $base = substr($target, 0, -strlen('.json')) . '.' . date('Ymd-His', (int) filemtime($target));
+        $kept = $base . '.json';
+        for ($n = 2; file_exists($kept); $n++) {
+            $kept = "{$base}-{$n}.json";
+        }
+        if (!@rename($target, $kept)) {
+            throw new \RuntimeException("Failed to keep the earlier result '{$target}'; it was not overwritten.");
+        }
+        return $kept;
     }
 
     /**
