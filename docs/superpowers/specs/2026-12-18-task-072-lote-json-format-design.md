@@ -259,3 +259,9 @@ Lot `rd-prueba-072` from the memoria repository: 13 resources chosen to cover th
 - **Open: the result file of a rerun replaces the previous one.** `resultado.json` is per lot name, so rerunning a lot overwrites the report of the run that created the resources.
 - **Open: 112 MB medium.** A resource file over `--max-mb 100` is refused and reported; the lot can be rerun with a higher limit for that resource, or the team decides the limit.
 
+## Addendum 7 (2026-12-22): the two points phase 1 left open
+
+- **The result of an earlier run is kept.** `resultado.json` is always the last run, so its readers do not change. Before writing it, the command renames an existing one after the time it was written (`resultado.20261221-103000.json`, with `-2`, `-3`… if that name is taken). If it cannot rename it, it stops without overwriting. A dry run still replaces the earlier dry run, which holds nothing that cannot be produced again.
+- **`--max-mb` defaults to 1024, not 100.** The package rules of addendum 1 load a larger ZIP as a downloadable file (`kind: file`), and the old default refused exactly those. The limit is now a guard against a runaway download, not a rule about resources. The 100 MB threshold that remains is upstream and decides `scorm` or `file`. This also lets in an `.elpx` over 100 MB: the import does not go through PHP's upload limit, which was the reason to expect a refusal.
+- **Download time.** One download may take up to an hour instead of five minutes, which a package of that size can need; a transfer under 1 KB/s for a minute is given up.
+- **Correction to addendum 6.** It said a lot could be rerun with a higher limit for a refused file. It cannot: the resource already exists, so its key is skipped. To load a medium that was refused or failed, delete the item and rerun the lot; only that record is created again.
