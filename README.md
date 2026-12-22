@@ -59,7 +59,11 @@ Install the locked dependencies with `composer install`, then run `make lint`,
 
 After `composer install`, `make up` (or `docker compose up`) starts Omeka S on http://localhost:8080
 (admin `admin@example.com` / `password`, editor `editor@example.com` / `password`) with this repository mounted as
-`modules/OERManager`, configured from `blueprint.json` (the same file as the Omeka S Playground).
+`modules/OERManager`, on SQLite (a file in the `omekas_data` volume, no database service; SQLite support
+is experimental and for development only). `blueprint.json` is the same file as the Omeka S Playground: on the
+first start it installs Omeka S from its `install` block (title, locale, timezone, administrator),
+and on every start it applies the rest (users, this module, vocabularies, the demo site). To start
+again from scratch, run `make clean`.
 The blueprint also imports the LRMI and schema.org vocabularies the module reads, in both
 environments. It does not create the curricular graph (DefinedTermSets and their terms) or the
 `curation` vocabulary of the Access module.
