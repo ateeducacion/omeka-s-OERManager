@@ -99,6 +99,7 @@ class RecatalogService
      * @param array<string,array<int,string>> $justifications term => {itemId => texto}
      *   justificación IA por saber/criterio (TASK-023); se anota como dcterms:description
      * @param string|null $undoOf `dcterms:modified` del evento que esta escritura revierte
+     * @param bool $axesOverLimit only for the migration of the axes vocabulary (AxisMigration)
      * @return array{updated:bool,properties:string[],unchanged?:bool,event?:array<string,string>}
      */
     public function apply(
@@ -106,7 +107,8 @@ class RecatalogService
         array $proposed,
         string $contributor,
         array $justifications = [],
-        ?string $undoOf = null
+        ?string $undoOf = null,
+        bool $axesOverLimit = false
     ): array {
         // Con precisión de segundo, dos escrituras seguidas (un doble clic en
         // «Deshacer») comparten sello y `lastEvent()` tendría que desempatar por
@@ -145,7 +147,8 @@ class RecatalogService
             $addedIds = array_values(array_diff($ids, $current['ids']));
             // A REA already over the limit may lose axes, and an undo restores what
             // there was; only adding one above the limit is refused.
-            if ('dcterms:relation' === $term && null === $undoOf && $addedIds && count($ids) > self::MAX_AXES) {
+            $limited = 'dcterms:relation' === $term && null === $undoOf && !$axesOverLimit;
+            if ($limited && $addedIds && count($ids) > self::MAX_AXES) {
                 throw new \RuntimeException(sprintf(
                     'Un recurso lleva como máximo %d ejes temáticos. Quita alguno antes de añadir otro.',
                     self::MAX_AXES

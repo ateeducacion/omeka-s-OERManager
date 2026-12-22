@@ -282,6 +282,14 @@ final class RecatalogServiceTest extends TestCase
         $this->assertCount(4, $this->writes[0]['dcterms:relation']);
     }
 
+    /** The migration of the vocabulary keeps every axis; a curator trims later. */
+    public function testTheMigrationMayExceedTheLimit(): void
+    {
+        $this->withAxes([11]);
+        $this->service->apply(1, ['dcterms:relation' => [12, 13, 14, 15]], 'Curator', [], null, true);
+        $this->assertCount(4, $this->writes[0]['dcterms:relation']);
+    }
+
     /** Undo restores what was there, even above the limit. */
     public function testUndoRestoresMoreThanThreeAxes(): void
     {

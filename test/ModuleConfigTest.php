@@ -351,7 +351,7 @@ final class ModuleConfigTest extends TestCase
             'oer:stats-export',
             'oer:config-export',
             'oer:config-import',
-            'oer:import-lot',
+            'oer:import-lot', 'oer:migrate-axes',
         ], $names);
     }
 }

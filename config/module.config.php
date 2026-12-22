@@ -1234,6 +1234,7 @@ return [
             Cli\ConfigExportCommand::class,
             Cli\ConfigImportCommand::class,
             Cli\ImportLotCommand::class,
+            Cli\MigrateAxesCommand::class,
         ],
     ],
 ];
