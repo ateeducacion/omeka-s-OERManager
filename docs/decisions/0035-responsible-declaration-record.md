@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-22)**, pending the owner's acceptance. TASK-088. Its content follows ADR-0027 addendum 1 §4.
+**Aceptado (2026-12-22)**, by the owner. TASK-088. Its content follows ADR-0027 addendum 1 §4.
 
 ## Contexto
 
