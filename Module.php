@@ -792,6 +792,12 @@ class Module extends AbstractModule implements InitProviderInterface
                 'browse_defaults_resource_type' => 'oer_items',
                 'browse_defaults_user_id' => $userId,
             ],
+            // browse-defaults-form.js parses this value as JSON on load: core
+            // sets it on its own browse defaults elements, so do the same.
+            'attributes' => [
+                'value' => json_encode($this->getServiceLocator()->get('Omeka\Browse')
+                    ->getBrowseConfig('admin', 'oer_items', $userId)),
+            ],
         ]);
     }
 
