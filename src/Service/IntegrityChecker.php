@@ -34,11 +34,15 @@ class IntegrityChecker
      *        «REA linked to a retired term» (TASK-064 slice 5); null = no rule.
      * @param ReaSite|null $reaSite Membership of the REA site (TASK-067); null =
      *        no rule. Visibility and status come from the item itself.
+     * @param ReaTemplateFields|null $reaTemplate Required fields of the configured
+     *        REA template, required of every REA whatever template it carries
+     *        (owner, 2026-12-21, TASK-072 phase 1); null = only the item's own.
      */
     public function __construct(
         private readonly VocabEntries $licenceVocab,
         private readonly ?CurriculumTerms $curriculum = null,
-        private readonly ?ReaSite $reaSite = null
+        private readonly ?ReaSite $reaSite = null,
+        private readonly ?ReaTemplateFields $reaTemplate = null
     ) {
     }
 
@@ -161,18 +165,20 @@ class IntegrityChecker
     /** @return list<string> Campos obligatorios de la plantilla, [] si no hay plantilla. */
     private function requiredTerms(ItemRepresentation $item): array
     {
-        $template = $item->resourceTemplate();
-        if (!$template) {
-            return [];
-        }
+        // Owner, 2026-12-21 (TASK-072 phase 1): a REA cannot be published without the REA template's required
+        // fields, with or without the template. Omeka refuses the template to an item that lacks one of them
+        // (an imported REA without type), and that item must not escape the rule because of it.
+        $required = $this->reaTemplate?->requiredTerms() ?? [];
 
-        $required = [];
-        foreach ($template->resourceTemplateProperties() as $templateProperty) {
-            if ($templateProperty->isRequired()) {
-                $required[] = $templateProperty->property()->term();
+        $template = $item->resourceTemplate();
+        if ($template) {
+            foreach ($template->resourceTemplateProperties() as $templateProperty) {
+                if ($templateProperty->isRequired()) {
+                    $required[] = $templateProperty->property()->term();
+                }
             }
         }
 
-        return $required;
+        return array_values(array_unique($required));
     }
 }

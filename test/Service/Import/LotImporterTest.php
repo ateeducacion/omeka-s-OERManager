@@ -52,6 +52,8 @@ final class LotImporterTest extends TestCase
     private bool $templateRefused = false;
     private bool $deleteFails = false;
     private bool $checkFails = false;
+    /** @var list<string> freshen and check calls, in order */
+    private array $reportCalls = [];
     public bool $thumbnailFails = false;
     public int $classLookups = 0;
     private array $sizes = [];
@@ -98,7 +100,8 @@ final class LotImporterTest extends TestCase
             return ['updated' => true, 'properties' => []];
         });
         $this->checker = $this->createMock(IntegrityChecker::class);
-        $this->checker->method('check')->willReturnCallback(function () {
+        $this->checker->method('check')->willReturnCallback(function ($item) {
+            $this->reportCalls[] = 'check:' . $item->id();
             if ($this->checkFails) {
                 throw new \RuntimeException('curriculum unreadable');
             }
@@ -191,7 +194,10 @@ final class LotImporterTest extends TestCase
             $lookup,
             $fetcher,
             42,
-            4
+            4,
+            function (int $id): void {
+                $this->reportCalls[] = 'freshen:' . $id;
+            }
         );
     }
 
@@ -424,6 +430,14 @@ final class LotImporterTest extends TestCase
         $this->assertSame('refused', $row['media'][0]['outcome']);
         $this->assertSame('larger than the limit', $row['media'][0]['reason']);
         $this->assertContains('only_gallery_media', $row['warnings']);
+
+        // A refused resource file and no gallery: the refusal says it all, not «only gallery» (first local run).
+        $result = $this->importer()->import(self::parsed(self::record(['key' => 'formidable:2', 'media' => [
+            ['url' => self::HOST . 'grande.zip', 'role' => 'resource', 'kind' => 'file'],
+        ]])), self::options());
+        $row = $result['resources'][0];
+        $this->assertSame('refused', $row['media'][0]['outcome']);
+        $this->assertNotContains('only_gallery_media', $row['warnings']);
     }
 
     public function testRedirectsAreFollowedHopByHopAndAnUnsafeHopIsRefused(): void
@@ -520,6 +534,14 @@ final class LotImporterTest extends TestCase
         $this->assertNull($row['blocks_publishing']);
         $this->assertContains('integrity_check_failed', $row['warnings']);
         $this->assertSame([], $this->deletes);
+    }
+
+    public function testTheItemIsFreshenedBeforeItsReport(): void
+    {
+        $result = $this->importer()->import(self::parsed(self::record()), self::options());
+
+        $id = $result['resources'][0]['item'];
+        $this->assertSame(['freshen:' . $id, 'check:' . $id], $this->reportCalls);
     }
 
     public function testTheReaClassIsLookedUpOncePerLot(): void

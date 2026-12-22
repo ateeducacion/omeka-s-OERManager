@@ -195,7 +195,9 @@ return [
                     // TASK-064 slice 5: retired-set ids for «REA linked to a retired term».
                     $container->get(Service\Curriculum\CurriculumTerms::class),
                     // TASK-067: «REA sin sitio REA», one id-only search per request.
-                    $container->get(Service\ReaSite::class)
+                    $container->get(Service\ReaSite::class),
+                    // Owner, 2026-12-21: the REA template's required fields, template or not.
+                    $container->get(Service\ReaTemplateFields::class)
                 );
             },
             Service\Workflow\ReaStateReader::class => fn ($container) => new Service\Workflow\ReaStateReader(
@@ -479,7 +481,15 @@ return [
                     $ownerId,
                     Service\GovernanceSettings::parseId(
                         $container->get('Omeka\Settings')->get(Service\GovernanceSettings::REA_TEMPLATE_ID)
-                    )
+                    ),
+                    static function (int $id) use ($container): void {
+                        $container->get(Service\ReaSite::class)->forget();
+                        $entityManager = $container->get('Omeka\EntityManager');
+                        $item = $entityManager->find(\Omeka\Entity\Item::class, $id);
+                        if (null !== $item) {
+                            $entityManager->refresh($item);
+                        }
+                    }
                 );
             },
             Service\Import\OmekaLotFetcher::class => function ($container) {

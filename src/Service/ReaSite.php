@@ -79,6 +79,17 @@ class ReaSite
         return $this->governingExists[$siteId] ? $siteId : null;
     }
 
+    /**
+     * Drops the cached members, so the next contains() reads them again. A web
+     * request never needs it; a long process that adds items to the site and
+     * then checks them (oer:import-lot, TASK-072) does.
+     */
+    public function forget(): void
+    {
+        $this->members = null;
+        $this->resolved = false;
+    }
+
     /** true/false, or null when the rule is not evaluated (no valid REA site). */
     public function contains(int $itemId): ?bool
     {
