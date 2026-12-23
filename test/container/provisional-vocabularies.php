@@ -8,7 +8,7 @@ if (PHP_SAPI !== 'cli') {
 }
 
 /**
- * TASK-083, TASK-086: creates the PROVISIONAL themes and reasons of
+ * TASK-082, TASK-083, TASK-086: creates the PROVISIONAL themes, reasons and resource types of
  * provisional-vocabularies.json in a development instance, until the content
  * team validates the final ones (T-612 of memoria-rea-ate).
  *
@@ -179,9 +179,16 @@ if (in_array('--link-subjects', $argv, true)) {
 }
 $rejectId = $vocab('Motivos de rechazo (provisional)', $data['rejectReasons']);
 $discardId = $vocab('Motivos de descarte (provisional)', $data['discardReasons']);
+$typeId = $vocab('Tipos de recurso (provisional)', array_column($data['resourceTypes'], 'title'));
 
 echo "\nNo setting was changed. Ids:\n" . json_encode([
     'oermanager_axis_termset_item_id' => $setId,
     'oermanager_reject_reason_vocab_id' => $rejectId,
     'oermanager_discard_reason_vocab_id' => $discardId,
+    'oermanager_resource_type_vocab_id' => $typeId,
 ], JSON_PRETTY_PRINT) . "\n";
+echo "\nThe REA template must also point lrmi:learningResourceType to that vocabulary.\n"
+    . "Text for «Tipo de recurso sugerido según el fichero»:\n";
+foreach ($data['resourceTypes'] as $type) {
+    echo implode(', ', $type['extensions']) . ' = ' . $type['title'] . "\n";
+}

@@ -64,6 +64,11 @@ class ConfigPayload
         $data[GovernanceSettings::DEFAULT_RIGHTS_HOLDER] = $get(GovernanceSettings::DEFAULT_RIGHTS_HOLDER);
         // TASK-077: the wizard's default licence.
         $data[GovernanceSettings::DEFAULT_LICENCE] = $get(GovernanceSettings::DEFAULT_LICENCE);
+        // TASK-082: the extensions that suggest each resource type.
+        $data[GovernanceSettings::RESOURCE_TYPE_EXTENSIONS] = (string) $get(
+            GovernanceSettings::RESOURCE_TYPE_EXTENSIONS,
+            ''
+        );
         // TASK-067: the REA site (ADR-0023 §1.4).
         $data[ReaSite::SETTING] = $get(ReaSite::SETTING);
         // TASK-069: the «Currículo» site (ADR-0023 §1.5).
@@ -146,6 +151,9 @@ class ConfigPayload
         );
         $settings[GovernanceSettings::DEFAULT_LICENCE] = GovernanceSettings::parseDefaultLicence(
             $post[GovernanceSettings::DEFAULT_LICENCE] ?? null
+        );
+        $settings[GovernanceSettings::RESOURCE_TYPE_EXTENSIONS] = GovernanceSettings::parseTypeExtensions(
+            $post[GovernanceSettings::RESOURCE_TYPE_EXTENSIONS] ?? null
         );
         // TASK-067: null = not configured, «REA sin sitio REA» not evaluated.
         // The controller checks that the site exists before saving it.

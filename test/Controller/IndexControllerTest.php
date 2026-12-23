@@ -56,6 +56,8 @@ class IndexControllerTest extends TestCase
     private bool $isPublic = false;
     /** @var list<array<string,string>> */
     private array $rejectTerms = [];
+    /** @var list<string> the resource type vocabulary */
+    private array $typeValues = [];
     /** @var list<array<string,string>> */
     private array $discardTerms = [];
     /** @var array<string,mixed> */
@@ -178,7 +180,7 @@ class IndexControllerTest extends TestCase
             ->willReturnCallback(fn () => new IntegrityResult($this->issues));
         $this->dependencies['masterViewQuery']->method('buildSearchParams')->willReturn([]);
         $this->dependencies['masterViewQuery']->method('learningResourceItemSets')->willReturn([3 => 'Primaria']);
-        $this->dependencies['resourceTypeVocab']->method('values')->willReturn([]);
+        $this->dependencies['resourceTypeVocab']->method('values')->willReturnCallback(fn (): array => $this->typeValues);
         $this->dependencies['mediaSource']->method('filesFor')->willReturn([]);
         $this->dependencies['mediaSource']->method('imagesFor')->willReturn([]);
         $this->controller = new IndexController(...$arguments);
@@ -1024,6 +1026,27 @@ class IndexControllerTest extends TestCase
         $this->controller->configAction();
         $this->assertSame(1, $settings->get(\OERManager\Service\ReaSite::SETTING));
         $this->assertContains('El sitio 99 no existe: no se guarda como sitio REA.', array_map('strval', $this->messages->messages));
+    }
+
+    /** TASK-082: a line the wizard would ignore is named on the configuration page. */
+    public function testConfigWarnsAboutTypeExtensionsThatSuggestNothing(): void
+    {
+        $form = new \OERManager\Form\ConfigForm();
+        $form->init();
+        $this->dependencies['formElementManager']->method('get')->willReturn($form);
+        $this->dependencies['settings']->set('oermanager_resource_type_extensions', "pdf = Documento\nodt = Texto\nmal");
+        $this->request->post = false;
+        $bad = 'Tipo sugerido según el fichero: no se entiende la línea «mal», o repite una extensión.';
+        $unknown = 'Tipo sugerido según el fichero: «Texto» no está en el vocabulario de tipos de recurso.';
+
+        $this->controller->configAction();
+        $messages = array_map('strval', $this->messages->messages);
+        $this->assertContains($bad, $messages);
+        $this->assertNotContains($unknown, $messages, 'without a vocabulary there is nothing to compare with');
+
+        $this->typeValues = ['Documento'];
+        $this->controller->configAction();
+        $this->assertContains($unknown, array_map('strval', $this->messages->messages));
     }
 
     /**

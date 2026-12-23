@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   missing, missingItems, firstIncomplete, summary, savePayload, recoverable, storageKey,
-  subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, withFirstValue, typeGroups, blockOpen, axisList, suggestedType, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
+  subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, withFirstValue, typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty,
 } from '../../asset/js/core/wizardModel.js';
 
@@ -276,26 +276,38 @@ const TYPES = [
   { value: 'Otros recursos: Archivos comprimidos (conjuntos de recursos)' },
 ];
 
-test('suggestedType reads the uploaded file or the link', () => {
-  const s = (resource) => suggestedType(resource, TYPES)?.label;
-  assert.equal(s({ kind: 'upload', name: 'clase.mp4', mediaType: 'video/mp4' }), 'Vídeos (tutoriales, lecciones, documentales)');
-  assert.equal(s({ kind: 'upload', name: 'podcast.mp3', mediaType: 'audio/mpeg' }), 'Audio (podcasts educativos, audiolibros, canciones)');
-  assert.equal(s({ kind: 'upload', name: 'guia.pdf', mediaType: 'application/pdf' }), 'Documentos de texto y PDF');
-  assert.equal(s({ kind: 'upload', name: 'foto.jpg', mediaType: 'image/jpeg' }), 'Fotografías y galerías');
-  assert.equal(s({ kind: 'upload', name: 'tema.odp', mediaType: 'application/vnd.oasis.opendocument.presentation' }), 'Presentaciones');
-  assert.equal(s({ kind: 'upload', name: 'pack.zip', mediaType: 'application/zip' }), 'Archivos comprimidos (conjuntos de recursos)');
-  assert.equal(s({ kind: 'url', url: 'https://example.org' }), 'Sitios web recomendados');
-  const picked = suggestedType({ kind: 'upload', name: 'clase.mp4', mediaType: 'video/mp4' }, TYPES);
-  assert.deepEqual(picked, { group: 'Contenidos multimedia', value: TYPES[0].value, label: 'Vídeos (tutoriales, lecciones, documentales)' });
+// TASK-082: extension → value of the vocabulary, from the module's configuration.
+const SUGGEST = {
+  mp4: TYPES[0].value, mp3: TYPES[1].value, pdf: TYPES[2].value, jpg: TYPES[4].value, zip: 'Un tipo que ya no existe',
+};
+
+test('suggestedType follows the configured extensions, by exact value', () => {
+  const s = (name) => suggestedType({ kind: 'upload', name }, TYPES, SUGGEST);
+  assert.deepEqual(s('clase.mp4'),
+    { group: 'Contenidos multimedia', value: TYPES[0].value, label: 'Vídeos (tutoriales, lecciones, documentales)' });
+  assert.equal(s('Guía.de.uso.PDF').value, TYPES[2].value);
+  assert.equal(suggestedType({ kind: 'media', name: 'foto.jpg' }, TYPES, SUGGEST).value, TYPES[4].value);
+  const flat = [{ value: 'Documento' }, { value: 'Situación u objeto de aprendizaje' }];
+  assert.equal(suggestedType({ kind: 'upload', name: 'clase.elpx' }, flat, { elpx: flat[1].value }).label, flat[1].value);
 });
 
 test('suggestedType suggests nothing it cannot tell', () => {
-  assert.equal(suggestedType(null, TYPES), null);
-  // An eXeLearning project can be any kind of resource.
-  assert.equal(suggestedType({ kind: 'upload', name: 'clase.elpx', mediaType: 'application/zip' }, TYPES), null);
-  assert.equal(suggestedType({ kind: 'keep', name: 'x.bin', mediaType: 'application/octet-stream' }, TYPES), null);
-  // A vocabulary without a matching option.
-  assert.equal(suggestedType({ kind: 'upload', name: 'a.mp4', mediaType: 'video/mp4' }, [{ value: 'Otros: Varios' }]), null);
+  const s = (resource, map = SUGGEST) => suggestedType(resource, TYPES, map);
+  assert.equal(s(null), null);
+  assert.equal(s({ kind: 'upload', name: 'x.bin' }), null);
+  assert.equal(s({ kind: 'upload', name: 'pdf' }), null, 'a name without extension');
+  assert.equal(s({ kind: 'upload', name: 'pack.zip' }), null, 'a type that left the vocabulary');
+  assert.equal(s({ kind: 'upload', name: 'a.constructor' }), null);
+  assert.equal(suggestedType({ kind: 'upload', name: 'clase.mp4' }, TYPES), null, 'nothing configured');
+  assert.equal(s({ kind: 'media', name: 'https://ejemplo.es/guia.pdf', link: true }), null, 'a link is not a file');
+  assert.equal(s({ kind: 'url', name: 'https://ejemplo.es/guia.pdf' }), null);
+});
+
+test('flatTypes: a vocabulary without categories has no menu', () => {
+  assert.equal(flatTypes([{ value: 'Documento' }, { value: 'Imagen' }]), true);
+  assert.equal(flatTypes(TYPES), false);
+  assert.equal(flatTypes([{ value: 'Documento' }, { value: 'Otros: Varios' }]), false);
+  assert.equal(flatTypes([]), false);
 });
 
 test('typeMatches finds types in every category, ignoring case and accents', () => {
@@ -347,11 +359,6 @@ test('mainFileName is the first file, for the duplicate warning', () => {
   assert.equal(mainFileName(s), 'b.pdf');
   s.resources = [{ kind: 'media', name: 'https://youtu.be/x', link: true }];
   assert.equal(mainFileName(s), '');
-});
-
-test('suggestedType reads a link kept as a media like a link', () => {
-  assert.equal(suggestedType({ kind: 'media', name: 'https://ejemplo.es', link: true }, TYPES)?.label, 'Sitios web recomendados');
-  assert.equal(suggestedType({ kind: 'media', name: 'foto.jpg', mediaType: 'image/jpeg' }, TYPES)?.label, 'Fotografías y galerías');
 });
 
 // Security review (parser differential): an ambiguous authority could name one host to the

@@ -365,5 +365,58 @@
     "No se ha aportado un archivo descargable",
     "Está obsoleto",
     "Otro motivo"
+  ],
+  "resourceTypes": [
+    {
+      "title": "Documento",
+      "extensions": [
+        "pdf",
+        "odt",
+        "docx",
+        "odp",
+        "pptx",
+        "epub"
+      ]
+    },
+    {
+      "title": "Imagen",
+      "extensions": [
+        "jpg",
+        "jpeg",
+        "png",
+        "svg",
+        "webp"
+      ]
+    },
+    {
+      "title": "Vídeo",
+      "extensions": [
+        "mp4",
+        "webm"
+      ]
+    },
+    {
+      "title": "Audio",
+      "extensions": [
+        "mp3",
+        "ogg",
+        "wav"
+      ]
+    },
+    {
+      "title": "Situación u objeto de aprendizaje",
+      "extensions": [
+        "elpx",
+        "zip"
+      ]
+    },
+    {
+      "title": "Modelo 3D",
+      "extensions": [
+        "glb",
+        "stl",
+        "obj"
+      ]
+    }
   ]
 }

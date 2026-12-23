@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Test;
 
+use OERManager\Service\Wizard\ResourceTypeExtensions;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -57,5 +58,22 @@ final class ProvisionalVocabulariesTest extends TestCase
             $this->assertSame('Otro motivo', end($this->data[$list]));
             $this->assertStringNotContainsStringIgnoringCase('accesib', implode(' ', $this->data[$list]));
         }
+    }
+
+    /** TASK-082 (section 3 of the brief): six types, and an extension suggests only one. */
+    public function testEachExtensionSuggestsOneOfTheSixTypes(): void
+    {
+        $names = array_column($this->data['resourceTypes'], 'title');
+        $this->assertCount(6, array_unique($names));
+        $extensions = array_merge(...array_column($this->data['resourceTypes'], 'extensions'));
+        $this->assertSame($extensions, array_unique($extensions));
+        $lines = array_map(
+            static fn (array $type): string => implode(', ', $type['extensions']) . ' = ' . $type['title'],
+            $this->data['resourceTypes']
+        );
+        $parsed = ResourceTypeExtensions::parse(implode("\n", $lines));
+        $this->assertSame([], $parsed['invalid']);
+        $this->assertSame($extensions, array_map('strval', array_keys($parsed['map'])));
+        $this->assertSame([], ResourceTypeExtensions::unknownTypes($parsed['map'], $names));
     }
 }

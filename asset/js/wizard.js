@@ -10,7 +10,7 @@
 import {
   emptyState, fromItem, missing, missingItems, firstIncomplete, summary, savePayload,
   storageKey, recoverable, subjectGroups, treeGroups, licenceFor, formatBytes, withFirstValue,
-  typeGroups, blockOpen, axisList, suggestedType, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
+  typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty,
   TITLE_TERM, LICENCE_TERM, TEACHES_TERM, ASSESSES_TERM,
 } from './core/wizardModel.js';
@@ -513,6 +513,9 @@ function labelParts(field) {
 function typePicker(field, id, help) {
   const current = (state.values[field.term] || [])[0] || '';
   const groups = typeGroups(field.options);
+  const flat = flatTypes(field.options);
+  // A short list without categories is all in sight: nothing to search.
+  const searchable = !flat || groups[0].items.length > 12;
   const chosen = groups.flatMap((g) => g.items.map((item) => ({ group: g.group, ...item }))).find((item) => item.value === current);
   const close = (focusChange) => {
     Object.assign(ui, { typeOpen: false, typeQ: '', typeCat: null, focus: false });
@@ -529,15 +532,15 @@ function typePicker(field, id, help) {
     const parts = typeLabelParts(chosen.label);
     return h('fieldset', { class: 'oer-wz-field' }, h('legend', { class: 'oer-wz-label' }, ...labelParts(field)), help,
       h('div', { class: 'oer-wz-type-chosen' }, icon('check'),
-        h('p', { class: 'oer-wz-type-path' }, h('span', { class: 'oer-wz-type-group-name' }, t(chosen.group) + ' › '), h('strong', {}, parts.title)),
+        h('p', { class: 'oer-wz-type-path' }, flat ? null : h('span', { class: 'oer-wz-type-group-name' }, t(chosen.group) + ' › '), h('strong', {}, parts.title)),
         h('button', { type: 'button', class: 'oer-wz-btn', 'data-wz-type-change': '', onclick: () => {
           Object.assign(ui, { typeOpen: true, typeCat: chosen.group, focus: false });
           render();
-          root.querySelector('[data-wz-type-search]')?.focus();
+          root.querySelector('[data-wz-type-search], .oer-wz-typecards input')?.focus();
         } }, t('Cambiar'))));
   }
   const main = state.resources[0] || null;
-  const suggestion = suggestedType(main, field.options);
+  const suggestion = suggestedType(main, field.options, field.suggest);
   const card = (item, group) => {
     const parts = typeLabelParts(item.label);
     const hint = [group ? t(group) : null, parts.hint || null].filter(Boolean).join(' · ');
@@ -552,8 +555,13 @@ function typePicker(field, id, help) {
     if (ui.typeQ.trim()) {
       const matches = typeMatches(field.options, ui.typeQ);
       body.replaceChildren(matches.length
-        ? h('div', { class: 'oer-wz-typecards is-results', role: 'group', 'aria-label': t('Resultados') }, matches.map((m) => card(m, m.group)))
+        ? h('div', { class: 'oer-wz-typecards is-results', role: 'group', 'aria-label': t('Resultados') }, matches.map((m) => card(m, flat ? null : m.group)))
         : h('p', { class: 'oer-wz-help' }, t('Nada coincide con «%s». Prueba con otra palabra.', ui.typeQ)));
+      return;
+    }
+    if (flat) {
+      body.replaceChildren(h('div', { class: 'oer-wz-typecards', role: 'group', 'aria-label': t('Tipo de recurso') },
+        groups[0].items.map((item) => card(item, null))));
       return;
     }
     const open = ui.typeCat || chosen?.group || suggestion?.group || groups[0]?.group || null;
@@ -579,14 +587,13 @@ function typePicker(field, id, help) {
     help,
     suggestion && suggestion.value !== current
       ? h('div', { class: 'oer-wz-suggest' }, icon('bulb'),
-        h('p', {}, (main?.kind === 'url' || main?.link) ? t('Por tu enlace, parece «%s».', typeLabelParts(suggestion.label).title)
-          : t('Por tu fichero, parece «%s».', typeLabelParts(suggestion.label).title),
-        h('span', { class: 'oer-wz-type-group-name' }, ' ' + t(suggestion.group))),
+        h('p', {}, t('Por tu fichero, parece «%s».', typeLabelParts(suggestion.label).title),
+          flat ? null : h('span', { class: 'oer-wz-type-group-name' }, ' ' + t(suggestion.group))),
         h('button', { type: 'button', class: 'oer-wz-btn is-primary', onclick: () => pick(suggestion.value) }, t('Usar este')))
       : null,
-    h('div', { class: 'oer-wz-search is-clearable', role: 'search' },
+    searchable ? h('div', { class: 'oer-wz-search is-clearable', role: 'search' },
       h('label', { for: searchId, class: 'oer-wz-visually-hidden' }, t('Buscar un tipo de recurso')),
-      icon('search'), input, clear),
+      icon('search'), input, clear) : null,
     body);
 }
 

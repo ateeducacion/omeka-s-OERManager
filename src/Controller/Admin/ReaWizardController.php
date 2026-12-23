@@ -17,6 +17,7 @@ use OERManager\Service\Wizard\DuplicateFinder;
 use OERManager\Service\Wizard\MediaMetadataReader;
 use OERManager\Service\Wizard\ReaWizardSave;
 use OERManager\Service\Wizard\ReaWizardSchema;
+use OERManager\Service\Wizard\ResourceTypeExtensions;
 use OERManager\Service\Wizard\UploadPolicy;
 use OERManager\Service\Wizard\WizardUploadStore;
 use OERManager\Service\Workflow\RecatalogRule;
@@ -300,6 +301,12 @@ class ReaWizardController extends AbstractActionController
                 } catch (\Throwable $e) {
                     $field['options'] = [];
                 }
+            }
+            if (ReaWizardSchema::RESOURCE_TYPE_TERM === $field['term']) {
+                // TASK-082: extension => type. An object in JSON also when it is empty.
+                $field['suggest'] = (object) ResourceTypeExtensions::parse(
+                    $this->settings->get(GovernanceSettings::RESOURCE_TYPE_EXTENSIONS)
+                )['map'];
             }
             if ([] === $field['options'] && in_array($field['control'], ['cards', 'select'], true)) {
                 // A vocabulary that does not resolve degrades to a text field, never hidden.

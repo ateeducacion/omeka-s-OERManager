@@ -400,44 +400,29 @@ export function typeGroups(options) {
   return [...groups.values(), ...(others ? [others] : [])];
 }
 
+/** Whether no type names a category (TASK-082): then there is no menu to open, only the types. */
+export function flatTypes(options) {
+  const names = (options || []).map((option) => String(option.label || option.value || option.uri || ''));
+  return names.length > 0 && names.every((name) => name.indexOf(': ') <= 0);
+}
+
 /**
- * The resource type the file or link suggests (second review of PR #100), as
- * `{group, value, label}` of the first option whose text matches, or null. An
- * eXeLearning project (.elpx) can be any kind of resource: no suggestion.
+ * The resource type the file suggests, as `{group, value, label}`, or null
+ * (TASK-082, ADR-0038). `map` is the configured extension → value; the value
+ * must be one of the vocabulary's, exactly. A link is not a file.
  */
-export function suggestedType(resource, options) {
-  if (!resource) {
+export function suggestedType(resource, options, map) {
+  if (!resource || resource.kind === 'url' || resource.link) {
     return null;
   }
-  const name = String(resource.name || '').toLowerCase();
-  const media = String(resource.mediaType || '').toLowerCase();
-  let pattern = null;
-  if (resource.kind === 'url' || resource.link) {
-    pattern = /sitios? web/;
-  } else if (name.endsWith('.elpx')) {
-    return null;
-  } else if (media.startsWith('video/')) {
-    pattern = /v[ií]deo/;
-  } else if (media.startsWith('audio/')) {
-    pattern = /audio/;
-  } else if (media.startsWith('image/')) {
-    pattern = /fotograf/;
-  } else if (media === 'application/pdf') {
-    pattern = /pdf/;
-  } else if (/presentation|powerpoint/.test(media) || /\.(odp|pptx?)$/.test(name)) {
-    pattern = /presentaci/;
-  } else if (/zip|compressed/.test(media) || name.endsWith('.zip')) {
-    pattern = /comprimid/;
-  } else if (/wordprocessing|msword|opendocument\.text/.test(media) || /\.(odt|docx?)$/.test(name)) {
-    pattern = /documentos? de texto/;
-  }
-  if (!pattern) {
+  const extension = /.\.([a-z0-9]+)$/.exec(String(resource.name || '').toLowerCase())?.[1];
+  if (!extension || !Object.hasOwn(map || {}, extension)) {
     return null;
   }
-  for (const group of typeGroups(options)) {
-    const item = group.items.find((i) => pattern.test(i.label.toLowerCase()));
+  for (const { group, items } of typeGroups(options)) {
+    const item = items.find((i) => i.value === map[extension]);
     if (item) {
-      return { group: group.group, value: item.value, label: item.label };
+      return { group, value: item.value, label: item.label };
     }
   }
   return null;
