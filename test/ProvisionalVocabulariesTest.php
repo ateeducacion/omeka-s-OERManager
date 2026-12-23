@@ -4,13 +4,15 @@ declare(strict_types=1);
 
 namespace OERManager\Test;
 
+use OERManager\Service\RecatalogService;
 use OERManager\Service\Wizard\ResourceTypeExtensions;
 use PHPUnit\Framework\TestCase;
 
 /**
- * The provisional themes and reasons of TASK-083/TASK-086 keep the promises of
- * the brief (T-612): every previous axis has one destination and every term
- * can be found by its identifier.
+ * The themes of the content team (TASK-086, 2026-12-23) and the provisional
+ * reasons and types of TASK-082/TASK-083 keep the promises of the brief
+ * (T-612): every previous axis has one destination and every term can be found
+ * by its identifier.
  */
 final class ProvisionalVocabulariesTest extends TestCase
 {
@@ -23,15 +25,35 @@ final class ProvisionalVocabulariesTest extends TestCase
         $this->data = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
     }
 
+    /** The content team set the limit of 600 characters. */
     public function testEveryThemeHasAUniqueIdentifierAndADefinition(): void
     {
         $ids = array_column($this->data['themes'], 'id');
-        $this->assertCount(19, $ids);
+        $this->assertCount(18, $ids);
         $this->assertSame($ids, array_unique($ids));
         foreach ($this->data['themes'] as $theme) {
             $this->assertMatchesRegularExpression('/^tematica:[a-z0-9-]+$/', $theme['id']);
             $this->assertNotSame('', trim($theme['definition']), $theme['id']);
+            $this->assertLessThanOrEqual(600, mb_strlen($theme['definition']), $theme['id']);
         }
+    }
+
+    /** A definition that sends the reader to another theme uses its current name. */
+    public function testEveryThemeNamedInADefinitionExists(): void
+    {
+        $titles = array_column($this->data['themes'], 'title');
+        preg_match_all('/«([^»]+)»/u', implode(' ', array_column($this->data['themes'], 'definition')), $named);
+        $this->assertNotSame([], $named[1]);
+        $this->assertSame([], array_values(array_diff($named[1], $titles)));
+    }
+
+    /** The decisions of the final proposal that move previous axes to another theme. */
+    public function testEqualityJoinsEmotionsAndSolidarityJoinsValues(): void
+    {
+        $themes = array_column($this->data['themes'], null, 'id');
+        $this->assertArrayNotHasKey('tematica:igualdad-y-educacion-afectivo-sexual', $themes);
+        $this->assertContains('Educar para la Igualdad', $themes['tematica:emociones-y-convivencia']['replaces']);
+        $this->assertContains('Escuelas solidarias', $themes['tematica:filosofia-y-valores']['replaces']);
     }
 
     public function testEachOfThe72PreviousAxesHasExactlyOneDestination(): void
@@ -42,11 +64,11 @@ final class ProvisionalVocabulariesTest extends TestCase
     }
 
     /** ADR-0027: a subject is never left without a theme, and the limit of three holds. */
-    public function testASubjectBelongsToOneOrTwoThemes(): void
+    public function testASubjectBelongsToThreeThemesAtMost(): void
     {
         $subjects = array_merge(...array_column($this->data['themes'], 'subjects'));
         $this->assertNotSame([], $subjects);
-        $this->assertLessThanOrEqual(2, max(array_count_values($subjects)));
+        $this->assertLessThanOrEqual(RecatalogService::MAX_AXES, max(array_count_values($subjects)));
     }
 
     /** ADR-0027 Q4: accessibility is a warning, never a reason. */

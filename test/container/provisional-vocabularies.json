@@ -1,11 +1,11 @@
 {
-  "status": "provisional",
-  "source": "T-612 of memoria-rea-ate, gestion/encargo-contenidos.md, 2026-12-22",
+  "status": "themes adopted, reasons and resource types provisional",
+  "source": "Themes: proposal of the content team, 2026-12-23. Reasons and resource types: T-612 of memoria-rea-ate, gestion/encargo-contenidos.md, 2026-12-22",
   "themes": [
     {
       "id": "tematica:lengua-y-literatura",
       "title": "Lengua y literatura",
-      "definition": "Recursos para leer, escribir, hablar y escuchar en lengua castellana, y sobre obras, autoras y autores. Incluye la animación a la lectura y las bibliotecas escolares.",
+      "definition": "Recursos para comprender y producir textos orales, escritos y multimodales en castellano: conversar, exponer, debatir, leer y escribir. Incluye la iniciación a la lectura y la escritura, el funcionamiento de la lengua (gramática, ortografía, léxico y tipos de texto), las variedades del español, las lenguas de España y las lenguas de signos. Abarca también la literatura infantil, juvenil, canaria, española y universal, la animación a la lectura, las bibliotecas escolares, la escritura creativa, el recitado y la lectura dramatizada.",
       "replaces": [
         "Lectura y bibliotecas escolares",
         "Escritura",
@@ -23,7 +23,7 @@
     {
       "id": "tematica:lenguas-extranjeras",
       "title": "Lenguas extranjeras",
-      "definition": "Recursos para aprender inglés, francés, alemán u otros idiomas, o para aprender otras áreas en esos idiomas (AICLE, Bachibac).",
+      "definition": "Recursos para aprender inglés, francés, alemán u otros idiomas, desde Infantil: comprensión y expresión oral y escrita, conversación, mediación, vocabulario, pronunciación y gramática. Incluye canciones, cuentos y juegos en otros idiomas, el conocimiento de otras culturas y países, la comparación entre lenguas y los intercambios escolares. Abarca los programas bilingües y los recursos creados para enseñar otras materias en un idioma extranjero (AICLE y Bachibac).",
       "replaces": [
         "Lenguas Extranjeras",
         "AICLE",
@@ -38,7 +38,7 @@
     {
       "id": "tematica:cultura-clasica",
       "title": "Cultura clásica",
-      "definition": "Recursos sobre latín, griego, mitología y la historia y la cultura de Grecia y Roma.",
+      "definition": "Recursos sobre la civilización de Grecia y Roma y su legado: mitología, historia, sociedad, vida cotidiana, religión, arte, literatura, teatro y pensamiento. Incluye las lenguas latina y griega, la traducción de textos, la etimología, el origen de las palabras del castellano y de otras lenguas, los yacimientos y monumentos, y la presencia de lo clásico en el arte, el cine, la literatura y la vida actual.",
       "replaces": [],
       "subjects": [
         "Latín",
@@ -51,7 +51,7 @@
     {
       "id": "tematica:matematicas",
       "title": "Matemáticas",
-      "definition": "Recursos sobre números, álgebra, medida, geometría, estadística, probabilidad y resolución de problemas.",
+      "definition": "Recursos sobre números, operaciones, cálculo mental, fracciones, porcentajes y proporcionalidad; medida y estimación; figuras, cuerpos geométricos, orientación en el espacio y movimientos; patrones, álgebra, ecuaciones y funciones; estadística, probabilidad y análisis de datos. Incluye la resolución de problemas, el razonamiento lógico, los juegos matemáticos, los materiales manipulativos, las matemáticas de la vida cotidiana y la superación del miedo a la materia.",
       "replaces": [
         "Matemáticas"
       ],
@@ -62,13 +62,14 @@
         "Matemáticas General",
         "Matemáticas aplicadas a las ciencias sociales",
         "Bioestadística",
-        "Ámbito Científico-tecnológico"
+        "Ámbito Científico-tecnológico",
+        "Descubrimiento y exploración del entorno"
       ]
     },
     {
       "id": "tematica:ciencias-de-la-naturaleza",
       "title": "Ciencias de la naturaleza",
-      "definition": "Recursos sobre los seres vivos, el cuerpo humano, la Tierra, el universo, la materia, la energía y el método científico. Incluye biología, geología, física y química.",
+      "definition": "Recursos sobre los seres vivos, la célula, la genética, la evolución y el cuerpo humano; las rocas, los minerales, los volcanes, la Tierra y el universo; la materia, sus cambios, las fuerzas y la energía. Incluye la biología, la geología, la física, la química y la astronomía, el método científico, los experimentos, el laboratorio y la vida de científicas y científicos. La conservación de la naturaleza va en «Medio ambiente y sostenibilidad».",
       "replaces": [
         "Ciencias Naturales",
         "Biología y Geología",
@@ -97,7 +98,7 @@
     {
       "id": "tematica:ciencias-sociales",
       "title": "Ciencias sociales",
-      "definition": "Recursos sobre geografía, historia, sociedad e instituciones. Si tratan de Canarias, llevan también «Patrimonio de Canarias».",
+      "definition": "Recursos sobre historia, desde la Prehistoria hasta la actualidad, y geografía: mapas, paisajes, población, territorios, actividades humanas y retos del mundo actual. Incluye las formas de vida de cada época, las instituciones, la Constitución, la Unión Europea, la memoria democrática, las migraciones, la diversidad cultural, el patrimonio histórico y el trabajo con fuentes, mapas y líneas del tiempo. La ética y la ciudadanía van en «Filosofía y valores».",
       "replaces": [],
       "subjects": [
         "Geografía",
@@ -113,8 +114,10 @@
     {
       "id": "tematica:filosofia-y-valores",
       "title": "Filosofía y valores",
-      "definition": "Recursos sobre filosofía, ética, ciudadanía, psicología, antropología y sociología. La convivencia en el centro va en «Emociones y convivencia».",
-      "replaces": [],
+      "definition": "Recursos sobre las grandes preguntas de la filosofía y su historia, el pensamiento crítico, la argumentación y el debate. Incluye la ética, los valores cívicos, la democracia, la justicia, los derechos humanos y de la infancia, la participación ciudadana, el voluntariado, los proyectos solidarios y la cultura de paz. Abarca la filosofía con niñas y niños, la psicología, la antropología y la sociología. La convivencia en el centro va en «Emociones, convivencia e igualdad».",
+      "replaces": [
+        "Escuelas solidarias"
+      ],
       "subjects": [
         "Filosofía",
         "Historia de la Filosofía",
@@ -126,7 +129,7 @@
     {
       "id": "tematica:economia-y-emprendimiento",
       "title": "Economía y emprendimiento",
-      "definition": "Recursos sobre economía, consumo, finanzas personales, cooperativas escolares, fiscalidad e iniciativa emprendedora.",
+      "definition": "Recursos sobre el funcionamiento de la economía, el dinero, el ahorro, el presupuesto, los préstamos, los seguros, el consumo responsable, el trabajo, los impuestos y los servicios públicos. Incluye la empresa, la contabilidad, la economía social, las cooperativas escolares, la iniciativa emprendedora y el diseño, la financiación y la presentación de proyectos. Abarca todos los recursos sobre el Régimen Económico y Fiscal de Canarias (REF), sea cual sea la materia para la que se crearon.",
       "replaces": [
         "Impulsa"
       ],
@@ -142,7 +145,7 @@
     {
       "id": "tematica:artes-dibujo-y-musica",
       "title": "Artes, dibujo y música",
-      "definition": "Recursos sobre dibujo artístico y técnico, pintura, escultura, diseño, fotografía, música, danza, teatro y cine, y sobre su historia.",
+      "definition": "Recursos sobre dibujo artístico y técnico, pintura, escultura, cerámica, arquitectura, diseño, ilustración, cómic, fotografía, cine y animación. Incluye el lenguaje visual, las técnicas y los materiales, las manualidades, la historia del arte y el patrimonio artístico. Abarca la música (escucha, canto, instrumentos, lenguaje musical, creación, estilos y compositoras y compositores), la danza y las artes escénicas: interpretación, escenografía, vestuario y montaje de obras y espectáculos.",
       "replaces": [],
       "subjects": [
         "Análisis Musical",
@@ -177,7 +180,7 @@
     {
       "id": "tematica:tecnologia-programacion-y-robotica",
       "title": "Tecnología, programación y robótica",
-      "definition": "Recursos sobre diseño y construcción de objetos, electrónica, impresión 3D, pensamiento computacional, programación, robótica y proyectos STEAM.",
+      "definition": "Recursos para idear, diseñar, construir y evaluar objetos y soluciones a problemas reales. Incluye los materiales, las herramientas, los mecanismos, las estructuras, la electricidad, la electrónica, el diseño asistido por ordenador y la impresión 3D. Abarca el pensamiento computacional con y sin dispositivos, la programación, la automatización, la robótica, la inteligencia artificial como tecnología, la tecnología sostenible y los proyectos STEAM.",
       "replaces": [
         "Tecnología",
         "Pensamiento computacional y robótica",
@@ -190,13 +193,15 @@
         "Electrotecnia",
         "Ámbito Práctico",
         "Tecnología y Digitalización",
-        "Informática y Digitalización"
+        "Informática y Digitalización",
+        "Conocimiento del Medio Natural, Social y cultural",
+        "Cultura y Ciudadanía Digital"
       ]
     },
     {
       "id": "tematica:competencia-digital-y-medios",
-      "title": "Competencia digital y medios",
-      "definition": "Recursos para buscar información, crear contenidos digitales, usar internet con seguridad y equilibrio, y trabajar con la radio, la prensa y otros medios. No incluye la programación.",
+      "title": "Competencia digital",
+      "definition": "Recursos para buscar, contrastar y organizar información, detectar bulos y respetar la autoría y las licencias. Incluye la creación de contenidos digitales, el uso de dispositivos, aplicaciones y aulas virtuales, y la comunicación en línea. Abarca el bienestar digital (tiempo de pantalla, desconexión y uso equilibrado), la privacidad, la seguridad, la identidad digital, el ciberacoso, el uso crítico de la inteligencia artificial, y la radio, la prensa, el pódcast y otros medios. La programación va en «Tecnología, programación y robótica».",
       "replaces": [
         "TIC",
         "Competencia informacional",
@@ -216,8 +221,8 @@
     },
     {
       "id": "tematica:actividad-fisica-y-deporte",
-      "title": "Actividad física y deporte",
-      "definition": "Recursos sobre ejercicio, juegos motores, deporte y expresión corporal.",
+      "title": "Actividad física y deportes",
+      "definition": "Recursos sobre la condición física, los juegos motores, la psicomotricidad, los deportes individuales y de equipo, la expresión corporal, el baile, el yoga y la relajación. Incluye el calentamiento, la postura, la seguridad en la práctica, las actividades en la naturaleza, la movilidad activa, el juego limpio y el deporte inclusivo y en igualdad. Los juegos y deportes autóctonos llevan también «Patrimonio de Canarias».",
       "replaces": [
         "Actividad Física y Deportiva"
       ],
@@ -230,7 +235,7 @@
     {
       "id": "tematica:patrimonio-de-canarias",
       "title": "Patrimonio de Canarias",
-      "definition": "Recursos sobre la naturaleza, la historia, la cultura y la sociedad de Canarias: flora, fauna, espacios naturales, clima, tradiciones, artesanía, música, literatura, gastronomía, deportes autóctonos, arquitectura y economía de las islas.",
+      "definition": "Recursos sobre las islas en cualquier materia. Incluye la flora, la fauna, los volcanes, el clima, el mar y los espacios naturales; la población indígena, la historia, la geografía, las instituciones, la sociedad y la economía, con el REF; y el español de Canarias, el silbo gomero y la literatura canaria. Abarca las tradiciones, las fiestas, la artesanía, la vestimenta, la gastronomía, la agricultura, la música, el arte, la arquitectura, los juegos y deportes autóctonos, y las personas destacadas de las islas.",
       "replaces": [
         "Enseñanzas. Contenidos Canarios",
         "Patrimonio",
@@ -261,7 +266,7 @@
     {
       "id": "tematica:medio-ambiente-y-sostenibilidad",
       "title": "Medio ambiente y sostenibilidad",
-      "definition": "Recursos sobre la conservación de la naturaleza, el cambio climático, las energías renovables, los residuos, el consumo responsable y los huertos escolares.",
+      "definition": "Recursos sobre la conservación de la naturaleza y la relación de las personas con el entorno. Incluye los ecosistemas, la biodiversidad y las especies amenazadas, el tiempo y el clima, el cambio climático, el agua, las energías renovables, la contaminación, los residuos y el reciclaje. Abarca el consumo responsable por su impacto ambiental, la movilidad sostenible, los huertos escolares ecológicos, los Objetivos de Desarrollo Sostenible y los proyectos ambientales del centro.",
       "replaces": [
         "Educación Ambiental",
         "Sostenibilidad",
@@ -275,7 +280,7 @@
     {
       "id": "tematica:salud-y-habitos-saludables",
       "title": "Salud y hábitos saludables",
-      "definition": "Recursos sobre alimentación, higiene, descanso, prevención y cuidado del cuerpo. El bienestar emocional va en «Emociones y convivencia».",
+      "definition": "Recursos sobre alimentación equilibrada, cocina saludable, higiene, salud bucodental, descanso, ocio y tiempo libre. Incluye el cuidado del propio cuerpo, los primeros auxilios, la prevención de accidentes y enfermedades, la prevención de adicciones y los hábitos de autonomía desde Infantil. El ejercicio va en «Actividad física y deportes»; el bienestar emocional y la educación afectivo-sexual, en «Emociones, convivencia e igualdad».",
       "replaces": [
         "Escuela y Salud",
         "Alimentación",
@@ -290,12 +295,16 @@
     },
     {
       "id": "tematica:emociones-y-convivencia",
-      "title": "Emociones y convivencia",
-      "definition": "Recursos para reconocer y regular las emociones, cuidar la salud emocional, afrontar el duelo, resolver conflictos y mejorar el clima del centro.",
+      "title": "Emociones, convivencia e igualdad",
+      "definition": "Recursos sobre el bienestar emocional: reconocer, expresar y regular las emociones, la autoestima y el autoconcepto, la empatía, la amistad, la creatividad, el cuidado mutuo, el estrés, los cambios, las pérdidas y el duelo. Incluye los periodos de adaptación, las habilidades sociales, la mediación, la resolución dialogada de conflictos, la prevención del acoso y el clima del centro. Abarca la igualdad, las masculinidades igualitarias, la diversidad afectiva, sexual, familiar y cultural, la prevención de la violencia de género y la discriminación, y la educación afectivo-sexual.",
       "replaces": [
         "Emociones",
         "Salud emocional",
-        "Convivencia"
+        "Convivencia",
+        "Igualdad",
+        "Educar para la Igualdad",
+        "Educación Afectivo Sexual y de Género",
+        "Salud afectivo-sexual"
       ],
       "subjects": [
         "Educación Emocional y para la Creatividad",
@@ -303,21 +312,9 @@
       ]
     },
     {
-      "id": "tematica:igualdad-y-educacion-afectivo-sexual",
-      "title": "Igualdad y educación afectivo-sexual",
-      "definition": "Recursos sobre igualdad de género, diversidad, prevención de la violencia y la discriminación, relaciones afectivas y sexualidad.",
-      "replaces": [
-        "Igualdad",
-        "Educar para la Igualdad",
-        "Educación Afectivo Sexual y de Género",
-        "Salud afectivo-sexual"
-      ],
-      "subjects": []
-    },
-    {
       "id": "tematica:inclusion-y-atencion-a-la-diversidad",
-      "title": "Inclusión y atención a la diversidad",
-      "definition": "Recursos creados para el alumnado con necesidades específicas de apoyo educativo o para atender distintos ritmos y formas de aprender.",
+      "title": "Inclusión y accesibilidad",
+      "definition": "Recursos para atender las necesidades específicas de apoyo educativo (NEAE), los distintos ritmos y formas de aprender y las altas capacidades. Incluye la adaptación de materiales, la eliminación de barreras, el diseño universal para el aprendizaje (DUA), la lectura fácil, los pictogramas, los sistemas aumentativos y alternativos de comunicación, los subtítulos, la audiodescripción y los productos de apoyo. Abarca la accesibilidad de los recursos digitales y la sensibilización sobre la discapacidad.",
       "replaces": [
         "Atención a la diversidad (NEAE)"
       ],
@@ -325,11 +322,10 @@
     },
     {
       "id": "tematica:comunidad-educativa-y-orientacion",
-      "title": "Comunidad educativa y orientación",
-      "definition": "Recursos sobre la participación de las familias, el paso entre etapas, la orientación académica y profesional, y los proyectos solidarios del centro.",
+      "title": "Familias",
+      "definition": "Recursos para que las familias acompañen el aprendizaje y el desarrollo de sus hijas e hijos y participen en la vida del centro. Incluye la formación de las familias, la comunicación con el centro, la acogida, las actividades para hacer en casa, la lectura en familia, la organización del tiempo y los hábitos de estudio. Abarca el acompañamiento en el paso entre etapas y en las decisiones académicas y profesionales, incluidas las opciones de estudios y la búsqueda de empleo.",
       "replaces": [
         "Familia y Participación Educativa",
-        "Escuelas solidarias",
         "Tránsito"
       ],
       "subjects": [
