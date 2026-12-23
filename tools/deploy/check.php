@@ -728,5 +728,11 @@ final class Check
 // llega por la entrada estándar.
 // phpcs:disable PSR1.Files.SideEffects
 if (!defined('OER_CHECK_LIBRARY')) {
+    // Nunca desde la web: si el fichero queda en una carpeta pública, cualquiera
+    // podría pedir el informe del servidor.
+    if ('cli' !== PHP_SAPI) {
+        http_response_code(404);
+        exit;
+    }
     exit(Check::main(array_slice($_SERVER['argv'], 1)));
 }

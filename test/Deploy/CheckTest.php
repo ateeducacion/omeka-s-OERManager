@@ -325,6 +325,36 @@ final class CheckTest extends TestCase
         self::assertStringContainsString('RESUMEN', implode("\n", $output));
     }
 
+    public function testItDoesNotRunFromTheWeb(): void
+    {
+        $socket = stream_socket_server('tcp://127.0.0.1:0');
+        $address = stream_socket_get_name($socket, false);
+        fclose($socket);
+        $null = ['file', '/dev/null', 'w'];
+        $server = proc_open(
+            [PHP_BINARY, '-S', $address, '-t', __DIR__ . '/../../tools/deploy'],
+            [1 => $null, 2 => $null],
+            $pipes
+        );
+        try {
+            $context = stream_context_create(['http' => ['ignore_errors' => true, 'timeout' => 5]]);
+            $body = false;
+            for ($i = 0; false === $body && $i < 50; $i++) {
+                usleep(100000);
+                $body = @file_get_contents("http://{$address}/check.php?x+/tmp", false, $context, 0, 1000);
+            }
+            $status = false === $body ? '' : (stream_get_meta_data(
+                fopen("http://{$address}/check.php?x+/tmp", 'r', false, $context)
+            )['wrapper_data'][0]);
+        } finally {
+            proc_terminate($server);
+            proc_close($server);
+        }
+
+        self::assertStringContainsString('404', $status);
+        self::assertSame('', $body);
+    }
+
     public function testAConnectionInTheEnvironmentIsNotCheckedNorShown(): void
     {
         $command = 'OMEKA_DB_CONNECTION_URL=mysql://ana:secreta@bd ' . escapeshellarg(PHP_BINARY) . ' '
