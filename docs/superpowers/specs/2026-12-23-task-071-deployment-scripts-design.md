@@ -85,14 +85,15 @@ Each line has a level: **BLOQUEA** (1.0 cannot be installed), **AVISO** (it work
 | PHP | `proc_open` or `exec` available (`disable_functions`) | AVISO: jobs may not start |
 | Omeka | version in `application/Module.php`, 4.1 or later | BLOQUEA |
 | Omeka | the file store is the local one and `files/` exists | AVISO: the module needs local paths |
-| Modules | IsolatedSites and CustomVocab active | BLOQUEA |
+| Modules | IsolatedSites and CustomVocab active, and loaded by Omeka: folder and `module.ini` present, no upgrade pending | BLOQUEA |
 | Modules | AdvancedSearch active; Access active | AVISO: public facets; `curation` must be imported by hand |
 | Modules | every module: name, state, version in the database and on disk | DATO; AVISO if the two versions differ |
 | Modules | OERManager or EducationalCurriculum already there | AVISO |
 | Vocabularies | `lrmi`, `schema`, `skos`, `curation`, `cur`: absent, or present with the expected namespace | DATO; BLOQUEA if a prefix has another namespace |
 | Vocabularies | the expected namespace under another prefix | BLOQUEA: the module uses the prefixes |
-| Jobs | latest job completed, and counts by state in the last 30 days | AVISO if none completed |
+| Jobs | latest job completed, and counts by state in the last 30 days | AVISO if none completed, ever or among those of the last 30 days |
 | Settings | `elpx` among the allowed extensions | AVISO |
+| Permissions | the user who runs it is not root and owns `files/` | AVISO: the permission lines below would say nothing |
 | Permissions | the current user can write in `modules/` and `files/` | AVISO, naming the user |
 | Tools | `omeka-s-cli` in the `PATH`, and its version (1.0.1 or later) | DATO |
 | Size | database (data and indexes); originals, as the sum of `media.size`; free disk space | DATO |

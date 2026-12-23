@@ -8,6 +8,7 @@ use OERManager\Deploy\Check;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
+define('OER_CHECK_LIBRARY', true);
 require_once __DIR__ . '/../../tools/deploy/check.php';
 
 final class CheckTest extends TestCase
@@ -38,13 +39,17 @@ final class CheckTest extends TestCase
     #[DataProvider('configurations')]
     public function testConfigValueReadsWithoutExecuting(string $body, string|false|null $expected): void
     {
-        self::assertSame($expected, Check::configValue("<?php\nreturn [{$body}];", 'base_path'));
+        self::assertSame($expected, Check::configValue(
+            "<?php\nreturn ['file_store' => ['local' => [{$body}]]];",
+            'base_path',
+            'local',
+            "['local']"
+        ));
     }
 
     public static function configurations(): array
     {
         return [
-            'absent' => ["'other' => 'x'", null],
             'null' => ["'base_path' => null,", null],
             'literal' => ["'base_path' => '/srv/files'", '/srv/files'],
             'expression' => ["'base_path' => OMEKA_PATH . '/files'", false],
@@ -54,12 +59,38 @@ final class CheckTest extends TestCase
         ];
     }
 
+    #[DataProvider('files')]
+    public function testConfigValueTellsAbsentFromNotUnderstood(string $code, string|false|null $expected): void
+    {
+        self::assertSame($expected, Check::configValue("<?php {$code}", 'base_path', 'local', "['local']"));
+    }
+
+    public static function files(): array
+    {
+        return [
+            'absent' => ["return ['logger' => ['log' => true]];", null],
+            'same key elsewhere' => ["return ['view_manager' => ['base_path' => '/omeka']];", null],
+            'the other one first' => [
+                "return ['view_manager' => ['base_path' => '/omeka'],"
+                    . " 'file_store' => array('local' => array('base_path' => '/srv/files'))];",
+                '/srv/files',
+            ],
+            'by assignment' => ["\$c['file_store']['local']['base_path'] = '/srv'; return \$c;", false],
+            'in another file' => ["return require 'other.php';", false],
+        ];
+    }
+
     public function testConfigValueAcceptsBothWaysOfWritingAClassName(): void
     {
         foreach (['Omeka\File\Store', 'Omeka\\\\File\\\\Store'] as $written) {
             $source = "<?php return ['aliases' => ['{$written}' => 'Cloud\Store']];";
-            self::assertSame('Cloud\Store', Check::configValue($source, 'Omeka\File\Store'));
+            self::assertSame(
+                'Cloud\Store',
+                Check::configValue($source, 'Omeka\File\Store', 'aliases', 'File\Store')
+            );
         }
+        $source = "<?php return ['aliases' => [Omeka\File\Store::class => 'Cloud\Store']];";
+        self::assertFalse(Check::configValue($source, 'Omeka\File\Store', 'aliases', 'File\Store'));
     }
 
     public function testVocabulary(): void
@@ -98,6 +129,8 @@ final class CheckTest extends TestCase
                 'can_execute' => true,
             ],
             'user' => 'www-data',
+            'root' => false,
+            'files_owner' => 'www-data',
             'omeka_version' => '4.2.0',
             'files' => ['local' => true, 'exists' => true, 'writable' => true],
             'modules_writable' => true,
@@ -137,6 +170,7 @@ final class CheckTest extends TestCase
 
         self::assertSame([], array_diff(array_column($checks, 'level'), [Check::OK, Check::INFO]));
         self::assertSame(0, Check::exitCode($checks));
+        self::assertStringContainsString('www-data', $checks['ficheros.modulos']['text']);
         self::assertSame('completed: 3, error: 1', $checks['trabajos.30_dias']['text']);
         self::assertStringContainsString('2 sin tamaño registrado', $checks['tamano.ficheros']['text']);
     }
@@ -170,6 +204,21 @@ final class CheckTest extends TestCase
             'remote database' => [['db' => ['remote' => true]], 'base_datos.ubicacion', Check::WARN, 0],
             'inactive module' => [
                 $rows(['modules' => [3 => ['IsolatedSites', 0, '1']]]), 'requisitos.IsolatedSites', Check::BLOCK, 1,
+            ],
+            'required module without folder' => [
+                ['disk_modules' => ['IsolatedSites' => null]], 'requisitos.IsolatedSites', Check::BLOCK, 1,
+            ],
+            'required module without version' => [
+                ['disk_modules' => ['IsolatedSites' => '']], 'requisitos.IsolatedSites', Check::BLOCK, 1,
+            ],
+            'required module to upgrade' => [
+                ['disk_modules' => ['CustomVocab' => '2']], 'requisitos.CustomVocab', Check::BLOCK, 1,
+            ],
+            'modules folder unreadable' => [['disk_modules' => null], 'modulos.carpeta', Check::UNKNOWN, 2],
+            'run as root' => [['user' => 'root', 'root' => true], 'sistema.usuario', Check::WARN, 0],
+            'run as someone else' => [['user' => 'ana'], 'sistema.usuario', Check::WARN, 0],
+            'jobs start and never end' => [
+                $rows(['jobs_recent' => [['error', 3], ['starting', 1]]]), 'trabajos.ultimo', Check::WARN, 0,
             ],
             'already there' => [['disk_modules' => ['OERManager' => '']], 'requisitos.OERManager', Check::WARN, 0],
             'no elpx' => [$rows(['extensions' => [['["pdf"]']]]), 'ajustes.elpx', Check::WARN, 0],
@@ -212,7 +261,7 @@ final class CheckTest extends TestCase
     private static function omeka(): string
     {
         $root = sys_get_temp_dir() . '/oer-check-' . bin2hex(random_bytes(6));
-        foreach (['application', 'config', 'files/original', 'modules/Broken/config'] as $directory) {
+        foreach (['application', 'config', 'files/original', 'modules/Broken/config', 'modules/NoIni'] as $directory) {
             mkdir("{$root}/{$directory}", 0777, true);
         }
         file_put_contents("{$root}/application/Module.php", "<?php class Module { const VERSION = '4.2.0'; }");
@@ -247,6 +296,45 @@ final class CheckTest extends TestCase
         self::assertSame(Check::UNKNOWN, json_decode($json, true)['checks']['base_datos.conexion']['level']);
         self::assertStringNotContainsStringIgnoringCase('secret', $output . $json);
         self::assertStringNotContainsString('Warning', $output);
+        self::assertStringContainsString('Broken: en disco · versión ilegible', $output);
+        self::assertStringContainsString('NoIni: en disco · versión ilegible', $output);
+        self::assertStringContainsString('sin comprobar: módulos activos, vocabularios', $output);
+    }
+
+    public function testDisabledFunctionsOnlyLoseTheirOwnLine(): void
+    {
+        $disabled = 'disk_free_space,posix_getpwuid,token_get_all,escapeshellarg,parse_ini_file,glob';
+        $command = escapeshellarg(PHP_BINARY) . " -d disable_functions={$disabled} "
+            . escapeshellarg(__DIR__ . '/../../tools/deploy/check.php') . ' ' . escapeshellarg(self::omeka());
+        exec("{$command} 2>&1", $output, $code);
+        $output = implode("\n", $output);
+
+        self::assertSame(2, $code);
+        self::assertStringContainsString('4.2.0', $output);
+        self::assertStringContainsString('RESUMEN', $output);
+        self::assertStringNotContainsStringIgnoringCase('secret', $output);
+    }
+
+    public function testItAlsoRunsFromStandardInput(): void
+    {
+        $command = escapeshellarg(PHP_BINARY) . ' -- ' . escapeshellarg(self::omeka())
+            . ' < ' . escapeshellarg(__DIR__ . '/../../tools/deploy/check.php');
+        exec("{$command} 2>&1", $output, $code);
+
+        self::assertSame(2, $code);
+        self::assertStringContainsString('RESUMEN', implode("\n", $output));
+    }
+
+    public function testAConnectionInTheEnvironmentIsNotCheckedNorShown(): void
+    {
+        $command = 'OMEKA_DB_CONNECTION_URL=mysql://ana:secreta@bd ' . escapeshellarg(PHP_BINARY) . ' '
+            . escapeshellarg(__DIR__ . '/../../tools/deploy/check.php') . ' ' . escapeshellarg(self::omeka());
+        exec("{$command} 2>&1", $output, $code);
+        $output = implode("\n", $output);
+
+        self::assertSame(2, $code);
+        self::assertStringContainsString('OMEKA_DB_CONNECTION_URL', $output);
+        self::assertStringNotContainsString('secreta', $output);
     }
 
     public function testItNeverOverwritesAReport(): void
@@ -261,7 +349,7 @@ final class CheckTest extends TestCase
 
     public function testItRefusesWrongArguments(): void
     {
-        foreach ([[], ['--help'], [sys_get_temp_dir()], [self::omeka(), '--json']] as $arguments) {
+        foreach ([[], ['--help'], [sys_get_temp_dir()], [self::omeka(), '--json'], [self::omeka(), '--json', '']] as $arguments) {
             [$code, $output] = self::execute(...$arguments);
             self::assertSame(2, $code);
             self::assertMatchesRegularExpression('/^(Uso|ERROR)/', $output);

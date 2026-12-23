@@ -58,40 +58,64 @@ final class Check
 
     /**
      * Valor de una clave en el código de un fichero de configuración, SIN
-     * ejecutarlo: null si falta o es null, el texto si es un literal, y false
-     * si es una expresión que habría que ejecutar para conocer.
+     * ejecutarlo. Solo mira la clave que está dentro de $parent.
      *
-     * @return string|false|null
+     * @param string $hint texto que delata la clave escrita de otra forma
+     * @return string|false|null null si falta o es null; el texto si es un
+     *     literal; false si no se puede saber sin ejecutar el fichero
      */
-    public static function configValue(string $source, string $key)
+    public static function configValue(string $source, string $key, string $parent, string $hint)
     {
-        $tokens = [];
-        foreach (token_get_all($source) as $token) {
-            if (!is_array($token) || !in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
-                $tokens[] = is_array($token) ? $token : [0, $token];
-            }
+        if (!function_exists('token_get_all')) {
+            return '' === $source ? null : false;
         }
-        $literal = static function (array $token): ?string {
-            return T_CONSTANT_ENCAPSED_STRING === $token[0]
-                ? str_replace('\\\\', '\\', substr($token[1], 1, -1))
-                : null;
-        };
-        foreach ($tokens as $i => $token) {
-            if ($literal($token) !== $key || T_DOUBLE_ARROW !== ($tokens[$i + 1][0] ?? null)) {
+        $tokens = [];
+        $code = '';
+        $includes = false;
+        foreach (token_get_all($source) as $token) {
+            $token = is_array($token) ? $token : [0, $token];
+            if (in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
                 continue;
             }
-            $value = $tokens[$i + 2] ?? [0, ''];
-            if (!in_array($tokens[$i + 3][1] ?? '', [',', ']', ')'], true)) {
-                return false;
-            }
-            if ('null' === strtolower($value[1])) {
-                return null;
-            }
+            $includes = $includes
+                || in_array($token[0], [T_INCLUDE, T_INCLUDE_ONCE, T_REQUIRE, T_REQUIRE_ONCE], true);
+            $tokens[] = $token;
+            $code .= $token[1];
+        }
+        $keyAt = static function (int $i) use ($tokens): ?string {
+            return T_CONSTANT_ENCAPSED_STRING === ($tokens[$i][0] ?? null)
+                && T_DOUBLE_ARROW === ($tokens[$i + 1][0] ?? null)
+                ? self::unquote($tokens[$i][1])
+                : null;
+        };
 
-            return $literal($value) ?? false;
+        // Claves de los arrays abiertos en cada punto, de fuera adentro.
+        $open = [];
+        foreach ($tokens as $i => $token) {
+            if ('[' === $token[1] || '(' === $token[1]) {
+                $isArray = T_ARRAY === ($tokens[$i - 1][0] ?? null);
+                $open[] = (string) $keyAt($i - ($isArray ? 3 : 2));
+            } elseif (']' === $token[1] || ')' === $token[1]) {
+                array_pop($open);
+            } elseif ($keyAt($i) === $key && end($open) === $parent) {
+                $value = $tokens[$i + 2] ?? [0, ''];
+                if (!in_array($tokens[$i + 3][1] ?? '', [',', ']', ')'], true)) {
+                    return false;
+                }
+                if ('null' === strtolower($value[1])) {
+                    return null;
+                }
+
+                return T_CONSTANT_ENCAPSED_STRING === $value[0] ? self::unquote($value[1]) : false;
+            }
         }
 
-        return null;
+        return $includes || false !== strpos(str_replace('\\\\', '\\', $code), $hint) ? false : null;
+    }
+
+    private static function unquote(string $literal): string
+    {
+        return str_replace('\\\\', '\\', substr($literal, 1, -1));
     }
 
     /**
@@ -140,6 +164,27 @@ final class Check
     }
 
     /**
+     * Por qué Omeka no carga un módulo necesario, o '' si lo carga. Que figure
+     * activo no basta: Omeka lo salta si le falta la carpeta o el module.ini, o
+     * si en disco hay una versión posterior sin actualizar.
+     *
+     * @param array{active: bool, version: string}|null $database
+     */
+    private static function notLoaded(?array $database, ?string $disk): string
+    {
+        if (null === $database || !$database['active']) {
+            return 'inactivo o ausente';
+        }
+        if (null === $disk || '' === $disk) {
+            return 'activo, pero Omeka no lo carga: falta su carpeta o su module.ini';
+        }
+
+        return version_compare($disk, $database['version'], '>')
+            ? 'activo, pero Omeka no lo carga hasta actualizarlo'
+            : '';
+    }
+
+    /**
      * Convierte los datos leídos en comprobaciones. No lee nada.
      *
      * @param array<string, mixed> $facts lo que devuelve gather()
@@ -160,6 +205,18 @@ final class Check
         $add = static function (string $key, string $level, string $text) use (&$checks): void {
             $checks[$key] = ['level' => $level, 'text' => $text];
         };
+
+        $user = $facts['user'];
+        if ($facts['root']) {
+            $add('sistema.usuario', self::WARN, "{$user}: repetir con el usuario del servidor web;"
+                . ' como administrador, los permisos de este informe no dicen nada');
+        } elseif (null === $facts['files_owner'] || $user !== $facts['files_owner']) {
+            $owner = $facts['files_owner'] ?? 'desconocido';
+            $add('sistema.usuario', self::WARN, "{$user}, y la carpeta de ficheros es de «{$owner}»:"
+                . ' confirmar que es el usuario del servidor web');
+        } else {
+            $add('sistema.usuario', self::OK, $user);
+        }
 
         $php = $facts['php'];
         $add('php.version', ...(version_compare($php['version'], '8.2.0', '>=')
@@ -200,12 +257,12 @@ final class Check
             $add('ficheros.carpeta', self::WARN, 'no se encuentra la carpeta de ficheros');
         } else {
             $add('ficheros.carpeta', ...($files['writable']
-                ? [self::OK, 'existe y admite escritura']
-                : [self::WARN, "el usuario «{$facts['user']}» no puede escribir en ella"]));
+                ? [self::OK, "existe y «{$user}» puede escribir en ella"]
+                : [self::WARN, "el usuario «{$user}» no puede escribir en ella"]));
         }
         $add('ficheros.modulos', ...($facts['modules_writable']
-            ? [self::OK, 'la carpeta modules/ admite escritura']
-            : [self::WARN, "el usuario «{$facts['user']}» no puede escribir en modules/"]));
+            ? [self::OK, "«{$user}» puede escribir en modules/"]
+            : [self::WARN, "el usuario «{$user}» no puede escribir en modules/"]));
         foreach ($facts['free'] as $name => $bytes) {
             $add("tamano.libre.{$name}", ...(null === $bytes
                 ? [self::UNKNOWN, 'no se puede medir']
@@ -218,17 +275,27 @@ final class Check
 
     /**
      * @param array<string, mixed> $db
-     * @param array<string, string> $disk
+     * @param array<string, string|null>|null $disk null si no se pudo leer modules/
      * @return array<string, array{level: string, text: string}>
      */
-    private static function evaluateDatabase(array $db, array $disk): array
+    private static function evaluateDatabase(array $db, ?array $disk): array
     {
         $checks = [];
         $add = static function (string $key, string $level, string $text) use (&$checks): void {
             $checks[$key] = ['level' => $level, 'text' => $text];
         };
+        if (null === $disk) {
+            $add('modulos.carpeta', self::UNKNOWN, 'no se puede leer la carpeta modules/');
+        }
+        if (!isset($db['rows']['modules'])) {
+            foreach ($disk ?? [] as $name => $version) {
+                $version = '' === (string) $version ? 'versión ilegible' : $version;
+                $add("modulos.{$name}", self::INFO, "en disco · {$version}; no se sabe si está activo");
+            }
+        }
         if (!$db['connected']) {
-            $add('base_datos.conexion', self::UNKNOWN, "no se pudo conectar (código {$db['error']})");
+            $add('base_datos.conexion', self::UNKNOWN, "no se pudo conectar ({$db['error']});"
+                . ' sin comprobar: módulos activos, vocabularios, ajustes, trabajos y tamaños');
 
             return $checks;
         }
@@ -257,18 +324,22 @@ final class Check
             foreach ($rows['modules'] as $row) {
                 $installed[$row[0]] = ['active' => (bool) $row[1], 'version' => (string) $row[2]];
             }
+            // Sin la carpeta no se juzga la versión en disco: ya consta como no comprobada.
+            $disk = $disk ?? array_column($rows['modules'], 2, 0);
             foreach (array_keys($installed + $disk) as $name) {
                 $add("modulos.{$name}", ...self::module($installed[$name] ?? null, $disk[$name] ?? null));
             }
             $wanted = [
-                'IsolatedSites' => [self::BLOCK, 'debe estar activo antes de instalar OERManager'],
-                'CustomVocab' => [self::BLOCK, 'debe estar activo antes de instalar OERManager'],
-                'AdvancedSearch' => [self::WARN, 'inactivo o ausente: sin él no hay facetas públicas'],
-                'Access' => [self::WARN, 'inactivo o ausente: el vocabulario curation se importará a mano'],
+                'IsolatedSites' => [self::BLOCK, 'hace falta antes de instalar OERManager'],
+                'CustomVocab' => [self::BLOCK, 'hace falta antes de instalar OERManager'],
+                'AdvancedSearch' => [self::WARN, 'sin él no hay facetas públicas'],
+                'Access' => [self::WARN, 'el vocabulario curation se importará a mano'],
             ];
-            foreach ($wanted as $name => $missing) {
-                $active = $installed[$name]['active'] ?? false;
-                $add("requisitos.{$name}", ...($active ? [self::OK, 'activo'] : $missing));
+            foreach ($wanted as $name => [$level, $effect]) {
+                $reason = self::notLoaded($installed[$name] ?? null, $disk[$name] ?? null);
+                $add("requisitos.{$name}", ...('' === $reason
+                    ? [self::OK, 'activo']
+                    : [$level, "{$reason}; {$effect}"]));
             }
             foreach (['OERManager', 'EducationalCurriculum'] as $name) {
                 if (isset($installed[$name]) || isset($disk[$name])) {
@@ -294,9 +365,12 @@ final class Check
 
         if ($has('job_last')) {
             $last = $rows['job_last'][0][0] ?? null;
-            $add('trabajos.ultimo', ...(null !== $last
+            $recent = array_column($rows['jobs_recent'] ?? [], 1, 0);
+            $failing = [] !== $recent && !isset($recent['completed']);
+            $add('trabajos.ultimo', ...(null !== $last && !$failing
                 ? [self::OK, "último trabajo completado: {$last}"]
-                : [self::WARN, 'ningún trabajo completado: comprobar que se ejecutan en segundo plano']));
+                : [self::WARN, 'ningún trabajo completado' . ($failing ? ' en los últimos 30 días' : '')
+                    . ': comprobar que se ejecutan en segundo plano']));
         }
         if ($has('jobs_recent')) {
             $add('trabajos.30_dias', self::INFO, self::counts($rows['jobs_recent']));
@@ -388,7 +462,8 @@ final class Check
     {
         return json_encode(
             ['checks' => $checks, 'format' => 'oermanager-check/1'],
-            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR
         ) . "\n";
     }
 
@@ -418,43 +493,65 @@ final class Check
         $root = $arguments[0] ?? '';
         $json = $arguments[2] ?? null;
         $valid = 1 === count($arguments) || (3 === count($arguments) && '--json' === $arguments[1]);
-        if (!$valid || '' === $root || '-' === $root[0]) {
-            fwrite(STDERR, self::USAGE);
+        if (!$valid || '' === $root || '' === $json || '-' === $root[0]) {
+            self::complain(self::USAGE);
 
             return 2;
         }
         $root = rtrim($root, '/');
         if (!is_file("{$root}/application/Module.php") || !is_readable("{$root}/config/database.ini")) {
-            fwrite(STDERR, "ERROR: no es una instalación de Omeka S, o no se puede leer config/database.ini.\n");
+            self::complain("ERROR: no es una instalación de Omeka S, o no se puede leer config/database.ini.\n");
 
             return 2;
         }
         if (null !== $json && file_exists($json)) {
-            fwrite(STDERR, "ERROR: el fichero del informe ya existe; no se sobrescribe.\n");
+            self::complain("ERROR: el fichero del informe ya existe; no se sobrescribe.\n");
 
             return 2;
         }
 
         try {
             $checks = self::evaluate(self::gather($root));
-            fwrite(STDOUT, self::report($checks));
+            echo self::report($checks);
+            if (null !== $json) {
+                $content = self::json($checks);
+                $file = @fopen($json, 'x');
+                if (false === $file || false === fwrite($file, $content)) {
+                    self::complain("ERROR: no se pudo escribir el fichero del informe.\n");
+
+                    return 2;
+                }
+                fclose($file);
+            }
         } catch (\Throwable $error) {
             // Sin el mensaje: el del controlador de la base de datos puede llevar usuario y dirección.
-            fwrite(STDERR, 'ERROR inesperado: ' . get_class($error) . ', línea ' . $error->getLine() . "\n");
+            self::complain('ERROR inesperado: ' . get_class($error) . ', línea ' . $error->getLine() . "\n");
 
             return 2;
         }
-        if (null !== $json) {
-            $file = @fopen($json, 'x');
-            if (false === $file || false === fwrite($file, self::json($checks))) {
-                fwrite(STDERR, "ERROR: no se pudo escribir el fichero del informe.\n");
-
-                return 2;
-            }
-            fclose($file);
-        }
 
         return self::exitCode($checks);
+    }
+
+    /**
+     * Lee un dato. Si la función que hace falta está desactivada en este
+     * servidor, se pierde ese dato y no el informe.
+     *
+     * @return mixed
+     */
+    private static function attempt(callable $read)
+    {
+        try {
+            return $read();
+        } catch (\Throwable $error) {
+            return null;
+        }
+    }
+
+    /** Sin la constante STDERR, que no existe si el programa llega por la entrada estándar. */
+    private static function complain(string $message): void
+    {
+        file_put_contents('php://stderr', $message);
     }
 
     /** @return array<string, mixed> */
@@ -466,11 +563,13 @@ final class Check
         }
         $local = "{$root}/config/local.config.php";
         $config = is_readable($local) ? (string) file_get_contents($local) : '';
-        $store = self::configValue($config, 'Omeka\File\Store');
-        $path = self::configValue($config, 'base_path') ?? "{$root}/files";
+        $store = self::configValue($config, 'Omeka\File\Store', 'aliases', 'File\Store');
+        $path = self::configValue($config, 'base_path', 'local', "['local']") ?? "{$root}/files";
         preg_match("/const VERSION = '([^']+)'/", (string) file_get_contents("{$root}/application/Module.php"), $found);
-        $free = @disk_free_space($root);
-        $freeFiles = false === $path ? false : @disk_free_space($path);
+        $uid = self::attempt(static function () {
+            // Sin la extensión posix, el dueño de /proc/self es el usuario del proceso (Linux).
+            return function_exists('posix_geteuid') ? posix_geteuid() : @fileowner('/proc/self');
+        });
 
         return [
             'php' => [
@@ -480,9 +579,9 @@ final class Check
                 'memory_limit' => (string) ini_get('memory_limit'),
                 'can_execute' => function_exists('exec') || function_exists('proc_open'),
             ],
-            'user' => function_exists('posix_geteuid')
-                ? (posix_getpwuid(posix_geteuid())['name'] ?? (string) posix_geteuid())
-                : 'desconocido',
+            'user' => self::userName($uid) ?? 'desconocido',
+            'root' => 0 === $uid,
+            'files_owner' => false === $path ? null : self::userName(@fileowner($path)),
             'omeka_version' => $found[1] ?? null,
             'files' => [
                 'local' => (null === $store || 'Omeka\File\Store\Local' === $store)
@@ -491,26 +590,67 @@ final class Check
                 'writable' => false !== $path && is_writable($path),
             ],
             'modules_writable' => is_writable("{$root}/modules"),
-            'free' => [
-                'omeka' => false === $free ? null : (int) $free,
-                'files' => false === $freeFiles ? null : (int) $freeFiles,
-            ],
-            'cli' => self::cliVersion(),
-            'disk_modules' => self::diskModules("{$root}/modules"),
+            'free' => ['omeka' => self::freeSpace($root), 'files' => self::freeSpace($path)],
+            'cli' => self::attempt(static function () {
+                return self::cliVersion();
+            }),
+            'disk_modules' => self::attempt(static function () use ($root) {
+                return self::diskModules("{$root}/modules");
+            }),
             'db' => self::database("{$root}/config/database.ini"),
         ];
     }
 
-    /** @return array<string, string> carpeta => versión ('' si no se puede leer) */
-    private static function diskModules(string $directory): array
+    /** @param int|false|null $uid */
+    private static function userName($uid): ?string
     {
+        if (!is_int($uid)) {
+            return null;
+        }
+        $entry = self::attempt(static function () use ($uid) {
+            return posix_getpwuid($uid);
+        });
+
+        return is_array($entry) ? $entry['name'] : "uid {$uid}";
+    }
+
+    /** @param string|false $path */
+    private static function freeSpace($path): ?int
+    {
+        $bytes = false === $path ? false : self::attempt(static function () use ($path) {
+            return @disk_free_space($path);
+        });
+
+        return is_float($bytes) ? (int) $bytes : null;
+    }
+
+    /** @return array<string, string>|null carpeta => versión, '' si no se puede leer; null si no se ve modules/ */
+    private static function diskModules(string $directory): ?array
+    {
+        $entries = @scandir($directory);
+        if (!is_array($entries)) {
+            return null;
+        }
         $modules = [];
-        foreach (glob("{$directory}/*/config/module.ini") ?: [] as $file) {
-            $ini = @parse_ini_file($file, true);
-            $modules[basename(dirname($file, 2))] = (string) ($ini['info']['version'] ?? $ini['version'] ?? '');
+        foreach ($entries as $name) {
+            if ('.' === $name[0] || !is_dir("{$directory}/{$name}")) {
+                continue;
+            }
+            $ini = self::readIni("{$directory}/{$name}/config/module.ini", true);
+            $modules[$name] = (string) ($ini['info']['version'] ?? $ini['version'] ?? '');
         }
 
         return $modules;
+    }
+
+    /** @return array<string, mixed>|null */
+    private static function readIni(string $file, bool $sections): ?array
+    {
+        $ini = self::attempt(static function () use ($file, $sections) {
+            return @parse_ini_file($file, $sections);
+        });
+
+        return is_array($ini) ? $ini : null;
     }
 
     private static function cliVersion(): ?string
@@ -533,7 +673,7 @@ final class Check
     /** @return array<string, mixed> nunca incluye los datos de conexión */
     private static function database(string $file): array
     {
-        $ini = @parse_ini_file($file) ?: [];
+        $ini = self::readIni($file, false);
         $host = (string) ($ini['host'] ?? '');
         $socket = (string) ($ini['unix_socket'] ?? '');
         $facts = [
@@ -542,6 +682,13 @@ final class Check
             'remote' => '' === $socket && !in_array($host, ['', 'localhost', '127.0.0.1', '::1'], true),
             'rows' => [],
         ];
+        // Omeka da preferencia a esta variable sobre database.ini.
+        if ((bool) getenv('OMEKA_DB_CONNECTION_URL')) {
+            return ['error' => 'Omeka usa la variable OMEKA_DB_CONNECTION_URL, que no se lee'] + $facts;
+        }
+        if (null === $ini) {
+            return ['error' => 'no se puede interpretar config/database.ini'] + $facts;
+        }
         if ('pdo_mysql' !== ($ini['driver'] ?? 'pdo_mysql')) {
             return ['error' => 'no es MySQL ni MariaDB'] + $facts;
         }
@@ -560,7 +707,7 @@ final class Check
             ]);
             $pdo->exec('START TRANSACTION READ ONLY');
         } catch (\Throwable $error) {
-            return ['error' => (string) $error->getCode()] + $facts;
+            return ['error' => 'código ' . $error->getCode()] + $facts;
         }
 
         $facts['connected'] = true;
@@ -577,8 +724,9 @@ final class Check
 }
 
 // Un solo fichero para entregar: la clase y su arranque van juntos. Los tests lo
-// cargan sin ejecutarlo.
+// cargan sin ejecutarlo definiendo esta constante; así también funciona cuando
+// llega por la entrada estándar.
 // phpcs:disable PSR1.Files.SideEffects
-if (realpath((string) ($_SERVER['argv'][0] ?? '')) === __FILE__) {
+if (!defined('OER_CHECK_LIBRARY')) {
     exit(Check::main(array_slice($_SERVER['argv'], 1)));
 }

@@ -26,8 +26,8 @@ Record the ids you create; step 7 asks for them:
 
 Run `php check.php /path/to/omeka-s --json report.json` (`tools/deploy/check.php`) as the web server's user and with
 the PHP that runs Omeka's jobs. It only reads. Exit code 0 means no blocker, 1 at least one, 2 that something could
-not be checked. It covers this table except the web server's limits and the way out to the AI provider, which it
-lists to be looked at by hand.
+not be checked. It covers this table except what only the web side knows (web PHP's version, extensions and limits,
+the web server's body limit) and the way out to the AI provider, which it lists to be looked at by hand.
 
 | Need | Check |
 | --- | --- |
