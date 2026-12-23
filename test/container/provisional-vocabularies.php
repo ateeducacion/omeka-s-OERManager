@@ -8,30 +8,36 @@ if (PHP_SAPI !== 'cli') {
 }
 
 /**
- * TASK-082, TASK-083, TASK-086: creates the PROVISIONAL themes, reasons and resource types of
- * provisional-vocabularies.json in a development instance, until the content
- * team validates the final ones (T-612 of memoria-rea-ate).
+ * TASK-082, TASK-083, TASK-086: creates in a development instance the themes of
+ * the content team (2026-12-23) and the PROVISIONAL reasons and resource types
+ * of provisional-vocabularies.json, until that team validates them (T-612 of
+ * memoria-rea-ate).
  *
  * The module itself only reads these vocabularies, by id (ADR-0006, ADR-0013,
  * ADR-0018 addendum), so this lives with the harnesses, outside the package.
  *
- * Without --write it only says what it would create. It never deletes
- * or edits anything, and never changes the module's settings: it prints the ids to set.
- * Running it again creates only what is missing (themes by dcterms:identifier,
- * reasons by label). The current REA link to the previous axes: do not point
- * the axes setting to the new set before those links are migrated.
+ * Without --write it only says what it would do. It never deletes an item, and
+ * never changes the module's settings: it prints the ids to set.
+ * Running it again creates what is missing (themes by dcterms:identifier,
+ * reasons by label), gives each theme the title and the definition of the file,
+ * and takes out of the set the themes the file no longer has, unless a resource
+ * still links to them: move those links first with `oer:migrate-axes`, whose
+ * mapping reads the titles, so run it before this script renames them.
+ * The current REA link to the previous axes: do not point the axes setting to
+ * the new set before those links are migrated.
  *
  * The links from each theme to its subjects (ADR-0036) are made by the command
  * `oer:link-axes`, with the same JSON file.
  *
  * Usage (inside the container):
- *   php .../OERManager/test/container/provisional-vocabularies.php <admin e-mail> [--write]
+ *   php .../OERManager/test/container/provisional-vocabularies.php <admin e-mail> [--themes-only] [--write]
  */
 
 $email = (string) ($argv[1] ?? '');
 $write = in_array('--write', $argv, true);
+$themesOnly = in_array('--themes-only', $argv, true);
 if ('' === $email || '-' === $email[0]) {
-    fwrite(STDERR, "Usage: provisional-vocabularies.php <admin e-mail> [--write]\n");
+    fwrite(STDERR, "Usage: provisional-vocabularies.php <admin e-mail> [--themes-only] [--write]\n");
     exit(2);
 }
 $data = json_decode((string) file_get_contents(__DIR__ . '/provisional-vocabularies.json'), true, 16, JSON_THROW_ON_ERROR);
@@ -68,17 +74,32 @@ $item = static function (string $class, string $key, string $title, string $text
     $found = $api->search('items', ['per_page' => 2, 'page' => 1, 'property' => [
         ['property' => 'dcterms:identifier', 'type' => 'eq', 'text' => $key],
     ]])->getContent();
+    $literal = static fn (string $name, string $value): array => [
+        'type' => 'literal', 'property_id' => $property[$name], '@value' => $value,
+    ];
     if ($found) {
-        printf("  exists  #%d %s\n", $found[0]->id(), $title);
-        return (int) $found[0]->id();
+        $id = (int) $found[0]->id();
+        $before = (string) $found[0]->value('dcterms:title');
+        if ($title === $before && $text === (string) $found[0]->value('dcterms:description')) {
+            printf("  exists  #%d %s\n", $id, $title);
+            return $id;
+        }
+        // «append» after clearing the two properties: a partial update that
+        // replaces would drop every other value of the item, its links included.
+        if ($write) {
+            $api->update('items', $id, [
+                'clear_property_values' => [$property['title'], $property['description']],
+                'dcterms:title' => [$literal('title', $title)],
+                'dcterms:description' => [$literal('description', $text)],
+            ], [], ['isPartial' => true, 'collectionAction' => 'append']);
+        }
+        printf("  %s #%d %s\n", $write ? 'updated' : 'would update', $id, $title === $before ? $title : "{$before} -> {$title}");
+        return $id;
     }
     if (!$write) {
         printf("  would create %s\n", $title);
         return null;
     }
-    $literal = static fn (string $name, string $value): array => [
-        'type' => 'literal', 'property_id' => $property[$name], '@value' => $value,
-    ];
     $values = [
         'o:resource_class' => ['o:id' => $one('resource_classes', $class)],
         'o:site' => $siteId > 0 ? [['o:id' => $siteId]] : [],
@@ -117,12 +138,40 @@ echo $write ? "Writing.\n" : "Dry run: nothing is written.\n";
 $setId = $item(
     'schema:DefinedTermSet',
     'tematicas:provisional',
-    'Temáticas (provisional)',
-    'Temáticas propuestas en T-612, pendientes de validar por el equipo de contenidos.',
+    'Temáticas',
+    'Temáticas de los recursos educativos, propuestas por el equipo de contenidos el 23 de diciembre de 2026.',
     null
 );
 foreach ($data['themes'] as $theme) {
     $item('schema:DefinedTerm', $theme['id'], $theme['title'], $theme['definition'], $setId);
+}
+if (null !== $setId) {
+    $current = array_column($data['themes'], 'id');
+    $members = $api->search('items', ['property' => [
+        ['property' => 'schema:inDefinedTermSet', 'type' => 'res', 'text' => (string) $setId],
+    ]])->getContent();
+    foreach ($members as $member) {
+        if (in_array((string) $member->value('dcterms:identifier'), $current, true)) {
+            continue;
+        }
+        $links = $api->search('items', ['limit' => 0, 'property' => [
+            ['property' => 'dcterms:relation', 'type' => 'res', 'text' => (string) $member->id()],
+        ]])->getTotalResults();
+        if ($links > 0) {
+            printf("  KEPT    #%d %s: %d resources link to it\n", $member->id(), $member->displayTitle(), $links);
+            continue;
+        }
+        if ($write) {
+            $api->update('items', $member->id(), [
+                'clear_property_values' => [$property['set']],
+            ], [], ['isPartial' => true, 'collectionAction' => 'append']);
+        }
+        printf("  %s #%d %s\n", $write ? 'taken out of the set' : 'would take out of the set', $member->id(), $member->displayTitle());
+    }
+}
+if ($themesOnly) {
+    echo "Themes only: the reasons and the resource types were not touched.\n";
+    exit(0);
 }
 $rejectId = $vocab('Motivos de rechazo (provisional)', $data['rejectReasons']);
 $discardId = $vocab('Motivos de descarte (provisional)', $data['discardReasons']);
