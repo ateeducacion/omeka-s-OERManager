@@ -1,0 +1,190 @@
+# Production deployment of OERManager 1.0
+
+Runbook of TASK-071. **State: written from the code and the decisions (2026-12-23), not yet rehearsed.** It is
+rehearsed end to end on a copy of the mediateca first; whatever fails there is corrected here before production.
+
+Work in order: each step needs the ones before it. Every step says how to check it and how to go back. Steps
+marked **[input]** wait for something this repository does not hold (list at the end).
+
+Record the ids you create; step 7 asks for them:
+
+| What | Id |
+| --- | --- |
+| REA site · «Currículo» site | |
+| Curriculum item set · axes `DefinedTermSet` item | |
+| REA template | |
+| CustomVocab: licences · resource types · publishers · rejection reasons · discard reasons | |
+
+## 0. Before touching anything
+
+1. Back up the database **and** `files/`, and test that the backup restores. It is the only rollback of the data
+   loaded in steps 3, 8 and 9.
+2. Write down the versions of Omeka S, PHP and every active module.
+3. Agree the maintenance window. The mediateca is shared: installing modules affects every site.
+
+## 1. Server
+
+| Need | Check |
+| --- | --- |
+| Omeka S 4.1 or later (EducationalCurriculum needs it; OERManager alone, 4.0) | Admin › System information |
+| PHP 8.2 or later. **Omeka does not check this when a ZIP is installed** | `php -v`, web and CLI |
+| `zip`, `mbstring`, `openssl`, `zlib` | `php -m` |
+| glibc `iconv`; Alpine loses the text of most PDF | the probe in [requisitos-servidor.md](referencia/requisitos-servidor.md) §5 returns a string |
+| `memory_limit` of 512M or more for jobs (PHP CLI) | `php -i` with the CLI's configuration |
+| `upload_max_filesize`, `post_max_size` and the web server's body limit, for the largest package expected | step ① of the wizard shows it as «Hasta … por fichero» |
+| Background jobs run | any Omeka job ends as «Completed» |
+| HTTPS out to the AI provider, if AI is used | `curl -I` to its base URL from the server |
+| Extension `elpx` allowed | Settings › Security |
+
+Rollback: restore the previous PHP and web server configuration.
+
+## 2. Modules
+
+1. IsolatedSites and CustomVocab must be active. IsolatedSites **before** OERManager: the REA roles inherit from
+   its `site_editor`.
+2. Install EducationalCurriculum from its release ZIP.
+3. Install OERManager from **its release ZIP**, not from a copy of the repository: extract it into `modules/`
+   as `OERManager/` and install it in Admin › Modules.
+
+Check: both appear active; `modules/OERManager/vendor/autoload.php` exists (without it no PDF text is read, and
+nothing warns); «OER Manager» is in the menu of a global administrator.
+
+Rollback: uninstall OERManager. It has no tables. Users with a REA role go back to `site_editor`; the RDF values
+and the settings stay.
+
+## 3. Vocabularies and curriculum
+
+1. RDF vocabularies, with these prefixes: `lrmi` (`http://purl.org/dcx/lrmi-terms/`), `schema`
+   (`https://schema.org/`), `curation` (`https://omeka.org/s/vocabs/curation/`) and `skos`. EducationalCurriculum
+   installs `skos` if it is missing, and the Access module brings `curation`; without Access, import it from
+   Access's `data/vocabularies/curation.ttl`. Do not import a second copy of one that already exists.
+2. Create the «Currículo» site, **unpublished**, and choose it in Modules › EducationalCurriculum › Configure.
+3. On the **Curriculum** page upload `curriculo.json`, `curriculo.json.sha256` and `cur.ttl` of the current
+   release, review the report and apply it (about 2 minutes in development).
+
+Check: `curation` has `status`, `note` and `data`; the page shows the loaded version and no term outside the
+site. If there are any, run «Add the curriculum to the site».
+
+Rollback: discard the import before applying. Once applied, only the backup removes the items cleanly:
+uninstalling the module leaves them.
+
+## 4. Lists
+
+Create them in Admin › Custom Vocab. The module reads them by id and never creates them.
+
+1. **Licences**, of URI type: canonical URI and label. A licence that only allows publication is one more entry,
+   for example `http://rightsstatements.org/vocab/InC/1.0/` «Todos los derechos reservados».
+2. **Resource types**. **[input]**
+3. **Rejection reasons** and **discard reasons**, technical only. Do not load the lists of the TASK-039 spec:
+   they are out of date. **[input]**
+4. **Publishers**, optional; without it the publisher is free text.
+5. **Thematic axes**: one `schema:DefinedTermSet` item, and one item per axis that points to it in
+   `schema:inDefinedTermSet`, with its definition in `dcterms:description`. **[input]**
+6. Add the axes and their set to the «Currículo» site with Omeka's batch edit, *adding* the site.
+7. Link each axis to the `cur:Materia` it groups in `skos:relatedMatch` (ADR-0036). Without the links the wizard
+   and the re-cataloguer only stop suggesting axes. **No tool in the package does it:** by hand, or see «Open
+   points».
+
+Check: a non-administrator of step 6 finds an axis when searching. Rollback: delete the lists; nothing uses them
+until step 7.
+
+## 5. REA site and template
+
+1. Choose or create the REA site. Every REA belongs to it. **[input]**
+2. Create the REA template with its fields, and assign `lrmi:learningResourceType` and `dcterms:license` to their
+   CustomVocab. Mark the required fields: they block publishing for **every** REA, with or without the template
+   (ADR-0034). Mark the axis (`dcterms:relation`) once the content team closes it (ADR-0028 §5). **[input]**
+3. Do not mark a required field that the import cannot fill unless curators will complete it one by one.
+
+Rollback: unmark the field; it stops blocking at once.
+
+## 6. People
+
+1. Give each person **one** role: «Proponente de recursos educativos» (`rea_proponente`) or «Curador de recursos
+   educativos» (`rea_curador`). A curator can also propose. Other roles, `site_admin` included, get nothing from
+   this module.
+2. Give each one a permission on the REA site, and a **viewer** permission on the «Currículo» site.
+3. **Save the permissions page**: adding a user to the list saves nothing by itself.
+
+Check, with a real person of each role and never as a global administrator (it hides permission faults): the
+proposer sees «Mis propuestas» and the curriculum stages in the wizard; the curator sees the queue.
+
+Rollback: write down the previous role of each user, and give it back.
+
+## 7. Configuration
+
+1. OER Manager › Configuración: enter the ids of the table above, then the default licence and rights holder.
+2. AI, optional: provider, base URL, models and key. The key is written there and never exported. «Activar
+   visión» sends the files of the resources to the provider: switch it on only if that is authorised. The
+   reference values are those of development, measured in `docs/evaluations/`.
+3. With omeka-s-cli 1.0.1 or later, keep a copy: `omeka-s-cli oer:config-export -o oer-config.json`. The file
+   holds ids, so it is valid only for the same installation: do not import the rehearsal's into production.
+
+Check: the page saves without warnings about the sites or the item set. Rollback: `oer:config-import` of the
+earlier copy.
+
+## 8. Existing REA
+
+1. `omeka-s-cli oer:integrity-check --csv > integrity.csv`: the starting point.
+2. If they carry axes of an earlier vocabulary, set the new axes in the configuration and, at once, migrate them:
+   `oer:migrate-axes <mapping.json> --from <id> --to <id> --as <curator's e-mail>` simulates; add `--write` after
+   reading the result. Keep the report: `--revert` needs it.
+3. On the configuration page, «Recalcular los valores derivados…» (or `omeka-s-cli oer:resync-derived`). Repeat
+   it after each curriculum release.
+
+A public REA with no state shows «Publicado fuera del flujo». It is expected: curators regularise them from the
+queue.
+
+## 9. Import, lot by lot
+
+1. `omeka-s-cli oer:import-lot lote.json --site <REA site> --as <curator's e-mail> --allow-host <hosts> --dry-run`
+2. Read `resultado.dry-run.json`. Then the same without `--dry-run`. It can run again: what is already imported
+   is skipped.
+3. Check a sample in the queue before the next lot. Everything arrives private and in «Propuesto».
+
+Rollback: the REA of a lot share an item set; delete them from there after looking at them.
+
+## 10. Public site
+
+In AdvancedSearch of the REA site: the «Materia» facet uses `lrmi:educationalAlignment`; add «Recurso educativo
+abierto» on `schema:additionalType`. No REA carries that seal without author, rights holder and an open licence.
+
+Check **without a session**: a published REA shows neither who catalogued it, nor its history, nor the
+accessibility warning; a REA in the queue is not found.
+
+## 11. Acceptance
+
+With real users, never as a global administrator:
+
+- [ ] A proposer adds a REA with a PDF in the wizard, accepts the declaration and proposes it.
+- [ ] The proposer cannot change it while it is proposed, and can withdraw it.
+- [ ] A curator rejects it with a reason; the proposer reads the reason, corrects it and proposes it again.
+- [ ] A curator re-catalogues it, undoes it from «Historial», and does it again.
+- [ ] «Proponer con IA» ends and reports the PDF as read.
+- [ ] A curator records an accessibility warning; the proposer sees it in «Mis propuestas».
+- [ ] A curator publishes it, and it is seen without a session. «Despublicar» hides it.
+- [ ] The statistics page opens in an acceptable time (about 6 900 queries at 3 000 REA: slow if the database is
+      remote).
+- [ ] Omeka's log has no OERManager errors.
+
+## Going back completely
+
+Deactivating OERManager hides its screens **and stops its protections**: the state, the notes and the
+visibility of a REA can then be edited in Omeka's native form. It also leaves the team with a role that Omeka no
+longer knows: give them back their previous role first (step 6). Uninstalling does that by itself. To return to the
+earlier state of the data, restore the backup of step 0.
+
+## Waiting for
+
+| Input | From | Step |
+| --- | --- | --- |
+| Copy of the mediateca, for the rehearsal | owner | all |
+| Image or server with glibc and `zip` | owner | 1 |
+| Resource types, reasons, axes with definitions and subjects | content team | 4 |
+| REA site, and the template's required fields | owner, content team | 5 |
+| Final text of the responsible declaration (it is in the code) | content team, legal services | before the release |
+
+## Open points
+
+- **Axis–subject links in production** (step 4.7). `test/container/provisional-vocabularies.php --link-subjects`
+  does it in development and is not in the package. By hand they are about 150 links.

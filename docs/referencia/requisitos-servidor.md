@@ -38,11 +38,13 @@ procesa imágenes en el servidor.
 - **`smalot/pdfparser ^2.12`** debe viajar en el `vendor/` del módulo. El módulo
   lo autocarga desde `Module::init()` (implementa `InitProviderInterface`): Omeka
   **no** autocarga el `vendor/` de un módulo y el core no trae pdfparser.
-- Si se empaqueta **sin** `vendor/` (el ZIP de release excluye `/vendor` por
-  `composer.json` §archive.exclude), la extracción de texto de PDF se degrada,
-  pero el módulo **carga igual** (el `require` está guardado). Para lectura de PDF
-  en producción, el `vendor/` debe estar presente (p. ej. `composer install
-  --no-dev` en el despliegue).
+- **El ZIP de release lo incluye desde el 2026-12-23** (TASK-073): antes
+  `composer.json` §archive.exclude dejaba fuera `/vendor`. `make package` empaqueta
+  el `vendor/` que haya, así que antes hay que ejecutar `composer install --no-dev`;
+  `tools/check-package.sh` comprueba el resultado en cada PR y antes de publicar.
+- Si se instala desde el repositorio en vez del ZIP, hace falta `composer install
+  --no-dev`. Sin `vendor/` el módulo **carga igual** (el `require` está guardado),
+  pero no lee el texto de los PDF.
 
 ## 4. Red y proveedor LLM (solo si se usa la asistencia IA)
 
