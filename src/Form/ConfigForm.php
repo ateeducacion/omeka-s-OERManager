@@ -1,5 +1,7 @@
 <?php
 
+// phpcs:disable Generic.Files.LineLength.TooLong -- a help text is one msgid: concatenated, it would not be extracted
+
 namespace OERManager\Form;
 
 use Laminas\Form\Form;
@@ -23,6 +25,12 @@ use OERManager\Service\Llm\LlmSettings;
  */
 class ConfigForm extends Form implements InputFilterProviderInterface
 {
+    /** Group of a stored value that its drop-down does not offer. */
+    public const NOT_OFFERED = 'Guardado, pero no disponible'; // @translate
+
+    /** @var array<string,string> what the empty choice of each drop-down says */
+    private array $emptyLabels = [];
+
     /**
      * Ningún campo es obligatorio salvo el CSRF: «vacío» es un estado de diseño,
      * no un error. ADR-0013 lo fija para la gobernanza —si el setting está vacío
@@ -46,39 +54,64 @@ class ConfigForm extends Form implements InputFilterProviderInterface
         return $spec;
     }
 
+    /**
+     * Fills the drop-downs (TASK-092). A stored value that is not offered (the
+     * site was deleted, CustomVocab is inactive) is shown in its own group, so
+     * the administrator sees it and saving the page does not lose it.
+     *
+     * @param array<string, array<int|string,string>|null> $choices ConfigChoices::all()
+     * @param array<string,mixed> $shown the values the page shows, by setting
+     */
+    public function offer(array $choices, array $shown): void
+    {
+        foreach ($choices as $name => $options) {
+            $options ??= [];
+            $value = is_scalar($shown[$name] ?? null) ? trim((string) $shown[$name]) : '';
+            $list = ['' => $this->emptyLabels[$name] ?? ''] + $options;
+            if ('' !== $value && !isset($options[$value])) {
+                $list['stored'] = ['label' => self::NOT_OFFERED, 'options' => [$value => $value]];
+            }
+            $this->get($name)->setValueOptions($list);
+        }
+    }
+
+    /** A drop-down with a search box (Omeka's Chosen); `offer()` fills it. */
+    private function addChoice(string $name, string $label, string $info, string $empty): void
+    {
+        $this->emptyLabels[$name] = $empty;
+        $this->add([
+            'name' => $name,
+            'type' => 'Select',
+            'options' => [
+                'label' => $label,
+                'info' => $info,
+                'value_options' => ['' => $empty],
+                // The ids are checked on save (ConfigPayload::checkTargets): a stored
+                // one that is no longer offered must not block saving the rest.
+                'disable_inarray_validator' => true,
+            ],
+            'attributes' => ['id' => $name, 'class' => 'chosen-select'],
+        ]);
+    }
+
     public function init(): void
     {
-        $this->add([
-            'name' => CurriculumSearch::AXIS_SETTING,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'Item-raíz de ejes temáticos (DefinedTermSet de tags)', // @translate
-                'info' => 'ID del item schema:DefinedTermSet de los ejes (dcterms:relation).', // @translate
-            ],
-            'attributes' => [
-                'id' => CurriculumSearch::AXIS_SETTING,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            CurriculumSearch::AXIS_SETTING,
+            'Ejes temáticos', // @translate
+            'La lista de ejes temáticos con la que se etiquetan los recursos educativos. Sin configurar, no se pueden elegir ejes.', // @translate
+            'Sin configurar' // @translate
+        );
 
         // Currículo con el modelo cur: (TASK-064, ADR-0022): un solo ajuste, el
         // conjunto de ítems del currículo, por id (ADR-0006). La clase de cada
         // término fija su dimensión: ya no hay literales dcterms:type ni marco.
-        $this->add([
-            'name' => CurriculumTerms::SCHEME_SETTING,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'Conjunto de ítems del currículo', // @translate
-                'info' => 'ID del conjunto «Currículo LOMLOE de Canarias» (su dcterms:identifier acaba en '
-                    . 'id/curriculo). Si se deja vacío, se detecta solo.', // @translate
-            ],
-            'attributes' => [
-                'id' => CurriculumTerms::SCHEME_SETTING,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            CurriculumTerms::SCHEME_SETTING,
+            'Currículo', // @translate
+            'El conjunto de ítems con el currículo al que se vinculan los recursos educativos. Solo aparecen los conjuntos reconocidos como currículo. Si hay uno solo, se detecta al guardar.', // @translate
+            'Detectar automáticamente' // @translate
+        );
 
         $this->addGovernanceFields();
         $this->addLlmFields();
@@ -105,36 +138,19 @@ class ConfigForm extends Form implements InputFilterProviderInterface
      */
     private function addGovernanceFields(): void
     {
-        $this->add([
-            'name' => GovernanceSettings::LICENCE_VOCAB_ID,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'CustomVocab de licencias (dcterms:license)', // @translate
-                'info' => 'ID del CustomVocab de tipo URI con las licencias admitidas (URI canónica y '
-                    . 'etiqueta). Si se deja vacío, la licencia se edita a mano y no se puede '
-                    . 'normalizar.', // @translate
-            ],
-            'attributes' => [
-                'id' => GovernanceSettings::LICENCE_VOCAB_ID,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            GovernanceSettings::LICENCE_VOCAB_ID,
+            'Vocabulario de licencias', // @translate
+            'Las licencias que se pueden elegir para un recurso educativo. Solo aparecen los vocabularios de Custom Vocab formados por URI. Sin configurar, la licencia se escribe a mano y no se comprueba.', // @translate
+            'Sin configurar' // @translate
+        );
 
-        $this->add([
-            'name' => GovernanceSettings::RESOURCE_TYPE_VOCAB_ID,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'CustomVocab de tipos de recurso (lrmi:learningResourceType)', // @translate
-                'info' => 'ID del CustomVocab con los tipos de recurso. El módulo NO lo crea: '
-                    . 'se apunta al vocabulario que ya exista en la instalación.', // @translate
-            ],
-            'attributes' => [
-                'id' => GovernanceSettings::RESOURCE_TYPE_VOCAB_ID,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            GovernanceSettings::RESOURCE_TYPE_VOCAB_ID,
+            'Vocabulario de tipos de recurso', // @translate
+            'Los tipos que se pueden elegir para un recurso educativo (documento, vídeo, juego…). El módulo usa un vocabulario que ya exista en Custom Vocab; no lo crea. Sin configurar, el tipo se escribe a mano.', // @translate
+            'Sin configurar' // @translate
+        );
 
         // TASK-082, ADR-0038: what the wizard suggests from the file's extension.
         $this->add([
@@ -142,9 +158,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Textarea',
             'options' => [
                 'label' => 'Tipo de recurso sugerido según el fichero', // @translate
-                'info' => 'Una línea por tipo: extensiones = tipo, con el tipo escrito igual que en su '
-                    . 'vocabulario. Por ejemplo: pdf, odt, docx = Documento. El asistente lo sugiere y quien '
-                    . 'propone lo acepta o lo cambia. Vacío: no se sugiere ninguno.', // @translate
+                'info' => 'El tipo que sugiere el asistente según la extensión del fichero. Una línea por tipo, escrito igual que en su vocabulario. Por ejemplo: pdf, odt, docx = Documento. Quien propone lo acepta o lo cambia. Vacío: no se sugiere ninguno.', // @translate
             ],
             'attributes' => [
                 'id' => GovernanceSettings::RESOURCE_TYPE_EXTENSIONS,
@@ -153,109 +167,56 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             ],
         ]);
 
-        $this->add([
-            'name' => GovernanceSettings::PUBLISHER_VOCAB_ID,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'CustomVocab de organismos editores (dcterms:publisher)', // @translate
-                'info' => 'ID del CustomVocab con los organismos editores admitidos. El módulo NO lo '
-                    . 'crea: se apunta al vocabulario que ya exista en la instalación. Si se deja '
-                    . 'vacío, el editor se edita a mano.', // @translate
-            ],
-            'attributes' => [
-                'id' => GovernanceSettings::PUBLISHER_VOCAB_ID,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            GovernanceSettings::PUBLISHER_VOCAB_ID,
+            'Vocabulario de organismos editores', // @translate
+            'Los organismos que pueden figurar como editores de un recurso educativo. Sin configurar, el editor se escribe a mano.', // @translate
+            'Sin configurar' // @translate
+        );
 
-        $this->add([
-            'name' => GovernanceSettings::REJECT_REASON_VOCAB_ID,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'CustomVocab de motivos de rechazo', // @translate
-                'info' => 'ID del CustomVocab de términos con los motivos para rechazar una propuesta. '
-                    . 'El módulo NO lo crea. Si se deja vacío, el motivo se escribe a mano.', // @translate
-            ],
-            'attributes' => [
-                'id' => GovernanceSettings::REJECT_REASON_VOCAB_ID,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            GovernanceSettings::REJECT_REASON_VOCAB_ID,
+            'Motivos para rechazar una propuesta', // @translate
+            'Los motivos que puede elegir quien rechaza una propuesta. Solo aparecen los vocabularios de Custom Vocab formados por términos sencillos. Sin configurar, el motivo se escribe a mano.', // @translate
+            'Sin configurar' // @translate
+        );
 
-        $this->add([
-            'name' => GovernanceSettings::DISCARD_REASON_VOCAB_ID,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'CustomVocab de motivos de descarte', // @translate
-                'info' => 'ID del CustomVocab de términos con los motivos para descartar un recurso educativo. '
-                    . 'El módulo NO lo crea. Si se deja vacío, el motivo se escribe a mano.', // @translate
-            ],
-            'attributes' => [
-                'id' => GovernanceSettings::DISCARD_REASON_VOCAB_ID,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            GovernanceSettings::DISCARD_REASON_VOCAB_ID,
+            'Motivos para descartar un recurso', // @translate
+            'Los motivos que puede elegir quien descarta un recurso educativo. Solo aparecen los vocabularios de Custom Vocab formados por términos sencillos. Sin configurar, el motivo se escribe a mano.', // @translate
+            'Sin configurar' // @translate
+        );
 
-        $this->add([
-            'name' => GovernanceSettings::REA_TEMPLATE_ID,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'Plantilla de los recursos educativos (resource_template)', // @translate
-                'info' => 'ID de la plantilla propia de los recursos educativos. Sirve para distinguirla de '
-                    . 'cualquier otra plantilla al comprobar la integridad: un recurso educativo con otra '
-                    . 'plantilla se valida con la regla mínima y se avisa.', // @translate
-            ],
-            'attributes' => [
-                'id' => GovernanceSettings::REA_TEMPLATE_ID,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            GovernanceSettings::REA_TEMPLATE_ID,
+            'Plantilla de los recursos educativos', // @translate
+            'La plantilla de Omeka que define la ficha de un recurso educativo y sus campos obligatorios. Esos campos se exigen a todos los recursos educativos, aunque lleven otra plantilla: sin ellos no se pueden publicar. Sin configurar, solo se exigen los de la plantilla que lleve cada recurso.', // @translate
+            'Sin configurar' // @translate
+        );
 
         // TASK-067 (ADR-0023 §1.4): every REA belongs to the REA site.
-        $this->add([
-            'name' => \OERManager\Service\ReaSite::SETTING,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'Sitio REA (id)', // @translate
-                'info' => 'ID del sitio al que pertenece todo recurso educativo y sobre el que el equipo '
-                    // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-                    . 'tiene permiso. Un recurso educativo fuera de él se avisa como «Recurso educativo sin sitio REA». '
-                    . 'Vacío: el aviso no se evalúa.', // @translate
-            ],
-            'attributes' => [
-                'id' => \OERManager\Service\ReaSite::SETTING,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            \OERManager\Service\ReaSite::SETTING,
+            'Sitio de los recursos educativos (REA)', // @translate
+            'El sitio al que pertenecen todos los recursos educativos y en el que tiene permisos el equipo. Se avisa de cualquier recurso que esté fuera de él. Sin configurar, esa comprobación no se hace.', // @translate
+            'Sin configurar' // @translate
+        );
 
         // TASK-069 (ADR-0023 §1.5): the unpublished site of the curriculum and the axes.
-        $this->add([
-            'name' => \OERManager\Service\Curriculum\CurriculumSite::SETTING,
-            'type' => 'Number',
-            'options' => [
-                'label' => 'Sitio Currículo (id)', // @translate
-                'info' => 'ID del sitio sin publicar al que pertenecen el currículo y los ejes temáticos, y '
-                    . 'sobre el que el equipo tiene permiso. Con IsolatedSites, sin él los curadores y '
-                    . 'proponentes no ven el currículo.', // @translate
-            ],
-            'attributes' => [
-                'id' => \OERManager\Service\Curriculum\CurriculumSite::SETTING,
-                'min' => 1,
-                'step' => 1,
-            ],
-        ]);
+        $this->addChoice(
+            \OERManager\Service\Curriculum\CurriculumSite::SETTING,
+            'Sitio del currículo', // @translate
+            'El sitio, sin publicar, al que pertenecen el currículo y los ejes temáticos. Si el módulo IsolatedSites está activo y no se configura, solo los administradores globales verán el currículo.', // @translate
+            'Sin configurar' // @translate
+        );
 
         $this->add([
             'name' => GovernanceSettings::DEFAULT_RIGHTS_HOLDER,
             'type' => 'Text',
             'options' => [
-                'label' => 'Titular de derechos por defecto (dcterms:rightsHolder)', // @translate
-                'info' => 'Valor que se propone al rellenar la ficha de un recurso educativo.', // @translate
+                'label' => 'Titular de derechos por defecto', // @translate
+                'info' => 'El titular que se propone al rellenar la ficha de un recurso educativo. Vacío: no se propone ninguno.', // @translate
             ],
             'attributes' => [
                 'id' => GovernanceSettings::DEFAULT_RIGHTS_HOLDER,
@@ -264,20 +225,12 @@ class ConfigForm extends Form implements InputFilterProviderInterface
         ]);
 
         // TASK-077: the licence the wizard proposes when the file declares none.
-        $this->add([
-            'name' => GovernanceSettings::DEFAULT_LICENCE,
-            'type' => 'Url',
-            'options' => [
-                'label' => 'Licencia por defecto del asistente (URI)', // @translate
-                'info' => 'URI de una licencia del vocabulario de licencias. El asistente para '
-                    . 'añadir recursos educativos la propone cuando el fichero no declara ninguna. '
-                    . 'Vacío: sin licencia por defecto.', // @translate
-            ],
-            'attributes' => [
-                'id' => GovernanceSettings::DEFAULT_LICENCE,
-                'maxlength' => 500,
-            ],
-        ]);
+        $this->addChoice(
+            GovernanceSettings::DEFAULT_LICENCE,
+            'Licencia por defecto', // @translate
+            'La licencia que propone el asistente cuando el fichero no declara ninguna. Se elige entre las del vocabulario de licencias guardado: si acabas de cambiarlo, guarda primero para ver las suyas.', // @translate
+            'Ninguna' // @translate
+        );
     }
 
     /**
@@ -292,7 +245,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Checkbox',
             'options' => [
                 'label' => 'Activar catalogación asistida por IA', // @translate
-                'info' => 'Si está desactivada, el re-catalogador manual funciona igual.', // @translate
+                'info' => 'Una IA propone el currículo de cada recurso y una persona lo revisa. Desactivada, se cataloga a mano igual que siempre.', // @translate
             ],
             'attributes' => ['id' => LlmSettings::ENABLED],
         ]);
@@ -301,7 +254,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::PROVIDER,
             'type' => 'Select',
             'options' => [
-                'label' => 'Proveedor LLM', // @translate
+                'label' => 'Proveedor de IA', // @translate
+                'info' => 'El servicio que recibe el contenido de los recursos. Elige el segundo para OpenRouter, OpenAI o un modelo instalado en un servidor propio.', // @translate
                 'value_options' => [
                     LlmSettings::PROVIDER_ANTHROPIC => 'Anthropic (Messages API)',
                     LlmSettings::PROVIDER_OPENAI => 'OpenAI-compatible (local / OpenAI)',
@@ -314,8 +268,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::BASE_URL,
             'type' => 'Text',
             'options' => [
-                'label' => 'Base URL del endpoint', // @translate
-                'info' => 'Anthropic: https://api.anthropic.com. OpenAI-compatible: incluye /v1.', // @translate
+                'label' => 'Dirección del servicio', // @translate
+                'info' => 'Anthropic: https://api.anthropic.com. OpenRouter: https://openrouter.ai/api/v1. En los demás servicios compatibles con OpenAI, la dirección debe incluir /v1.', // @translate
             ],
             'attributes' => ['id' => LlmSettings::BASE_URL],
         ]);
@@ -324,8 +278,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::MODEL,
             'type' => 'Text',
             'options' => [
-                'label' => 'Modelo', // @translate
-                'info' => 'Identificador del modelo (p. ej. claude-opus-4-8 o el modelo local).', // @translate
+                'label' => 'Modelo principal', // @translate
+                'info' => 'El modelo que elige el currículo, con el identificador que le da el proveedor (por ejemplo, claude-opus-4-8).', // @translate
             ],
             'attributes' => ['id' => LlmSettings::MODEL],
         ]);
@@ -335,7 +289,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Password',
             'options' => [
                 'label' => 'Clave API', // @translate
-                'info' => 'Se guarda cifrada en settings; déjala en blanco para conservar la actual.', // @translate
+                'info' => 'La contraseña del servicio de IA. Nunca se muestra después de guardarla: deja el campo en blanco para conservar la actual. Se guarda sin cifrar en la base de datos de Omeka.', // @translate
             ],
             'attributes' => [
                 'id' => LlmSettings::API_KEY,
@@ -347,8 +301,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::CONTENT_TOKEN_CAP,
             'type' => 'Number',
             'options' => [
-                'label' => 'Tope de tokens del contenido', // @translate
-                'info' => 'Máximo de tokens del texto extraído enviado al LLM (≈ chars/4).', // @translate
+                'label' => 'Texto máximo que se envía (tokens)', // @translate
+                'info' => 'Cuánto texto de cada recurso lee la IA. Un token son unos cuatro caracteres. Más texto da más contexto, pero cuesta más.', // @translate
             ],
             'attributes' => [
                 'id' => LlmSettings::CONTENT_TOKEN_CAP,
@@ -364,11 +318,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::TEMPERATURE,
             'type' => 'Number',
             'options' => [
-                'label' => 'Temperatura (ambos proveedores)', // @translate
-                'info' => 'Se envía idéntica en todas las llamadas; 0–0.2 da resultados repetibles en '
-                    . 'modelos que la aceptan (p. ej. Haiku 4.5, Sonnet 4.6). OJO: Sonnet 5, Opus 4.6+ '
-                    . 'y Fable 5 la RECHAZAN con error 400 — con esos modelos déjala en blanco '
-                    . '(= no enviar; ambos proveedores usan su default).', // @translate
+                'label' => 'Temperatura', // @translate
+                'info' => 'Cuánto varían las respuestas entre una vez y otra. Entre 0 y 0.2, casi nada. Algunos modelos no la admiten y fallan con el error 400 (Sonnet 5, Opus 4.6 y posteriores, Fable 5): con ellos, deja el campo en blanco.', // @translate
             ],
             'attributes' => [
                 'id' => LlmSettings::TEMPERATURE,
@@ -382,9 +333,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::MAX_TOKENS,
             'type' => 'Number',
             'options' => [
-                'label' => 'Tope de tokens de la respuesta (max_tokens)', // @translate
-                'info' => 'Tope de salida por llamada, idéntico en ambos proveedores. Si el modelo '
-                    . 'razona o la ficha es larga y se agota, la respuesta llega truncada.', // @translate
+                'label' => 'Longitud máxima de la respuesta (tokens)', // @translate
+                'info' => 'El límite de cada respuesta de la IA. Si es demasiado bajo, la respuesta llega cortada, sobre todo con modelos que razonan.', // @translate
             ],
             'attributes' => [
                 'id' => LlmSettings::MAX_TOKENS,
@@ -398,10 +348,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::REASONING_EFFORT,
             'type' => 'Select',
             'options' => [
-                'label' => 'Razonamiento (OpenRouter)', // @translate
-                'info' => 'Para los modelos de clasificación y extracción. Un modelo que exige razonamiento '
-                    . 'funciona aunque esté desactivado: se le pide con esfuerzo bajo. Con razonamiento, el '
-                    . 'tope de tokens sube a 4096 para no cortar la respuesta; cuesta y tarda más.', // @translate
+                'label' => 'Razonamiento del modelo (solo OpenRouter)', // @translate
+                'info' => 'Cuánto piensa el modelo antes de responder. Con razonamiento tarda y cuesta más, y la longitud máxima de la respuesta sube, como mínimo, a 4096 tokens para que no se corte. Un modelo que lo exige lo usa siempre, con esfuerzo bajo.', // @translate
                 'value_options' => self::reasoningOptions(),
             ],
             'attributes' => ['id' => LlmSettings::REASONING_EFFORT],
@@ -425,10 +373,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Checkbox',
             'options' => [
                 'label' => 'Elegir saberes y criterios con el modelo de decisiones (Jev)', // @translate
-                'info' => 'Requiere el proveedor OpenAI-compatible con la base URL de OpenRouter '
-                    . '(https://openrouter.ai/api/v1) y su clave: el contenido del recurso se envía a '
-                    . 'TypeSafe a través de OpenRouter. El LLM sigue delimitando etapa, materia y curso. '
-                    . 'Si Jev falla, la selección vuelve al LLM.', // @translate
+                'info' => 'Jev, un modelo especializado, decide qué saberes y criterios encajan; el modelo principal sigue eligiendo etapa, materia y curso. Necesita OpenRouter y su clave: el contenido del recurso se envía a TypeSafe a través de OpenRouter. Si Jev falla, decide el modelo principal.', // @translate
             ],
             'attributes' => ['id' => LlmSettings::DECISION_ENABLED],
         ]);
@@ -438,7 +383,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Text',
             'options' => [
                 'label' => 'Modelo de decisiones', // @translate
-                'info' => 'Identificador en OpenRouter; en blanco, typesafe/jev-1.13.', // @translate
+                'info' => 'El identificador del modelo en OpenRouter. En blanco se usa typesafe/jev-1.13.', // @translate
             ],
             'attributes' => ['id' => LlmSettings::DECISION_MODEL],
         ]);
@@ -447,10 +392,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::DECISION_THRESHOLD,
             'type' => 'Number',
             'options' => [
-                'label' => 'Umbral de P(sí)', // @translate
-                'info' => 'Probabilidad mínima para que un saber o criterio cuente. De los que la '
-                    . 'alcanzan salen el curso y los criterios candidatos, aunque no todos se '
-                    . 'propongan. Medido: 0.6.', // @translate
+                'label' => 'Seguridad mínima de Jev', // @translate
+                'info' => 'De 0.05 a 1: lo seguro que debe estar Jev para tener en cuenta un saber o un criterio. Más alto, menos propuestas y más seguras. El valor probado es 0.6.', // @translate
             ],
             'attributes' => [
                 'id' => LlmSettings::DECISION_THRESHOLD,
@@ -463,11 +406,11 @@ class ConfigForm extends Form implements InputFilterProviderInterface
         $limits = [
             LlmSettings::DECISION_MAX_TEACHES => [
                 'Máximo de saberes propuestos', // @translate
-                'Los más probables de los que alcanzan el umbral; 0 = todos. Medido: 4.', // @translate
+                'Se proponen los más seguros. Con 0 se proponen todos los que alcanzan la seguridad mínima. El valor probado es 4.', // @translate
             ],
             LlmSettings::DECISION_MAX_ASSESSES => [
                 'Máximo de criterios propuestos', // @translate
-                'Los más probables de los que alcanzan el umbral; 0 = todos. Medido: 3.', // @translate
+                'Se proponen los más seguros. Con 0 se proponen todos los que alcanzan la seguridad mínima. El valor probado es 3.', // @translate
             ],
         ];
         foreach ($limits as $name => [$label, $info]) {
@@ -485,10 +428,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Text',
             'options' => [
                 'label' => 'Modelo que reordena las sugerencias de Jev', // @translate
-                'info' => 'Opcional; solo con Jev activado. Un modelo capaz (identificador de OpenRouter) lee el '
-                    . 'recurso y reordena los 20 saberes y los 20 criterios más probables según Jev; se proponen '
-                    . 'los primeros. En blanco, Jev decide solo. Medido en una muestra pequeña: '
-                    . 'google/gemini-3.7-flash u openai/gpt-5.6-luna con razonamiento bajo.', // @translate
+                'info' => 'Opcional y solo con Jev activado. Otro modelo de OpenRouter lee el recurso y ordena de nuevo los 20 saberes y los 20 criterios más probables. En blanco, Jev decide solo. En una prueba pequeña funcionaron bien google/gemini-3.7-flash y openai/gpt-5.6-luna con razonamiento bajo.', // @translate
             ],
             'attributes' => ['id' => LlmSettings::RERANK_MODEL],
         ]);
@@ -497,6 +437,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Select',
             'options' => [
                 'label' => 'Razonamiento del modelo que reordena', // @translate
+                'info' => 'Cuánto piensa ese modelo antes de ordenar. Solo se usa si has indicado uno en el campo anterior.', // @translate
                 'value_options' => self::reasoningOptions(),
             ],
             'attributes' => ['id' => LlmSettings::RERANK_REASONING_EFFORT],
@@ -526,9 +467,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::EXTRACTION_MODEL,
             'type' => 'Text',
             'options' => [
-                'label' => 'Modelo de extracción/visión', // @translate
-                'info' => 'Modelo barato (vision-capable) para destilar la ficha y describir imágenes; '
-                    . 'si se deja en blanco, se reutiliza el modelo del clasificador.', // @translate
+                'label' => 'Modelo para resumir e interpretar imágenes', // @translate
+                'info' => 'Un modelo más barato que resume el recurso y describe sus imágenes; para las imágenes debe admitirlas. En blanco se usa el modelo principal.', // @translate
             ],
             'attributes' => ['id' => LlmSettings::EXTRACTION_MODEL],
         ]);
@@ -537,9 +477,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::VISION_ENABLED,
             'type' => 'Checkbox',
             'options' => [
-                'label' => 'Activar visión (imágenes y PDF escaneado)', // @translate
-                'info' => 'Envía los binarios de los medios al proveedor LLM. Apagada por defecto '
-                    . '(privacidad). Requiere un proveedor/modelo con soporte de visión.', // @translate
+                'label' => 'Enviar imágenes y PDF escaneados a la IA', // @translate
+                'info' => 'La IA puede leer así los recursos que casi no tienen texto. Los ficheros salen hacia el proveedor de IA: actívalo solo si está autorizado. El modelo debe admitir imágenes.', // @translate
             ],
             'attributes' => ['id' => LlmSettings::VISION_ENABLED],
         ]);
@@ -549,7 +488,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Number',
             'options' => [
                 'label' => 'Máximo de imágenes por recurso', // @translate
-                'info' => 'Número de imágenes (las mayores) que se envían a visión por recurso.', // @translate
+                'info' => 'Se envían las imágenes de mayor tamaño, hasta este número.', // @translate
             ],
             'attributes' => [
                 'id' => LlmSettings::VISION_MAX_IMAGES,
@@ -562,13 +501,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'name' => LlmSettings::VISION_MAX_PDF_BYTES,
             'type' => 'Number',
             'options' => [
-                'label' => 'Tope de PDF para visión (bytes)', // @translate
-                'info' => 'Tamaño máximo del PDF que se ENVÍA al proveedor como '
-                    . 'documento para visión (por defecto 33554432 = 32 MB, el '
-                    . 'límite de Anthropic). Es distinto del tope de parseo interno '
-                    . '(20 MB, guarda de seguridad, no configurable): un PDF entre '
-                    . 'ambos topes se rescata por visión previa confirmación del '
-                    . 'curador; por encima de este, no.', // @translate
+                'label' => 'Tamaño máximo del PDF que se envía (bytes)', // @translate
+                'info' => 'Los PDF escaneados más grandes no se envían a la IA. El valor por defecto, 33554432, son 32 MB, el límite de Anthropic. Si un PDF pasa de 20 MB, se pide confirmación antes de enviarlo.', // @translate
             ],
             'attributes' => [
                 'id' => LlmSettings::VISION_MAX_PDF_BYTES,

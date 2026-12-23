@@ -17,6 +17,7 @@ use OERManager\Service\Ai\StoredProposal;
 use OERManager\Service\Ai\StoredProposals;
 use OERManager\Service\ComputedFilter;
 use OERManager\Service\ComputedPredicates;
+use OERManager\Service\ConfigChoices;
 use OERManager\Service\ConfigPayload;
 use OERManager\Service\CurationEvent;
 use OERManager\Service\Content\MediaSourceInterface;
@@ -147,7 +148,9 @@ class IndexController extends AbstractActionController
         StoredProposals $storedProposals,
         ReaStateReader $reaStateReader,
         // TASK-069 (c): warnings about the «Currículo» site on the configuration page.
-        private readonly ?CurriculumSite $curriculumSite = null
+        private readonly ?CurriculumSite $curriculumSite = null,
+        // TASK-092: the names the drop-downs of the configuration page offer.
+        private readonly ?ConfigChoices $configChoices = null
     ) {
         $this->masterViewQuery = $masterViewQuery;
         $this->curriculumSearch = $curriculumSearch;
@@ -701,12 +704,13 @@ class IndexController extends AbstractActionController
         /** @var ConfigForm $form */
         $form = $this->formElementManager->get(ConfigForm::class);
         $settings = $this->settings;
-        $form->setData(ConfigPayload::read(
+        $shown = ConfigPayload::read(
             static fn (string $key, mixed $default = null): mixed => $settings->get($key, $default)
-        ));
+        );
+        $form->setData($shown);
 
         if ($this->getRequest()->isPost()) {
-            $post = $this->params()->fromPost();
+            $shown = $post = $this->params()->fromPost();
             $form->setData($post);
             if ($form->isValid()) {
                 [$toSave, $rejected] = ConfigPayload::checkTargets(
@@ -726,6 +730,16 @@ class IndexController extends AbstractActionController
                 return $this->redirect()->toRoute('admin/oer-manager', ['action' => 'config']);
             }
             $this->messenger()->addFormErrors($form);
+        }
+
+        $choices = $this->configChoices?->all() ?? [];
+        $form->offer($choices, $shown);
+        if (
+            array_key_exists(GovernanceSettings::LICENCE_VOCAB_ID, $choices)
+            && null === $choices[GovernanceSettings::LICENCE_VOCAB_ID]
+        ) {
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+            $this->messenger()->addWarning('No se han podido leer los vocabularios de Custom Vocab: comprueba que el módulo está activo. Los valores guardados se conservan.'); // @translate
         }
 
         if (null === $this->reaSite->siteId()) {
