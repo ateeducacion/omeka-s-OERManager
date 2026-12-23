@@ -5,21 +5,21 @@ import { undoLabel } from '../../asset/js/core/curationEvent.js';
 test('el botón dice de cuándo y de quién es lo que se va a deshacer', () => {
     assert.equal(
         undoLabel({ when: '2026-07-30T10:31:00+00:00', contributor: 'fmatdia' }),
-        'Deshacer la última re-catalogación (30/07/2026 10:31 · fmatdia)'
+        'Deshacer el último cambio (30/07/2026 10:31 · fmatdia)'
     );
 });
 
 test('sin contribuyente no se pinta un separador huérfano', () => {
     assert.equal(
         undoLabel({ when: '2026-07-30T10:31:00+00:00', contributor: '' }),
-        'Deshacer la última re-catalogación (30/07/2026 10:31)'
+        'Deshacer el último cambio (30/07/2026 10:31)'
     );
 });
 
 test('una fecha ilegible no rompe el botón', () => {
     assert.equal(
         undoLabel({ when: 'no soy una fecha', contributor: 'fmatdia' }),
-        'Deshacer la última re-catalogación (fmatdia)'
+        'Deshacer el último cambio (fmatdia)'
     );
 });
 

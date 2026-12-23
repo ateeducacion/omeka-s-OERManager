@@ -810,8 +810,9 @@ class IndexController extends AbstractActionController
 
         $id = (int) $this->params()->fromPost('id');
         // Nothing to undo for whom the rule refuses (TASK-035 §2): the panel
-        // then offers no undo, and a Descartado REA stays read only.
-        if (null !== $this->recatalogRefusal($id)) {
+        // then offers no undo, and a Descartado REA stays read only. Nor for a
+        // proposer whose last event is a curator's governance change.
+        if (null !== ($this->recatalogRefusal($id) ?? $this->governanceUndoRefusal($id))) {
             return new JsonModel(['event' => null]);
         }
         try {

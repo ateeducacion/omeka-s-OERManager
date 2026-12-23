@@ -55,6 +55,13 @@ export const ANCHOR_SLOT = 'oer:anchor-slot';
  */
 export const GOVERNANCE_SLOT = 'oer:governance-slot';
 
+/**
+ * Dispatched on `.oer-detail-panel` after a save that does not repaint the
+ * drawer (`ui/governance.js`): there is a new last event, so the history and
+ * the undo button (`ui/recatalog.js`) are out of date.
+ */
+export const CURATION_SAVED = 'oer:curation-saved';
+
 function note(text, className) {
     const element = document.createElement('p');
     element.className = className;
@@ -225,6 +232,10 @@ function wireHistory(content, historyUrl) {
 
     const itemId = box.dataset.itemId;
     let loaded = false;
+    // The next time the tab is shown, it asks again.
+    box.closest('.oer-detail-panel').addEventListener(CURATION_SAVED, () => {
+        loaded = false;
+    });
     panel.addEventListener(PANEL_TAB_SHOWN, () => {
         if (loaded) {
             return;

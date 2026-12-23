@@ -1314,8 +1314,11 @@ class IndexControllerTest extends TestCase
         $data = $this->data('recatalogUndo');
         $this->assertSame('governance_undo', $data['error']);
         $this->assertNotSame('', $data['message']);
+        // The panel is not told of an event it could not undo.
+        $this->assertNull($this->data('recatalogLastEvent')['event']);
 
         $allowGovernance = true;
+        $this->assertSame('Curator', $this->data('recatalogLastEvent')['event']['contributor']);
         $this->assertTrue($this->data('recatalogUndo')['updated']);
     }
 

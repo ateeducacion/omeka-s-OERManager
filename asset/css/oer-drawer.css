@@ -425,7 +425,7 @@
     color: var(--ae-muted);
 }
 
-/* «Deshacer la última re-catalogación»: a quiet action beside «Re-catalogar». */
+/* «Deshacer el último cambio»: a quiet action beside «Re-catalogar» and on top of the history. */
 #oer-detail-sidebar .oer-recatalog-undo-btn {
     min-height: 38px;
     padding: 0 14px;
@@ -435,6 +435,10 @@
     box-shadow: 0 0 0 1px var(--ae-control) inset;
     color: var(--ae-ink);
     font: 500 13px/1.2 var(--ae-sans);
+}
+
+#oer-detail-sidebar .oer-area-history > .oer-recatalog-undo {
+    margin-bottom: 12px;
 }
 
 /* ---- TASK-090 part 3: Governance field by field ------------------------ */

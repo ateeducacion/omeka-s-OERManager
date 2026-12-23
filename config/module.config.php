@@ -1112,6 +1112,8 @@ return [
         'Propuestos por la IA', // @translate
         'Se guarda quién y cuándo, y podrás deshacerlo desde el historial.', // @translate
         'Confirmar re-catalogación', // @translate
+        '¿Deshacer el último cambio de este recurso educativo?', // @translate
+        'Se perderá la edición que tienes abierta sin guardar.', // @translate
         'Detener la propuesta', // @translate
         'Proponer con IA', // @translate
         // TASK-035: refusals the re-cataloguer shows from the server's `message`.
