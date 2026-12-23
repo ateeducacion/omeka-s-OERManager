@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-23)**, pending the owner's review with its PR. TASK-082. The owner asked for the suggestion
+**Aceptado (2026-12-23)**, by the owner. TASK-082. The owner asked for the suggestion
 on that date with the six provisional types of T-612, before the content team validates them.
 
 ## Contexto
