@@ -74,8 +74,12 @@ jobs:
         run: make test
 
       # TASK-073: the release ZIP is built and checked on every PR, not first on the tag.
+      # From a clean copy, as release.yml does: removing the development packages
+      # from this job's vendor/ can leave vendor/bin behind.
       - name: Build and check the release package
         run: |
+          git clone --quiet . "$RUNNER_TEMP/package"
+          cd "$RUNNER_TEMP/package"
           composer install --no-interaction --prefer-dist --no-dev
           make package VERSION=0.0.1
           tools/check-package.sh OERManager-0.0.1.zip 0.0.1

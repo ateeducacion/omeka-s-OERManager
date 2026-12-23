@@ -20,7 +20,7 @@ done
 # Development files. vendor/bin and phpunit mean Composer ran without --no-dev.
 for path in test tools docs .github .agents .claude AGENTS.md CLAUDE.md Makefile docker-compose.yml \
     composer.lock vendor/bin vendor/phpunit vendor/squizlabs; do
-    [ ! -e "$root/$path" ] || { echo "UNEXPECTED: $path"; fail=1; }
+    [ ! -e "$root/$path" ] || { echo "UNEXPECTED: $path"; ls -lA "$root/$path"; fail=1; }
 done
 
 grep -Eq "^version[[:space:]]*=[[:space:]]*\"$version\"" "$root/config/module.ini" \
