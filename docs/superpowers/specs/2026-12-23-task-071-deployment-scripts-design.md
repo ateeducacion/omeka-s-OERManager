@@ -1,6 +1,6 @@
 # TASK-071: deployment scripts for pre-production and production
 
-**Status:** proposal of 2026-12-23, for the owner's review. Script 1 is specified in full; scripts 2 to 4 only in
+**Status:** approved by the owner on 2026-12-23. Script 1 is specified in full; scripts 2 to 4 only in
 outline, because their design depends on what script 1 reports. The steps themselves, their reasons and their
 rollback stay in the runbook, [deployment.md](../../deployment.md): the scripts execute it and do not replace it.
 
