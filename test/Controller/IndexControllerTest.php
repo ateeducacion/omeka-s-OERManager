@@ -74,6 +74,8 @@ class IndexControllerTest extends TestCase
     /** Ids the ReaStateReader double answers as governed REA of the REA site (9). */
     private array $governedIds = [7, 8];
 
+    private $choiceApi;
+
     protected function setUp(): void
     {
         $this->dir = sys_get_temp_dir() . '/oer_controller_' . bin2hex(random_bytes(6));
@@ -153,6 +155,11 @@ class IndexControllerTest extends TestCase
             // TASK-069 (c): final, so a real instance over $this->siteCounts.
             'curriculumSite' => new \OERManager\Service\Curriculum\CurriculumSite(
                 fn (string $resource, array $query): int => ($this->siteCounts)($resource, $query)
+            ),
+            // TASK-092: final, a real instance over $this->choiceApi.
+            'configChoices' => new \OERManager\Service\ConfigChoices(
+                $this->choiceApi = $this->createMock(Manager::class),
+                new VocabEntries(null, static fn (int $id): array => [])
             ),
             'reasonVocabularies' => new ReasonVocabularies(
                 new VocabEntries(41, fn (int $id): array => $this->rejectTerms),
@@ -1026,6 +1033,39 @@ class IndexControllerTest extends TestCase
         $this->controller->configAction();
         $this->assertSame(1, $settings->get(\OERManager\Service\ReaSite::SETTING));
         $this->assertContains('El sitio 99 no existe: no se guarda como sitio REA.', array_map('strval', $this->messages->messages));
+    }
+
+    /** TASK-092: the drop-downs are filled, a rejected form keeps what was chosen, a failed list is said. */
+    public function testConfigOffersNamesAndKeepsWhatWasChosen(): void
+    {
+        $site = \OERManager\Service\ReaSite::SETTING;
+        $form = $this->getMockBuilder(\OERManager\Form\ConfigForm::class)->onlyMethods(['isValid'])->getMock();
+        $form->init();
+        $form->method('isValid')->willReturn(false);
+        $this->dependencies['formElementManager']->method('get')->willReturn($form);
+        $this->choiceApi->method('search')->willReturnCallback(static function (string $resource): Response {
+            if ('custom_vocabs' === $resource) {
+                throw new \RuntimeException('CustomVocab is not active');
+            }
+            return new Response('sites' === $resource ? [1 => 'REA'] : []);
+        });
+        $this->dependencies['settings']->set($site, 98);
+
+        $this->request->post = false;
+        $this->controller->configAction();
+        $options = $form->get($site)->getValueOptions();
+        $this->assertSame('REA', $options[1]);
+        $this->assertArrayHasKey(98, $options['stored']['options']);
+        $this->assertContains(
+            'No se han podido leer los vocabularios de Custom Vocab: comprueba que el módulo está activo. '
+                . 'Los valores guardados se conservan.',
+            array_map('strval', $this->messages->messages)
+        );
+
+        $this->request->post = true;
+        $this->params->post = [$site => '97'];
+        $this->controller->configAction();
+        $this->assertArrayHasKey(97, $form->get($site)->getValueOptions()['stored']['options']);
     }
 
     /** TASK-082: a line the wizard would ignore is named on the configuration page. */

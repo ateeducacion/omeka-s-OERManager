@@ -67,7 +67,12 @@ return [
                     // TASK-078: set-visibility skips governed REA.
                     $container->get(Service\Workflow\ReaStateReader::class),
                     // TASK-069 (c): what is outside the «Currículo» site.
-                    Service\Curriculum\CurriculumSite::forApi($container->get('Omeka\ApiManager'))
+                    Service\Curriculum\CurriculumSite::forApi($container->get('Omeka\ApiManager')),
+                    // TASK-092: options of the configuration page's drop-downs.
+                    new Service\ConfigChoices(
+                        $container->get('Omeka\ApiManager'),
+                        $container->get('OERManager\Service\Governance\VocabEntries\Licence')
+                    )
                 );
             },
             Controller\Admin\StatsController::class => function ($container) {

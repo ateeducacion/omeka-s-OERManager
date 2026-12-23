@@ -6,7 +6,7 @@ rehearsed end to end on a copy of the mediateca first; whatever fails there is c
 Work in order: each step needs the ones before it. Every step says how to check it and how to go back. Steps
 marked **[input]** wait for something this repository does not hold (list at the end).
 
-Record the ids you create; step 7 asks for them:
+Record the ids you create: the commands and the checks use them, and step 7 chooses the same things by name:
 
 | What | Id |
 | --- | --- |
@@ -120,7 +120,9 @@ Rollback: write down the previous role of each user, and give it back.
 
 ## 7. Configuration
 
-1. OER Manager › Configuración: enter the ids of the table above, then the default licence and rights holder.
+1. OER Manager › Configuración: choose by name what the table above records. Save, and then choose the default licence
+   (its list comes from the saved licence vocabulary) and the rights holder. If a vocabulary is missing from a list,
+   its type does not fit: licences need URIs, and the reasons need plain terms.
    Fill in «Tipo de recurso sugerido según el fichero», one line per type (`pdf, odt, docx = Documento`): empty,
    the wizard suggests none (ADR-0038).
 2. AI, optional: provider, base URL, models and key. The key is written there and never exported. «Activar
