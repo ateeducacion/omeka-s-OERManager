@@ -1,0 +1,109 @@
+<!doctype html>
+<!--
+  Browser smoke test of the drawer's header (TASK-093): the white rows reach
+  the drawer's edges, whatever the core's `.sidebar` and `.sidebar h3` say. Not
+  an admin session: static markup of drawer-details.phtml with the real
+  stylesheets, in the order the view loads them.
+
+  Run from the repository root (the core's CSS comes from the 8080 dev container):
+    python3 -m http.server 8765 --bind 127.0.0.1 &
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless=new --window-size=1500,900 \
+      --virtual-time-budget=5000 --dump-dom http://127.0.0.1:8765/test/browser/drawer-header-smoke.html
+  Repeat with --window-size=600,900 (the core's full-screen sidebar). The
+  <pre id="out"> holds the JSON result; "failures" must be [].
+-->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Drawer header smoke</title>
+<link rel="stylesheet" href="http://localhost:8080/application/asset/css/style.css">
+<link rel="stylesheet" href="/asset/css/oer-master-view.css">
+<link rel="stylesheet" href="/asset/css/oer-alignment-editor.css">
+<link rel="stylesheet" href="/asset/css/oer-drawer.css">
+<link rel="stylesheet" href="/asset/css/oer-workflow-badge.css">
+</head>
+<body class="oer-master-view sidebar-open">
+<div id="oer-detail-sidebar" class="sidebar active" data-integrity="error">
+  <a href="#" class="sidebar-close o-icon-close" title="Cerrar"></a>
+  <div class="sidebar-content">
+    <div class="oer-detail-panel" data-integrity="error">
+      <h3 class="oer-panel-title">La Asamblea en Ed. Infantil y Ed. Primaria</h3>
+      <div class="oer-panel-header">
+        <span class="oer-panel-thumb oer-panel-thumb-none"></span>
+        <div class="oer-panel-meta">
+          <span class="oer-panel-visibility">Privado</span>
+          <a class="oer-drawer-edit-link" href="#">Abrir en el editor de Omeka</a>
+        </div>
+      </div>
+      <section class="oer-panel-workflow" data-status="Propuesto">
+        <div class="oer-workflow-bar">
+          <span class="oer-workflow-state">Propuesto</span>
+          <button type="button" class="oer-dr-quiet">Rechazar…</button>
+          <button type="button" class="oer-dr-primary">Confirmar y publicar</button>
+        </div>
+      </section>
+      <nav class="section-nav oer-panel-tabs"><ul role="tablist">
+        <li class="active"><a href="#p" role="tab" aria-selected="true">Currículo</a></li>
+        <li><a href="#q" role="tab" aria-selected="false">Historial</a></li>
+      </ul></nav>
+      <div class="oer-panel-tabpanel" id="p" style="min-height: 1200px">Contenido</div>
+    </div>
+  </div>
+</div>
+<pre id="out">pending</pre>
+<script>
+addEventListener('load', () => {
+    const failures = [];
+    const near = (a, b) => Math.abs(a - b) <= 0.5;
+    const drawer = document.getElementById('oer-detail-sidebar');
+    const outer = drawer.getBoundingClientRect();
+    // The padding box: inside the integrity rail, and without the scroll bar.
+    const left = outer.left + drawer.clientLeft;
+    const right = left + drawer.clientWidth;
+    const q = (selector) => drawer.querySelector(selector);
+
+    const measure = (label) => {
+        ['.oer-panel-title', '.oer-panel-header', '.oer-panel-workflow', '.oer-panel-tabs'].forEach((selector) => {
+            const row = q(selector);
+            if (row.hidden) {
+                return;
+            }
+            const box = row.getBoundingClientRect();
+            if (!near(box.left, left) || !near(box.right, right)) {
+                failures.push(`${label} ${selector}: ${box.left}-${box.right}, expected ${left}-${right}`);
+            }
+        });
+        const top = q('.oer-panel-title').getBoundingClientRect().top;
+        if (!near(top, outer.top)) {
+            failures.push(`${label} title starts ${top - outer.top}px below the drawer's top`);
+        }
+        if ('0px' !== getComputedStyle(q('.oer-panel-workflow')).borderLeftWidth) {
+            failures.push(`${label} the flow bar has a left border`);
+        }
+        // A long title must not run under the close button.
+        const range = document.createRange();
+        range.selectNodeContents(q('.oer-panel-title'));
+        const close = q('.sidebar-close').getBoundingClientRect();
+        if (range.getBoundingClientRect().right > close.left) {
+            failures.push(`${label} the title runs under the close button`);
+        }
+        if (drawer.scrollWidth > drawer.clientWidth) {
+            failures.push(`${label} the drawer overflows sideways`);
+        }
+    };
+    measure('flow bar:');
+    q('.oer-panel-title').textContent = 'Título muy largo que ocupa varias líneas '.repeat(8);
+    measure('long title:');
+    q('.oer-panel-workflow').hidden = true;
+    measure('no flow bar:');
+    if ('3px' !== getComputedStyle(drawer).borderLeftWidth) {
+        failures.push('the integrity rail is gone');
+    }
+    // As in the page, for screenshots.
+    q('.oer-panel-title').textContent = 'La Asamblea en Ed. Infantil y Ed. Primaria';
+    q('.oer-panel-workflow').hidden = false;
+    document.getElementById('out').textContent = JSON.stringify({ width: innerWidth, failures }, null, 1);
+});
+</script>
+</body>
+</html>

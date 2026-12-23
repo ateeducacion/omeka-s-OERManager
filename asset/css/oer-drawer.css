@@ -79,10 +79,14 @@
 
 /* The admin paints `.sidebar h3` as a grey band; the drawer's title reads as
    the heading of a white header instead. */
-/* The header rows run edge to edge over the sidebar's 12px padding. */
+/* The header rows run edge to edge over the sidebar's 12px padding; the title,
+   the first one, also over the padding above it. `width: auto` cancels the
+   core's `.sidebar h3 { width: 100% }`, which keeps the negative margins from
+   widening it. The right padding keeps the text clear of the close button. */
 #oer-detail-sidebar .oer-panel-title {
-    margin: 0 -12px;
-    padding: 16px 24px 4px;
+    width: auto;
+    margin: -12px -12px 0;
+    padding: 28px 48px 4px 24px;
     background: var(--ae-surface);
     border: 0;
     color: var(--ae-ink);
@@ -132,6 +136,7 @@
     margin: 0 -12px;
     padding: 12px 24px;
     background: var(--ae-surface);
+    border-left: 0;
     border-bottom: 1px solid var(--ae-rule);
 }
 
