@@ -81,9 +81,11 @@ Create them in Admin › Custom Vocab. The module reads them by id and never cre
 5. **Thematic axes**: one `schema:DefinedTermSet` item, and one item per axis that points to it in
    `schema:inDefinedTermSet`, with its definition in `dcterms:description`. **[input]**
 6. Add the axes and their set to the «Currículo» site with Omeka's batch edit, *adding* the site.
-7. Link each axis to the `cur:Materia` it groups in `skos:relatedMatch` (ADR-0036). Without the links the wizard
-   and the re-cataloguer only stop suggesting axes. **No tool in the package does it:** by hand, or see «Open
-   points».
+7. Link each axis to the `cur:Materia` it groups (ADR-0036), once step 7 has the curriculum item set:
+   `omeka-s-cli oer:link-axes axes.json --set <axes set id>` simulates; read the subjects without an axis and the
+   names it did not find, then add `--write`. The file has one entry per axis: `{"themes": [{"id": "<the axis's
+   dcterms:identifier>", "subjects": ["Biología", "materia:B6RO"]}]}`. It only adds links: repeat it after a
+   curriculum release that brings new subjects. Without links, no axis is suggested; the rest works.
 
 Check: a non-administrator of step 6 finds an axis when searching. Rollback: delete the lists; nothing uses them
 until step 7.
@@ -185,8 +187,3 @@ earlier state of the data, restore the backup of step 0.
 | Resource types, reasons, axes with definitions and subjects | content team | 4 |
 | REA site, and the template's required fields | owner, content team | 5 |
 | Final text of the responsible declaration (it is in the code) | content team, legal services | before the release |
-
-## Open points
-
-- **Axis–subject links in production** (step 4.7). `test/container/provisional-vocabularies.php --link-subjects`
-  does it in development and is not in the package. By hand they are about 150 links.

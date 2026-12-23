@@ -1248,6 +1248,7 @@ return [
             Cli\ConfigImportCommand::class,
             Cli\ImportLotCommand::class,
             Cli\MigrateAxesCommand::class,
+            Cli\LinkAxesCommand::class,
         ],
     ],
 ];
