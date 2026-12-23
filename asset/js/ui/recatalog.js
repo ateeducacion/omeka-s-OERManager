@@ -4,7 +4,7 @@ import { messageFor } from '../core/messages.js';
 import { disableApply } from './termPicker.js';
 import { buildAlignmentEditor, openAlignmentEditor, editorPairs, editorState, showReview } from './alignmentEditor.js';
 import { reopenDrawer } from './drawer.js';
-import { ANCHOR_SLOT } from './drawerDetails.js';
+import { ANCHOR_SLOT, CURATION_SAVED } from './drawerDetails.js';
 import { prefillStoredProposal } from './aiPropose.js';
 
 /**
@@ -54,10 +54,14 @@ function fillAnchorBar($bar, itemId) {
  *
  * Vive en la barra de reposo y no dentro del editor (TASK-033): deshacer una
  * curación ya escrita no exige abrir los selectores.
+ *
+ * The history tab has a second slot with the same class: the last event may be
+ * a governance one, which nobody looks for under «Anclaje curricular».
  */
-function renderUndo(config, $bar, itemId) {
-    const $slot = $bar.find('.oer-recatalog-undo').empty();
+function renderUndo(config, $root, itemId) {
+    const $slot = $root.find('.oer-recatalog-undo');
     $.post(config.recatalogLastEventUrl, { id: itemId }).done((response) => {
+        $slot.empty();
         const label = undoLabel(response.event);
         if (!label) {
             return;
@@ -180,7 +184,10 @@ export function initRecatalog(config) {
         $(slot).append($panel);
         const $bar = $(bar);
         fillAnchorBar($bar, itemId);
-        renderUndo(config, $bar, itemId);
+        const panelEl = bar.closest('.oer-detail-panel');
+        renderUndo(config, $(panelEl), itemId);
+        // The panel is discarded on each render, and this listener with it.
+        panelEl.addEventListener(CURATION_SAVED, () => renderUndo(config, $(panelEl), itemId));
         if (recatalog.aiProposal) {
             prefillStoredProposal(config, $panel, $bar, itemId, recatalog.aiProposal);
         }
@@ -205,7 +212,11 @@ export function initRecatalog(config) {
     });
 
     $(document).on('click', '.oer-recatalog-undo-btn', function () {
-        if (!window.confirm(Omeka.jsTranslate('¿Deshacer la última re-catalogación de este recurso educativo?'))) {
+        // Undoing repaints the whole panel: an open edit in another tab is lost.
+        const editing = $(this).closest('.oer-detail-panel').find('[data-mode="edit"]').length > 0;
+        const question = Omeka.jsTranslate('¿Deshacer el último cambio de este recurso educativo?')
+            + (editing ? '\n' + Omeka.jsTranslate('Se perderá la edición que tienes abierta sin guardar.') : '');
+        if (!window.confirm(question)) {
             return;
         }
         // `[data-item-id]` y no `.oer-recatalog`: desde TASK-033 el deshacer

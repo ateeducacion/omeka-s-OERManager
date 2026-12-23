@@ -1,6 +1,6 @@
 import { TERMS, buildPayload, validate, rows, sealLine, sealFixTerm } from '../core/governanceModel.js';
 import { messageFor } from '../core/messages.js';
-import { GOVERNANCE_SLOT } from './drawerDetails.js';
+import { CURATION_SAVED, GOVERNANCE_SLOT } from './drawerDetails.js';
 import { refreshIntegrity } from './panelIntegrity.js';
 import {
     firstEntryRaw,
@@ -546,6 +546,7 @@ function mountSection(section) {
                 // TASK-065 (spec A6): the server places and words the issues;
                 // only the integrity pieces of the panel are swapped.
                 refreshIntegrity(panelEl, itemId);
+                panelEl.dispatchEvent(new CustomEvent(CURATION_SAVED));
                 // Refresh the embedded snapshot so a second «Editar» starts
                 // from what was just saved, not the page's original load —
                 // the CSRF hash is not part of the answer, so it is carried
