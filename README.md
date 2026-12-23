@@ -32,6 +32,7 @@ With an [omeka-s-cli](https://github.com/GhentCDH/Omeka-S-Cli) release that supp
 | `oer:config-import <file>` | Import settings from such a JSON file, or `-` for standard input; settings left out keep their value, and nothing is saved if one is invalid |
 | `oer:import-lot <lote.json> --site <id> --as <email> --allow-host <hosts>` | Import a migration lot (`oermanager-lot/1`) as proposed REA through the module's workflow; `--dry-run` fetches and imports nothing and writes its result to `resultado.dry-run.json`, `--max-mb` caps each medium (default 1024); writes the result next to the lot and exits 1 when a record fails |
 | `oer:migrate-axes <mapping.json> --from <id> --to <id> --as <email>` | Move the thematic axes of every REA to another vocabulary; only simulates unless `--write` is given, and `--revert` undoes a run from its report |
+| `oer:link-axes <axes.json> [--set <id>]` | Link each thematic axis to the curriculum subjects it groups, so that the wizard can suggest it (ADR-0036); it only adds the missing links, and only simulates unless `--write` is given |
 
 `oer:config-import` validates each value as the configuration page does (its form, then the curriculum
 item set and site checks); it does not accept the LLM API key. The settings hold resource ids, so a
