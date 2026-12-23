@@ -114,13 +114,15 @@ Rollback: write down the previous role of each user, and give it back.
 ## 7. Configuration
 
 1. OER Manager › Configuración: enter the ids of the table above, then the default licence and rights holder.
+   Fill in «Tipo de recurso sugerido según el fichero», one line per type (`pdf, odt, docx = Documento`): empty,
+   the wizard suggests none (ADR-0038).
 2. AI, optional: provider, base URL, models and key. The key is written there and never exported. «Activar
    visión» sends the files of the resources to the provider: switch it on only if that is authorised. The
    reference values are those of development, measured in `docs/evaluations/`.
 3. With omeka-s-cli 1.0.1 or later, keep a copy: `omeka-s-cli oer:config-export -o oer-config.json`. The file
    holds ids, so it is valid only for the same installation: do not import the rehearsal's into production.
 
-Check: the page saves without warnings about the sites or the item set. Rollback: `oer:config-import` of the
+Check: the page saves without warnings about the sites, the item set or the suggested types. Rollback: `oer:config-import` of the
 earlier copy.
 
 ## 8. Existing REA
