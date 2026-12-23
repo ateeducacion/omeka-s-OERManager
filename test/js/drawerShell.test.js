@@ -85,8 +85,16 @@ test('el reset de botones no gana a los contornos del editor (revisión final I1
 
 test('la cabecera es blanca de borde a borde, sin la banda gris del admin (revisión final I2)', () => {
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-panel-title::after\s*\{[^}]*content:\s*none/);
-    ['.oer-panel-title', '.oer-panel-header', '.oer-panel-workflow', '.oer-panel-tabs'].forEach((sel) =>
+    ['.oer-panel-header', '.oer-panel-workflow', '.oer-panel-tabs'].forEach((sel) =>
         assert.match(drawerCss, new RegExp(`#oer-detail-sidebar \\${sel}\\s*\\{[^}]*margin:\\s*0 -12px`), sel));
+});
+
+// TASK-093. What the rows measure in a browser: test/browser/drawer-header-smoke.html.
+test('el título llega arriba y a los dos lados, y la barra de flujo no trae borde propio', () => {
+    const title = drawerCss.match(/#oer-detail-sidebar \.oer-panel-title\s*\{([^}]*)\}/)[1];
+    assert.match(title, /width:\s*auto/, 'cancels the core\'s width: 100%');
+    assert.match(title, /margin:\s*-12px -12px 0/, 'covers the padding above it');
+    assert.match(drawerCss, /#oer-detail-sidebar \.oer-panel-workflow\s*\{[^}]*border-left:\s*0/);
 });
 
 test('las pestañas no heredan la doble raya del .section-nav del admin (revisión final M1)', () => {
