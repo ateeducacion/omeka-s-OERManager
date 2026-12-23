@@ -47,6 +47,16 @@ final class ConfigPayloadTest extends TestCase
         $this->assertArrayNotHasKey(LlmSettings::API_KEY, $settings);
     }
 
+    /** TASK-082: kept as written, so a line with a mistake can be corrected. */
+    public function testTheTypeExtensionsAreKeptAsText(): void
+    {
+        $key = GovernanceSettings::RESOURCE_TYPE_EXTENSIONS;
+        $this->assertSame("pdf = Documento\nmal", ConfigPayload::write([$key => " pdf = Documento\r\nmal\n"])[$key]);
+        $this->assertSame('', ConfigPayload::write([$key => ['x']])[$key]);
+        $this->assertSame('pdf = A', ConfigPayload::read(self::reader([$key => 'pdf = A']))[$key]);
+        $this->assertSame('', ConfigPayload::read(self::reader([]))[$key]);
+    }
+
     public function testANewKeyIsSaved(): void
     {
         $settings = ConfigPayload::write([LlmSettings::API_KEY => 'sk-nueva']);

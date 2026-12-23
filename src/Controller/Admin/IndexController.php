@@ -39,6 +39,7 @@ use OERManager\Service\PanelAreas;
 use OERManager\Service\ReaSite;
 use OERManager\Service\RecatalogService;
 use OERManager\Service\ResourceTypeVocab;
+use OERManager\Service\Wizard\ResourceTypeExtensions;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReasonVocabularies;
 use OERManager\Service\Workflow\ReaState;
@@ -732,7 +733,7 @@ class IndexController extends AbstractActionController
                 'Sin sitio REA configurado: el aviso «Recurso educativo sin sitio REA» no se evalúa.' // @translate
             );
         }
-        foreach ($this->curriculumSiteWarnings() as [$template, $args]) {
+        foreach ([...$this->curriculumSiteWarnings(), ...$this->typeExtensionWarnings()] as [$template, $args]) {
             $this->messenger()->addWarning(new Message($template, ...$args));
         }
 
@@ -741,6 +742,28 @@ class IndexController extends AbstractActionController
         // TASK-076, TASK-085: the separate «Recalcular» form posts to resync-derived.
         $view->setVariable('resyncCsrf', $this->csrfValidator()->getHash());
         return $view;
+    }
+
+    /**
+     * TASK-082: the stored lines the wizard ignores, so a renamed type or a
+     * typing mistake is seen here and not as a suggestion that never comes.
+     *
+     * @return list<array{0:string, 1:list<string>}>
+     */
+    private function typeExtensionWarnings(): array
+    {
+        $parsed = ResourceTypeExtensions::parse($this->settings->get(GovernanceSettings::RESOURCE_TYPE_EXTENSIONS));
+        $warnings = [];
+        foreach ($parsed['invalid'] as $line) {
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+            $warnings[] = ['Tipo sugerido según el fichero: no se entiende la línea «%s», o repite una extensión.', [$line]]; // @translate
+        }
+        $vocabulary = $this->resourceTypeVocab->values();
+        foreach ([] === $vocabulary ? [] : ResourceTypeExtensions::unknownTypes($parsed['map'], $vocabulary) as $type) {
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+            $warnings[] = ['Tipo sugerido según el fichero: «%s» no está en el vocabulario de tipos de recurso.', [$type]]; // @translate
+        }
+        return $warnings;
     }
 
     /**

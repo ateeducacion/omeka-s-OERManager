@@ -136,6 +136,23 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             ],
         ]);
 
+        // TASK-082, ADR-0038: what the wizard suggests from the file's extension.
+        $this->add([
+            'name' => GovernanceSettings::RESOURCE_TYPE_EXTENSIONS,
+            'type' => 'Textarea',
+            'options' => [
+                'label' => 'Tipo de recurso sugerido según el fichero', // @translate
+                'info' => 'Una línea por tipo: extensiones = tipo, con el tipo escrito igual que en su '
+                    . 'vocabulario. Por ejemplo: pdf, odt, docx = Documento. El asistente lo sugiere y quien '
+                    . 'propone lo acepta o lo cambia. Vacío: no se sugiere ninguno.', // @translate
+            ],
+            'attributes' => [
+                'id' => GovernanceSettings::RESOURCE_TYPE_EXTENSIONS,
+                'rows' => 7,
+                'maxlength' => 5000,
+            ],
+        ]);
+
         $this->add([
             'name' => GovernanceSettings::PUBLISHER_VOCAB_ID,
             'type' => 'Number',

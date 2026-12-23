@@ -220,6 +220,12 @@ final class ReaWizardControllerTest extends TestCase
         $this->assertSame('text', $controls['dcterms:language'], 'a vocabulary that does not resolve degrades to text');
         $this->assertSame('licence', $controls['dcterms:license']);
         $this->assertSame([['value' => 'Vídeo'], ['value' => 'Juego']], $config['schema']['data'][1]['options']);
+        // TASK-082: nothing configured is an empty JSON object, not a list.
+        $this->assertSame('{}', json_encode($config['schema']['data'][1]['suggest']));
+        $this->settings->set('oermanager_resource_type_extensions', "mp4, webm = Vídeo\nmal");
+        $config = $this->controller->indexAction()->getVariable('config');
+        $this->assertSame('{"mp4":"V\u00eddeo","webm":"V\u00eddeo"}', json_encode($config['schema']['data'][1]['suggest']));
+        $this->assertArrayNotHasKey('suggest', $config['schema']['data'][0]);
         $this->assertSame('CC BY-SA 4.0', $config['schema']['data'][3]['options'][0]['label']);
         $this->assertSame(['dcterms:title', 'lrmi:learningResourceType'], $config['requiredTerms']);
         $this->assertSame('https://creativecommons.org/licenses/by-sa/4.0/', $config['defaultLicence']);

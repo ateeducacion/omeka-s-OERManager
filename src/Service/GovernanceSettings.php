@@ -34,6 +34,12 @@ final class GovernanceSettings
     public const RESOURCE_TYPE_VOCAB_ID = 'oermanager_resource_type_vocab_id';
 
     /**
+     * File extensions that suggest each resource type in the wizard (TASK-082,
+     * ADR-0038), as text: see ResourceTypeExtensions. Empty: no suggestion.
+     */
+    public const RESOURCE_TYPE_EXTENSIONS = 'oermanager_resource_type_extensions';
+
+    /**
      * Plantilla REA (resource_template). Saber CUÁL es permite a IntegrityChecker
      * distinguir «la» plantilla de «otra cualquiera»: sin este setting, asignar una
      * plantilla cualquiera cambia las reglas de validación y silencia los avisos.
@@ -88,6 +94,12 @@ final class GovernanceSettings
             return '';
         }
         return mb_substr(trim((string) $raw), 0, self::MAX_RIGHTS_HOLDER_LEN);
+    }
+
+    /** The extensions text as written, so that a line with a mistake can be corrected. */
+    public static function parseTypeExtensions(mixed $raw): string
+    {
+        return is_string($raw) ? mb_substr(trim(str_replace(["\r\n", "\r"], "\n", $raw)), 0, 5000) : '';
     }
 
     /** Default licence: an http(s) URI of at most 500 characters, or '' (none). */
