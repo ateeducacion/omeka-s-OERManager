@@ -735,6 +735,8 @@ $recatalogAttr = $escape((string) json_encode(
     <?php // Its request is NOT sent until the tab is first shown (P-6, NFR-004). ?>
     <div <?php echo $panelAttrs('history'); ?>>
         <section class="oer-area oer-area-history oer-history-box" data-item-id="<?php echo (int) $identity['id']; ?>">
+            <?php // Filled by recatalog.js only when there is an event this user may undo. ?>
+            <div class="oer-recatalog-undo"></div>
             <div class="oer-history-body"></div>
         </section>
     </div>

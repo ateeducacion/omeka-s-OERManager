@@ -308,6 +308,33 @@ final class GovernanceServiceTest extends TestCase
         $this->assertFalse($scope->covers(1));
     }
 
+    /** ADR-0037 §3: undoing the first warning removes it, inside the write scope, with its own event. */
+    public function testUndoingTheAccessibilityWarningClearsIt(): void
+    {
+        $after = [['type' => 'literal', 'value' => 'Sin subtítulos']];
+        $this->items[1] = $this->item(1, '', [
+            'curation:status' => [$this->value('Propuesto')],
+            GovernanceFields::ACCESSIBILITY => [$this->value('Sin subtítulos')],
+        ]);
+        $when = '2026-01-01T00:00:00.000000+00:00';
+        $event = ['when' => $when, 'payload' => CurationEvent::buildTyped([
+            GovernanceFields::ACCESSIBILITY => ['before' => [], 'after' => $after],
+        ])];
+
+        $undo = $this->makeService()->undoEvent(1, $event, 'Curator');
+
+        $this->assertTrue($undo['updated']);
+        $this->assertCount(1, $this->writes);
+        $this->assertNotEmpty($this->writes[0]['clear_property_values']);
+        $this->assertArrayNotHasKey(GovernanceFields::ACCESSIBILITY, $this->writes[0]);
+        $payload = CurationEvent::decode(
+            $this->writes[0]['dcterms:provenance'][0]['@annotation']['dcterms:replaces'][0]['@value']
+        );
+        $this->assertSame($when, $payload['undoOf']);
+        $this->assertSame($after, $payload['terms'][GovernanceFields::ACCESSIBILITY]['before']);
+        $this->assertSame([], $payload['terms'][GovernanceFields::ACCESSIBILITY]['after']);
+    }
+
     /** ADR-0037 §2: any state but Descartado, and undo follows the same rule. */
     public function testADiscardedReaKeepsItsAccessibilityWarning(): void
     {

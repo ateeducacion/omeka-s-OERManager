@@ -100,3 +100,18 @@
     white-space: pre-line;
     overflow-wrap: anywhere;
 }
+
+/* In «Mis propuestas» it sits under the state, and its text opens inside the cell. */
+#oer-master-view-table .oer-accessibility-warning {
+    display: block;
+    margin-top: 4px;
+}
+
+#oer-master-view-table .oer-accessibility-warning-text {
+    position: static;
+    width: auto;
+    max-width: 22em;
+    margin-top: 4px;
+    padding: 8px;
+    box-shadow: none;
+}
