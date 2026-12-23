@@ -36,7 +36,6 @@
     ],
     "archive": {
         "exclude": [
-            "/vendor",
             "/test",
             "/tools",
             "/docs",
@@ -45,6 +44,7 @@
             "/.gitignore",
             "/blueprint.json",
             "/Makefile",
+            "/docker-compose.yml",
             "/composer.lock",
             "/package.json",
             "/prompt_fase0.md",
