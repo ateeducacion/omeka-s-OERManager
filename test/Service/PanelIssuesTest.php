@@ -40,6 +40,8 @@ final class PanelIssuesTest extends TestCase
         $this->assertSame('flow', PanelIssues::tabOf('curation:status'));
         $this->assertSame('flow', PanelIssues::tabOf('o:site'));
         $this->assertSame('resource', PanelIssues::tabOf('dcterms:title'));
+        // TASK-095: edited in its own tab, although GovernanceService writes it.
+        $this->assertSame('resource', PanelIssues::tabOf('lrmi:learningResourceType'));
     }
 
     /** The owner's example: four missing anchors read as one sentence, not four lines of RDF. */

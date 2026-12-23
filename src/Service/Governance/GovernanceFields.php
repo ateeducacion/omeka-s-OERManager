@@ -5,8 +5,9 @@ declare(strict_types=1);
 namespace OERManager\Service\Governance;
 
 /**
- * The five governance fields of RF-015, the curator's accessibility warning (ADR-0037)
- * and the rules for turning form input into values (ADR-0013 §5.5, ADR-0019 for the licence).
+ * The five governance fields of RF-015, the curator's accessibility warning (ADR-0037),
+ * the resource type (TASK-095) and the rules for turning form input into values
+ * (ADR-0013 §5.5, ADR-0019 for the licence).
  *
  * Pure on purpose: validation is what decides whether a write reaches the
  * catalogue, and nothing that touches the Omeka core can be tested on the host
@@ -20,6 +21,9 @@ final class GovernanceFields
     public const RIGHTS_HOLDER = 'dcterms:rightsHolder';
     public const SOURCE = 'dcterms:source';
     public const ACCESSIBILITY = 'schema:accessibilitySummary';
+
+    /** TASK-095: shown and edited in the drawer's «Recurso» tab. A REA may have several. */
+    public const RESOURCE_TYPE = 'lrmi:learningResourceType';
 
     /** ADR-0037 §5, in characters. */
     public const ACCESSIBILITY_MAX = 500;
@@ -37,6 +41,7 @@ final class GovernanceFields
         self::ACCESSIBILITY => [
             'multiple' => false, 'kind' => 'literal', 'max' => self::ACCESSIBILITY_MAX, 'private' => true,
         ],
+        self::RESOURCE_TYPE => ['multiple' => true, 'kind' => 'literal'],
     ];
 
     /** @return list<string> */

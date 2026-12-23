@@ -158,10 +158,14 @@ final class ReaWizardSchema
         return $options;
     }
 
-    /** Written by GovernanceService (RF-015), not in the item payload. */
+    /**
+     * Written by GovernanceService (RF-015), not in the item payload. The type
+     * is the exception (TASK-095): the REA template requires it, and Omeka
+     * refuses to create an item with the template and without the value.
+     */
     public static function isGovernance(string $term): bool
     {
-        return GovernanceFields::isGovernanceTerm($term);
+        return self::RESOURCE_TYPE_TERM !== $term && GovernanceFields::isGovernanceTerm($term);
     }
 
     private static function control(string $term, string $dataType): string

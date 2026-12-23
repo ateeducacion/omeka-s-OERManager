@@ -17,7 +17,8 @@ export const TERMS = {
     PUBLISHER: 'dcterms:publisher',
     RIGHTS_HOLDER: 'dcterms:rightsHolder',
     SOURCE: 'dcterms:source',
-    ACCESSIBILITY: 'schema:accessibilitySummary'
+    ACCESSIBILITY: 'schema:accessibilitySummary',
+    RESOURCE_TYPE: 'lrmi:learningResourceType'
 };
 
 /** GovernanceFields::ACCESSIBILITY_MAX (ADR-0037 §5), in characters. */
@@ -26,8 +27,8 @@ export const ACCESSIBILITY_MAX = 500;
 /**
  * form-state key -> term, plus the two things GovernanceFields::SPEC encodes
  * server-side: whether the field takes more than one value, and whether its
- * values are checked as an http(s) URI. `dcterms:creator` is the only
- * multi-valued field today.
+ * values are checked as an http(s) URI. `dcterms:creator` and the
+ * resource type take several.
  */
 const FIELD_SPEC = [
     { key: 'licence', term: TERMS.LICENCE, multiple: false, uri: true },
@@ -35,7 +36,8 @@ const FIELD_SPEC = [
     { key: 'publisher', term: TERMS.PUBLISHER, multiple: false, uri: false },
     { key: 'rightsHolder', term: TERMS.RIGHTS_HOLDER, multiple: false, uri: false },
     { key: 'source', term: TERMS.SOURCE, multiple: false, uri: true },
-    { key: 'accessibility', term: TERMS.ACCESSIBILITY, multiple: false, uri: false, max: ACCESSIBILITY_MAX }
+    { key: 'accessibility', term: TERMS.ACCESSIBILITY, multiple: false, uri: false, max: ACCESSIBILITY_MAX },
+    { key: 'resourceType', term: TERMS.RESOURCE_TYPE, multiple: true, uri: false }
 ];
 
 /** Read-view labels and empty-state text, kept in step with drawer-details.phtml (Task 9). */
@@ -45,7 +47,8 @@ const ROW_SPEC = [
     { term: TERMS.PUBLISHER, label: 'Editor', missingText: 'Sin editor' },
     { term: TERMS.RIGHTS_HOLDER, label: 'Titular de derechos', missingText: 'Sin titular de derechos' },
     { term: TERMS.SOURCE, label: 'Fuente', missingText: 'Sin fuente' },
-    { term: TERMS.ACCESSIBILITY, label: 'Aviso de accesibilidad', missingText: 'Sin aviso de accesibilidad' }
+    { term: TERMS.ACCESSIBILITY, label: 'Aviso de accesibilidad', missingText: 'Sin aviso de accesibilidad' },
+    { term: TERMS.RESOURCE_TYPE, label: 'Tipo de recurso', missingText: 'Sin tipo' }
 ];
 
 /**
@@ -140,7 +143,7 @@ function canonicalUri(uri) {
  * `array_key_exists`, not an empty check.
  *
  * `formState` keys: `licence`, `creator` (array), `publisher`,
- * `rightsHolder`, `source`, `accessibility`.
+ * `rightsHolder`, `source`, `accessibility`, `resourceType` (array).
  *
  * @param {object} formState
  * @returns {object} term -> list of raw strings, ready to send

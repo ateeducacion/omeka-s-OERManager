@@ -66,7 +66,7 @@ final class GovernanceServiceTest extends TestCase
             GovernanceFields::LICENCE, GovernanceFields::CREATOR, GovernanceFields::PUBLISHER,
             GovernanceFields::RIGHTS_HOLDER, GovernanceFields::SOURCE,
             'dcterms:contributor', 'dcterms:modified', 'dcterms:provenance', 'dcterms:replaces',
-            'dcterms:description', GovernanceFields::ACCESSIBILITY,
+            'dcterms:description', GovernanceFields::ACCESSIBILITY, GovernanceFields::RESOURCE_TYPE,
         ], true) + 1;
     }
 
@@ -78,7 +78,8 @@ final class GovernanceServiceTest extends TestCase
         ?int $publisherVocabId = null,
         array $publisherEntries = [],
         bool $publisherThrows = false,
-        ?WorkflowScope $scope = null
+        ?WorkflowScope $scope = null,
+        ?VocabEntries $typeVocab = null
     ): GovernanceService {
         $licenceVocab = new VocabEntries($licenceVocabId, function () use ($licenceEntries, $licenceThrows) {
             if ($licenceThrows) {
@@ -98,8 +99,37 @@ final class GovernanceServiceTest extends TestCase
             $licenceVocab,
             $publisherVocab,
             $this->settings,
-            $scope ?? new WorkflowScope()
+            $scope ?? new WorkflowScope(),
+            $typeVocab
         );
+    }
+
+    /** TASK-095: the curator sets the type the template requires, with the vocabulary's data type. */
+    public function testTheResourceTypeIsWrittenWithItsVocabularyAndRecorded(): void
+    {
+        $vocab = new VocabEntries(1, static fn (): array => [['value' => 'Documento'], ['value' => 'Vídeo']]);
+        $service = $this->makeService(typeVocab: $vocab);
+        $this->assertSame(
+            [['value' => 'Documento'], ['value' => 'Vídeo']],
+            $service->read($this->items[1])['options']['resourceType']
+        );
+
+        $result = $service->apply(1, [GovernanceFields::RESOURCE_TYPE => ['Documento', 'Vídeo']], 'Curator');
+
+        $this->assertTrue($result['updated'], 'a REA may have two types');
+        $written = $this->writes[0][GovernanceFields::RESOURCE_TYPE];
+        $this->assertSame(['Documento', 'Vídeo'], array_column($written, '@value'));
+        $this->assertSame(['customvocab:1', 'customvocab:1'], array_column($written, 'type'));
+        $this->assertArrayHasKey('dcterms:provenance', $this->writes[0], 'the change can be undone');
+    }
+
+    public function testWithoutATypeVocabularyTheTypeIsFreeTextAndSaysSo(): void
+    {
+        $service = $this->makeService();
+        $this->assertArrayHasKey(GovernanceFields::RESOURCE_TYPE, $service->read($this->items[1])['notices']);
+
+        $service->apply(1, [GovernanceFields::RESOURCE_TYPE => ['Ficha']], 'Curator');
+        $this->assertSame('literal', $this->writes[0][GovernanceFields::RESOURCE_TYPE][0]['type']);
     }
 
     // --- read() ---

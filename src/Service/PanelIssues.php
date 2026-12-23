@@ -40,6 +40,10 @@ final class PanelIssues
         if (in_array($field, IntegrityPolicy::ALIGNMENT_TERMS, true) || 'dcterms:relation' === $field) {
             return self::TAB_CURRICULUM;
         }
+        // TASK-095: written by GovernanceService, but read and edited in «Recurso».
+        if (GovernanceFields::RESOURCE_TYPE === $field) {
+            return self::TAB_RESOURCE;
+        }
         if (IntegrityPolicy::LICENSE_TERM === $field || GovernanceFields::isGovernanceTerm($field)) {
             return self::TAB_GOVERNANCE;
         }
