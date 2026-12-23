@@ -70,7 +70,7 @@ final class GovernanceFieldsTest extends TestCase
         $this->assertSame([
             GovernanceFields::LICENCE, GovernanceFields::CREATOR, GovernanceFields::PUBLISHER,
             GovernanceFields::RIGHTS_HOLDER, GovernanceFields::SOURCE,
-            GovernanceFields::ACCESSIBILITY,
+            GovernanceFields::ACCESSIBILITY, GovernanceFields::RESOURCE_TYPE,
         ], GovernanceFields::all());
     }
 

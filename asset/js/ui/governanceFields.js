@@ -135,6 +135,31 @@ export function buildVocabField(term, label, governance, vocabKey) {
     return { el: wrapper, initial: currentRaw };
 }
 
+/**
+ * TASK-095: the resource type. One control per stored type, so a REA with two
+ * keeps both when only one is corrected; with none, one empty control.
+ * `initial` is the list the field displays.
+ */
+export function buildResourceTypeField(governance) {
+    const term = TERMS.RESOURCE_TYPE;
+    const entries = (governance.values && governance.values[term]) || [];
+    const field = buildVocabField(term, 'Tipo de recurso', governance, 'resourceType');
+    const vocabOptions = (governance.options && governance.options.resourceType) || [];
+    const first = field.el.querySelector('.oer-governance-input');
+    const controls = [first];
+    entries.slice(1).forEach((entry) => {
+        const raw = firstEntryRaw([entry]);
+        const control = 'SELECT' === first.tagName
+            ? buildVocabSelect(vocabOptions, raw, entry)
+            : buildTextInput(raw);
+        control.classList.add('oer-governance-input');
+        controls[controls.length - 1].after(control);
+        controls.push(control);
+    });
+    controls.forEach((control) => control.setAttribute('aria-label', Omeka.jsTranslate('Tipo de recurso')));
+    return { el: field.el, initial: controls.map((control) => control.value) };
+}
+
 /** A plain single-valued text field: rights holder and source. */
 export function buildTextField(term, label, value) {
     const wrapper = document.createElement('div');

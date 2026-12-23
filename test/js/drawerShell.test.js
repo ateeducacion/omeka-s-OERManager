@@ -200,3 +200,11 @@ test('Recurso: información antes que medios, texto largo recortado y medios en 
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-media-list\s*\{[^}]*grid-template-columns/);
     assert.match(drawerCss, /#oer-detail-sidebar \.oer-history-entry\s*\{/);
 });
+
+// TASK-095: the warning about the type is in «Recurso», so its pencil is there too.
+test('el tipo de recurso se edita en la pestaña Recurso', () => {
+    const resource = partial.slice(partial.indexOf("$panelAttrs('resource')"), partial.indexOf("$panelAttrs('governance')"));
+    assert.match(resource, /oer-area-governance/);
+    assert.match(resource, /\$govPen\(GovernanceFields::RESOURCE_TYPE\)/);
+    assert.match(drawerJs, /querySelectorAll\('\.oer-area-governance'\)/, 'every editable section is mounted');
+});

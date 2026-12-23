@@ -57,7 +57,6 @@ class ItemPanelData
             'dcterms:description',
             IntegrityPolicy::LICENSE_TERM,
             'schema:isPartOf',
-            'lrmi:learningResourceType',
         ];
         $record = [];
         foreach ($fields as $term) {

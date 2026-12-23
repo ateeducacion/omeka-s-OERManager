@@ -8,6 +8,7 @@ import {
     buildTextField,
     buildAccessibilityField,
     buildAuthorsField,
+    buildResourceTypeField,
     rightsHolderInitial,
     addAuthorRow
 } from './governanceFields.js';
@@ -134,6 +135,12 @@ function buildForm(governance, onlyTerm) {
         initial.accessibility = accessibility.initial;
     }
 
+    if (!onlyTerm || TERMS.RESOURCE_TYPE === onlyTerm) {
+        const resourceType = buildResourceTypeField(governance);
+        formEl.appendChild(resourceType.el);
+        initial.resourceType = resourceType.initial;
+    }
+
     const formError = document.createElement('p');
     formError.className = 'oer-governance-form-error';
     formError.hidden = true;
@@ -188,6 +195,14 @@ function collectFormState(formEl, initial) {
         }
     }
 
+    const typeField = formEl.querySelector(`.oer-governance-field[data-term="${TERMS.RESOURCE_TYPE}"]`);
+    if (typeField) {
+        const current = Array.from(typeField.querySelectorAll('.oer-governance-input')).map((input) => input.value);
+        if (JSON.stringify(current) !== JSON.stringify(initial.resourceType)) {
+            state.resourceType = current;
+        }
+    }
+
     return state;
 }
 
@@ -203,7 +218,7 @@ function buildPairs(itemId, payload, csrf) {
     const pairs = [{ name: 'id', value: itemId }];
     Object.keys(payload).forEach((term) => {
         const values = payload[term];
-        const multiple = TERMS.CREATOR === term;
+        const multiple = [TERMS.CREATOR, TERMS.RESOURCE_TYPE].includes(term);
         if (!values.length) {
             pairs.push({ name: multiple ? `governance[${term}][]` : `governance[${term}]`, value: '' });
             return;
@@ -282,8 +297,10 @@ function renderReadRows(section, governanceAnswer) {
         return;
     }
     const editable = !!section.dataset.governance;
+    // TASK-095: two tabs have an editable section; each repaints only its own rows.
+    const own = new Set(Array.from(dl.querySelectorAll('.oer-gov-row')).map((row) => row.dataset.term));
     dl.textContent = '';
-    rows(governanceAnswer).forEach((row) => {
+    rows(governanceAnswer).filter((row) => own.has(row.term)).forEach((row) => {
         const wrap = document.createElement('div');
         wrap.className = 'oer-gov-row';
         wrap.dataset.term = row.term;

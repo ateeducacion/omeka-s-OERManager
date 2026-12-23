@@ -126,7 +126,7 @@ test('rows lists the five governance fields in GovernanceFields order, with thei
         'dcterms:creator',
         'dcterms:publisher',
         'dcterms:rightsHolder',
-        'dcterms:source', 'schema:accessibilitySummary'
+        'dcterms:source', 'schema:accessibilitySummary', 'lrmi:learningResourceType'
     ]);
     assert.equal(result[0].text, 'https://x/by/4.0/');
     assert.equal(result[0].missing, false);
@@ -168,7 +168,7 @@ test('rows treats a uri key that is explicitly null as unset, like PHP isset(), 
 
 test('rows tolerates a governance payload with no values at all', () => {
     const result = rows({});
-    assert.equal(result.length, 6);
+    assert.equal(result.length, 7);
     assert.equal(result[5].label, 'Aviso de accesibilidad');
     assert.ok(result.every((row) => row.missing === true));
 });
@@ -203,4 +203,14 @@ test('the accessibility warning is one text of at most 500 characters', () => {
     assert.deepEqual(buildPayload({ accessibility: ' Sin subtítulos ' }), { [term]: ['Sin subtítulos'] });
     assert.deepEqual(validate({ accessibility: 'ñ'.repeat(500) }), {});
     assert.deepEqual(validate({ accessibility: 'ñ'.repeat(501) }), { [term]: 'too-long' });
+});
+
+// TASK-095: the resource type is edited like the governance fields, and a REA may have two.
+test('el tipo de recurso admite varios valores y tiene su fila', () => {
+    const state = { resourceType: ['Documento', ' ', 'Vídeo'] };
+    assert.deepEqual(validate(state), {});
+    assert.deepEqual(buildPayload(state), { 'lrmi:learningResourceType': ['Documento', 'Vídeo'] });
+    const row = rows({}).find(({ term }) => 'lrmi:learningResourceType' === term);
+    assert.equal(row.label, 'Tipo de recurso');
+    assert.equal(row.missingText, 'Sin tipo');
 });

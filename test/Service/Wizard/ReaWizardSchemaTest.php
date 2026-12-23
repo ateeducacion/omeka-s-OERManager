@@ -106,6 +106,8 @@ final class ReaWizardSchemaTest extends TestCase
         $this->assertSame(['dcterms:title', 'dcterms:license'], ReaWizardSchema::requiredDataTerms($schema));
         $this->assertTrue(ReaWizardSchema::isGovernance('dcterms:license'));
         $this->assertFalse(ReaWizardSchema::isGovernance('dcterms:title'));
+        // TASK-095: the template requires the type, so the item is created with it.
+        $this->assertFalse(ReaWizardSchema::isGovernance('lrmi:learningResourceType'));
     }
 
     public function testVocabularyOptionsForTermsUrisAndItems(): void

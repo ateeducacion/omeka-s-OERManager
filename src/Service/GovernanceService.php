@@ -28,7 +28,8 @@ class GovernanceService
         private VocabEntries $licenceVocab,
         private VocabEntries $publisherVocab,
         private Settings $settings,
-        private WorkflowScope $scope
+        private WorkflowScope $scope,
+        private ?VocabEntries $typeVocab = null
     ) {
     }
 
@@ -63,6 +64,7 @@ class GovernanceService
             'options' => [
                 'licence' => $this->licenceVocab->entries(),
                 'publisher' => $this->publisherVocab->entries(),
+                'resourceType' => $this->typeVocab?->entries() ?? [],
             ],
             'notices' => $this->notices(),
             'defaultRightsHolder' => (string) $this->settings->get(GovernanceSettings::DEFAULT_RIGHTS_HOLDER, ''),
@@ -252,7 +254,7 @@ class GovernanceService
     }
 
     /**
-     * Upgrades a licence or publisher value to its configured vocabulary's data
+     * Upgrades a licence, publisher or resource type value to its configured vocabulary's data
      * type when the submitted value matches one of its entries. Every other
      * term, and any value that does not match, passes through unchanged
      * (rule 2 of the brief).
@@ -281,9 +283,12 @@ class GovernanceService
      */
     private function withVocabularyType(string $term, array $submitted): array
     {
-        $vocab = GovernanceFields::LICENCE === $term
-            ? $this->licenceVocab
-            : (GovernanceFields::PUBLISHER === $term ? $this->publisherVocab : null);
+        $vocab = match ($term) {
+            GovernanceFields::LICENCE => $this->licenceVocab,
+            GovernanceFields::PUBLISHER => $this->publisherVocab,
+            GovernanceFields::RESOURCE_TYPE => $this->typeVocab,
+            default => null,
+        };
         if (null === $vocab) {
             return $submitted;
         }
@@ -393,6 +398,10 @@ class GovernanceService
         if (null === $this->publisherVocab->dataType()) {
             $notices[GovernanceFields::PUBLISHER] =
                 'Vocabulario de editores no configurado: el editor se guarda como texto libre.'; // @translate
+        }
+        if (null === $this->typeVocab?->dataType()) {
+            $notices[GovernanceFields::RESOURCE_TYPE] =
+                'Vocabulario de tipos no configurado: el tipo se guarda como texto libre.'; // @translate
         }
         return $notices;
     }

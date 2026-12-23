@@ -309,12 +309,10 @@ export function initDrawerDetails(config) {
         // `.oer-area-governance` is absent entirely when `drawer-details`
         // could not read the item (same branch the anchor slot check below
         // guards against) — no event, nothing for `governance.js` to mount.
-        const governanceSection = content.querySelector('.oer-area-governance');
-        if (governanceSection) {
-            document.dispatchEvent(new CustomEvent(GOVERNANCE_SLOT, {
-                detail: { itemId, section: governanceSection }
-            }));
-        }
+        // One in «Gobernanza» and one in «Recurso» (TASK-095).
+        content.querySelectorAll('.oer-area-governance').forEach((section) => {
+            document.dispatchEvent(new CustomEvent(GOVERNANCE_SLOT, { detail: { itemId, section } }));
+        });
 
         // Huecos que deja el partial. Si `drawer-details` no pudo leer el REA,
         // el hueco llega sin `data-recatalog` y se lee como «cerrado».

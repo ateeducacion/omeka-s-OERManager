@@ -295,29 +295,11 @@ return [
             // como «no hay vocabulario con el que juzgar pertenencia», no como «vacío».
             'OERManager\Service\Governance\VocabEntries\Licence' => function ($container) {
                 $settings = $container->get('Omeka\Settings');
-                $api = $container->get('Omeka\ApiManager');
                 return new Service\Governance\VocabEntries(
                     Service\GovernanceSettings::parseId(
                         $settings->get(Service\GovernanceSettings::LICENCE_VOCAB_ID)
                     ),
-                    static function (int $id) use ($api): array {
-                        $vocab = $api->read('custom_vocabs', $id)->getContent();
-                        $entries = [];
-                        if ('uri' === $vocab->type()) {
-                            foreach (($vocab->listUriLabels() ?? []) as $uri => $label) {
-                                $entry = ['uri' => (string) $uri];
-                                if (null !== $label && '' !== (string) $label) {
-                                    $entry['label'] = (string) $label;
-                                }
-                                $entries[] = $entry;
-                            }
-                            return $entries;
-                        }
-                        foreach (($vocab->listTerms() ?? []) as $term) {
-                            $entries[] = ['value' => (string) $term];
-                        }
-                        return $entries;
-                    }
+                    new Service\Governance\CustomVocabEntries($container->get('Omeka\ApiManager'))
                 );
             },
             // TASK-039: the reasons to reject and to discard, each from its own
@@ -340,29 +322,20 @@ return [
             // por id desde el setting, igual que el resto de vocabularios blandos.
             'OERManager\Service\Governance\VocabEntries\Publisher' => function ($container) {
                 $settings = $container->get('Omeka\Settings');
-                $api = $container->get('Omeka\ApiManager');
                 return new Service\Governance\VocabEntries(
                     Service\GovernanceSettings::parseId(
                         $settings->get(Service\GovernanceSettings::PUBLISHER_VOCAB_ID)
                     ),
-                    static function (int $id) use ($api): array {
-                        $vocab = $api->read('custom_vocabs', $id)->getContent();
-                        $entries = [];
-                        if ('uri' === $vocab->type()) {
-                            foreach (($vocab->listUriLabels() ?? []) as $uri => $label) {
-                                $entry = ['uri' => (string) $uri];
-                                if (null !== $label && '' !== (string) $label) {
-                                    $entry['label'] = (string) $label;
-                                }
-                                $entries[] = $entry;
-                            }
-                            return $entries;
-                        }
-                        foreach (($vocab->listTerms() ?? []) as $term) {
-                            $entries[] = ['value' => (string) $term];
-                        }
-                        return $entries;
-                    }
+                    new Service\Governance\CustomVocabEntries($container->get('Omeka\ApiManager'))
+                );
+            },
+            // TASK-095: the types the curator chooses from in the drawer.
+            'OERManager\Service\Governance\VocabEntries\ResourceType' => function ($container) {
+                return new Service\Governance\VocabEntries(
+                    Service\GovernanceSettings::parseId(
+                        $container->get('Omeka\Settings')->get(Service\GovernanceSettings::RESOURCE_TYPE_VOCAB_ID)
+                    ),
+                    new Service\Governance\CustomVocabEntries($container->get('Omeka\ApiManager'))
                 );
             },
             // Currículo con el modelo cur: (TASK-064, ADR-0022): conjunto del
@@ -460,7 +433,8 @@ return [
                     $container->get('OERManager\Service\Governance\VocabEntries\Licence'),
                     $container->get('OERManager\Service\Governance\VocabEntries\Publisher'),
                     $container->get('Omeka\Settings'),
-                    $container->get(Service\Workflow\WorkflowScope::class)
+                    $container->get(Service\Workflow\WorkflowScope::class),
+                    $container->get('OERManager\Service\Governance\VocabEntries\ResourceType')
                 );
             },
             // TASK-072: what oer:import-lot asks the catalogue (read only) and fetches from the network.
@@ -1047,6 +1021,9 @@ return [
         // ADR-0037: the accessibility warning.
         'Aviso de accesibilidad', // @translate
         'Sin aviso de accesibilidad', // @translate
+        // TASK-095: the resource type, edited in the drawer.
+        'Tipo de recurso', // @translate
+        'Sin tipo', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
         'Qué falla y dónde. Lo leen los curadores y quien propone el recurso, no el sitio público. No impide publicar.', // @translate
         'El texto no puede pasar de 500 caracteres.', // @translate
