@@ -391,4 +391,194 @@ final class Check
             JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR
         ) . "\n";
     }
+
+    public const QUERIES = [
+        'database_size' => 'SELECT SUM(data_length + index_length) FROM information_schema.TABLES'
+            . ' WHERE table_schema = DATABASE()',
+        'extensions' => "SELECT value FROM setting WHERE id = 'extension_whitelist'",
+        'items' => 'SELECT COUNT(*) FROM item',
+        'job_last' => "SELECT MAX(ended) FROM job WHERE status = 'completed'",
+        'jobs_recent' => 'SELECT status, COUNT(*) FROM job WHERE started >= NOW() - INTERVAL 30 DAY'
+            . ' GROUP BY status ORDER BY status',
+        'media' => 'SELECT COUNT(*) FROM media',
+        'modules' => 'SELECT id, is_active, version FROM module ORDER BY id',
+        'originals_size' => 'SELECT SUM(size), COUNT(*) - COUNT(size) FROM media WHERE has_original = 1',
+        'server_version' => 'SELECT VERSION()',
+        'sites' => 'SELECT COUNT(*) FROM site',
+        'users_by_role' => 'SELECT role, COUNT(*) FROM `user` GROUP BY role ORDER BY role',
+        'vocabularies' => 'SELECT prefix, namespace_uri FROM vocabulary ORDER BY prefix',
+    ];
+
+    private const USAGE = "Uso: php check.php /ruta/de/omeka-s [--json informe.json]\n"
+        . "Solo lee. Salida: 0 sin bloqueos, 1 con algún bloqueo, 2 si no se pudo comprobar todo.\n";
+
+    /** @param array<int, string> $arguments sin el nombre del programa */
+    public static function main(array $arguments): int
+    {
+        $root = $arguments[0] ?? '';
+        $json = $arguments[2] ?? null;
+        $valid = 1 === count($arguments) || (3 === count($arguments) && '--json' === $arguments[1]);
+        if (!$valid || '' === $root || '-' === $root[0]) {
+            fwrite(STDERR, self::USAGE);
+
+            return 2;
+        }
+        $root = rtrim($root, '/');
+        if (!is_file("{$root}/application/Module.php") || !is_readable("{$root}/config/database.ini")) {
+            fwrite(STDERR, "ERROR: no es una instalación de Omeka S, o no se puede leer config/database.ini.\n");
+
+            return 2;
+        }
+        if (null !== $json && file_exists($json)) {
+            fwrite(STDERR, "ERROR: el fichero del informe ya existe; no se sobrescribe.\n");
+
+            return 2;
+        }
+
+        try {
+            $checks = self::evaluate(self::gather($root));
+            fwrite(STDOUT, self::report($checks));
+        } catch (\Throwable $error) {
+            // Sin el mensaje: el del controlador de la base de datos puede llevar usuario y dirección.
+            fwrite(STDERR, 'ERROR inesperado: ' . get_class($error) . ', línea ' . $error->getLine() . "\n");
+
+            return 2;
+        }
+        if (null !== $json) {
+            $file = @fopen($json, 'x');
+            if (false === $file || false === fwrite($file, self::json($checks))) {
+                fwrite(STDERR, "ERROR: no se pudo escribir el fichero del informe.\n");
+
+                return 2;
+            }
+            fclose($file);
+        }
+
+        return self::exitCode($checks);
+    }
+
+    /** @return array<string, mixed> */
+    private static function gather(string $root): array
+    {
+        $extensions = [];
+        foreach (['mbstring', 'openssl', 'pdo_mysql', 'zip', 'zlib'] as $name) {
+            $extensions[$name] = extension_loaded($name);
+        }
+        $local = "{$root}/config/local.config.php";
+        $config = is_readable($local) ? (string) file_get_contents($local) : '';
+        $store = self::configValue($config, 'Omeka\File\Store');
+        $path = self::configValue($config, 'base_path') ?? "{$root}/files";
+        preg_match("/const VERSION = '([^']+)'/", (string) file_get_contents("{$root}/application/Module.php"), $found);
+        $free = @disk_free_space($root);
+        $freeFiles = false === $path ? false : @disk_free_space($path);
+
+        return [
+            'php' => [
+                'version' => PHP_VERSION,
+                'extensions' => $extensions,
+                'translit' => function_exists('iconv') && 'a' === @iconv('CP1252', 'UTF-8//TRANSLIT//IGNORE', 'a'),
+                'memory_limit' => (string) ini_get('memory_limit'),
+                'can_execute' => function_exists('exec') || function_exists('proc_open'),
+            ],
+            'user' => function_exists('posix_geteuid')
+                ? (posix_getpwuid(posix_geteuid())['name'] ?? (string) posix_geteuid())
+                : 'desconocido',
+            'omeka_version' => $found[1] ?? null,
+            'files' => [
+                'local' => (null === $store || 'Omeka\File\Store\Local' === $store)
+                    && (is_readable($local) || !file_exists($local)),
+                'exists' => false === $path ? null : is_dir("{$path}/original"),
+                'writable' => false !== $path && is_writable($path),
+            ],
+            'modules_writable' => is_writable("{$root}/modules"),
+            'free' => [
+                'omeka' => false === $free ? null : (int) $free,
+                'files' => false === $freeFiles ? null : (int) $freeFiles,
+            ],
+            'cli' => self::cliVersion(),
+            'disk_modules' => self::diskModules("{$root}/modules"),
+            'db' => self::database("{$root}/config/database.ini"),
+        ];
+    }
+
+    /** @return array<string, string> carpeta => versión ('' si no se puede leer) */
+    private static function diskModules(string $directory): array
+    {
+        $modules = [];
+        foreach (glob("{$directory}/*/config/module.ini") ?: [] as $file) {
+            $ini = @parse_ini_file($file, true);
+            $modules[basename(dirname($file, 2))] = (string) ($ini['info']['version'] ?? $ini['version'] ?? '');
+        }
+
+        return $modules;
+    }
+
+    private static function cliVersion(): ?string
+    {
+        foreach (explode(PATH_SEPARATOR, (string) getenv('PATH')) as $directory) {
+            $file = "{$directory}/omeka-s-cli";
+            if ('' === $directory || !is_file($file) || !is_executable($file)) {
+                continue;
+            }
+            $output = function_exists('exec')
+                ? (string) exec(escapeshellarg($file) . ' --version --offline --skip-extensions 2>/dev/null')
+                : '';
+
+            return preg_match('/^\d+\.\d+\.\d+\S*$/', $output) ? $output : 'instalado; versión desconocida';
+        }
+
+        return null;
+    }
+
+    /** @return array<string, mixed> nunca incluye los datos de conexión */
+    private static function database(string $file): array
+    {
+        $ini = @parse_ini_file($file) ?: [];
+        $host = (string) ($ini['host'] ?? '');
+        $socket = (string) ($ini['unix_socket'] ?? '');
+        $facts = [
+            'connected' => false,
+            'error' => '',
+            'remote' => '' === $socket && !in_array($host, ['', 'localhost', '127.0.0.1', '::1'], true),
+            'rows' => [],
+        ];
+        if ('pdo_mysql' !== ($ini['driver'] ?? 'pdo_mysql')) {
+            return ['error' => 'no es MySQL ni MariaDB'] + $facts;
+        }
+
+        $dsn = 'mysql:charset=utf8mb4;dbname=' . ($ini['dbname'] ?? '');
+        if ('' !== $socket) {
+            $dsn .= ";unix_socket={$socket}";
+        } else {
+            $dsn .= ";host={$host}" . (empty($ini['port']) ? '' : ";port={$ini['port']}");
+        }
+        try {
+            // La arroba calla los avisos de PHP, que pueden llevar la dirección.
+            $pdo = @new \PDO($dsn, (string) ($ini['user'] ?? ''), (string) ($ini['password'] ?? ''), [
+                \PDO::ATTR_ERRMODE => \PDO::ERRMODE_EXCEPTION,
+                \PDO::ATTR_TIMEOUT => 5,
+            ]);
+            $pdo->exec('START TRANSACTION READ ONLY');
+        } catch (\Throwable $error) {
+            return ['error' => (string) $error->getCode()] + $facts;
+        }
+
+        $facts['connected'] = true;
+        foreach (self::QUERIES as $name => $sql) {
+            try {
+                $facts['rows'][$name] = $pdo->query($sql)->fetchAll(\PDO::FETCH_NUM);
+            } catch (\Throwable $error) {
+                $facts['rows'][$name] = null;
+            }
+        }
+
+        return $facts;
+    }
+}
+
+// Un solo fichero para entregar: la clase y su arranque van juntos. Los tests lo
+// cargan sin ejecutarlo.
+// phpcs:disable PSR1.Files.SideEffects
+if (realpath((string) ($_SERVER['argv'][0] ?? '')) === __FILE__) {
+    exit(Check::main(array_slice($_SERVER['argv'], 1)));
 }

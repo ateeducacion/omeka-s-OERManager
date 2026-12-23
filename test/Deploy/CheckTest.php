@@ -199,4 +199,72 @@ final class CheckTest extends TestCase
         self::assertSame($json, Check::json(Check::evaluate($facts)));
         self::assertSame('oermanager-check/1', json_decode($json, true)['format']);
     }
+
+    public function testEveryQueryOnlyReads(): void
+    {
+        foreach (Check::QUERIES as $sql) {
+            self::assertMatchesRegularExpression('/^SELECT [^;]+$/', $sql);
+            self::assertDoesNotMatchRegularExpression('/\b(INTO|UPDATE|email|name|password_hash)\b/i', $sql);
+        }
+    }
+
+    /** An Omeka S tree whose database cannot be reached. */
+    private static function omeka(): string
+    {
+        $root = sys_get_temp_dir() . '/oer-check-' . bin2hex(random_bytes(6));
+        foreach (['application', 'config', 'files/original', 'modules/Broken/config'] as $directory) {
+            mkdir("{$root}/{$directory}", 0777, true);
+        }
+        file_put_contents("{$root}/application/Module.php", "<?php class Module { const VERSION = '4.2.0'; }");
+        file_put_contents("{$root}/modules/Broken/config/module.ini", '[info');
+        file_put_contents(
+            "{$root}/config/database.ini",
+            "user = \"usuario-secreto\"\npassword = \"clave;secreta\"\ndbname = \"base-secreta\"\n"
+                . "host = \"servidor-secreto.invalid\"\n"
+        );
+
+        return $root;
+    }
+
+    /** @return array{0: int, 1: string} exit code, and both outputs together */
+    private static function execute(string ...$arguments): array
+    {
+        $command = [PHP_BINARY, '-d', 'display_errors=1', __DIR__ . '/../../tools/deploy/check.php', ...$arguments];
+        exec(implode(' ', array_map('escapeshellarg', $command)) . ' 2>&1', $output, $code);
+
+        return [$code, implode("\n", $output)];
+    }
+
+    public function testWithoutConnectionItReportsTheRestAndLeaksNothing(): void
+    {
+        $root = self::omeka();
+        [$code, $output] = self::execute($root, '--json', "{$root}/informe.json");
+        $json = (string) file_get_contents("{$root}/informe.json");
+
+        self::assertSame(2, $code, $output);
+        self::assertStringContainsString('no se pudo conectar', $output);
+        self::assertStringContainsString('4.2.0', $output);
+        self::assertSame(Check::UNKNOWN, json_decode($json, true)['checks']['base_datos.conexion']['level']);
+        self::assertStringNotContainsStringIgnoringCase('secret', $output . $json);
+        self::assertStringNotContainsString('Warning', $output);
+    }
+
+    public function testItNeverOverwritesAReport(): void
+    {
+        $root = self::omeka();
+        file_put_contents("{$root}/informe.json", 'anterior');
+        [$code] = self::execute($root, '--json', "{$root}/informe.json");
+
+        self::assertSame(2, $code);
+        self::assertSame('anterior', file_get_contents("{$root}/informe.json"));
+    }
+
+    public function testItRefusesWrongArguments(): void
+    {
+        foreach ([[], ['--help'], [sys_get_temp_dir()], [self::omeka(), '--json']] as $arguments) {
+            [$code, $output] = self::execute(...$arguments);
+            self::assertSame(2, $code);
+            self::assertMatchesRegularExpression('/^(Uso|ERROR)/', $output);
+        }
+    }
 }
