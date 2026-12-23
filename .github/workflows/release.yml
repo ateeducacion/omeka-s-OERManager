@@ -52,6 +52,9 @@ jobs:
       - name: Create package using the Makefile
         run: make package VERSION=${RELEASE_TAG}
 
+      - name: Check the package before publishing it
+        run: tools/check-package.sh "OERManager-${RELEASE_TAG}.zip" "${RELEASE_TAG}"
+
       - name: Create Release and Upload ZIP
         uses: softprops/action-gh-release@v3
         with:

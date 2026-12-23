@@ -73,6 +73,13 @@ jobs:
       - name: Run unit tests
         run: make test
 
+      # TASK-073: the release ZIP is built and checked on every PR, not first on the tag.
+      - name: Build and check the release package
+        run: |
+          composer install --no-interaction --prefer-dist --no-dev
+          make package VERSION=0.0.1
+          tools/check-package.sh OERManager-0.0.1.zip 0.0.1
+
   lint_and_test_matrix:
     needs: changes
     # Keep the required check available; detector failures must still run CI.
