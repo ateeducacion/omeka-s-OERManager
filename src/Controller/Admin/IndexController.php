@@ -341,20 +341,9 @@ class IndexController extends AbstractActionController
             $response = $this->api()->search('items', $params);
             $items = $response->getContent();
             $total = (int) $response->getTotalResults();
-            // ADR-0026 §8: a proposal in the queue is not editable by its proposer, who withdraws it.
-            $actor = Actor::fromRole((string) $identity->getRole(), (int) $identity->getId());
             foreach ($items as $item) {
-                $status = $this->workflowService->statusOf($item);
-                $state = new ReaState(
-                    (int) $item->id(),
-                    $item->resourceClass()?->term(),
-                    array_keys($item->sites()),
-                    $status,
-                    (bool) $item->isPublic(),
-                    $item->owner()?->id()
-                );
-                $canEdit[(int) $item->id()] = null === ReaWritePolicy::denial(ReaWritePolicy::EDIT, $state, $actor);
-                $canWithdraw[(int) $item->id()] = WorkflowStatus::canWithdraw($status);
+                $id = (int) $item->id();
+                ['mayEdit' => $canEdit[$id], 'mayWithdraw' => $canWithdraw[$id]] = $this->proposalRights($item);
             }
         }
         $this->paginator($total);
@@ -367,6 +356,110 @@ class IndexController extends AbstractActionController
         $view->setVariable('total', $total);
         $view->setVariable('recatalogCsrf', $this->csrfValidator()->getHash());
         return $view;
+    }
+
+    /**
+     * What the owner may do with a row of «Mis propuestas». ADR-0026 §8: a
+     * proposal in the queue is not editable by its proposer, who withdraws it.
+     *
+     * @return array{mayEdit:bool, mayWithdraw:bool}
+     */
+    private function proposalRights(ItemRepresentation $item): array
+    {
+        $identity = $this->identity();
+        $status = $this->workflowService->statusOf($item);
+        $state = new ReaState(
+            (int) $item->id(),
+            $item->resourceClass()?->term(),
+            array_keys($item->sites()),
+            $status,
+            (bool) $item->isPublic(),
+            $item->owner()?->id()
+        );
+        $actor = Actor::fromRole((string) $identity->getRole(), (int) $identity->getId());
+        return [
+            'mayEdit' => null === ReaWritePolicy::denial(ReaWritePolicy::EDIT, $state, $actor),
+            'mayWithdraw' => WorkflowStatus::canWithdraw($status),
+        ];
+    }
+
+    /**
+     * One row of the master view (TASK-094), asked for when the drawer leaves a
+     * REA that was changed in it. The page's own filters come in the query, so
+     * the row says whether the REA still matches them. Read only: no CSRF.
+     */
+    public function rowAction()
+    {
+        $item = $this->panelItem();
+        if (null === $item) {
+            return $this->rowNotFound();
+        }
+        return $this->rowView('oer-manager/admin/index/row', [
+            'item' => $item,
+            'integrityStatus' => $this->integrityChecker->check($item, false)->getStatus(),
+            'matchesFilter' => $this->matchesFilter(
+                $item,
+                MasterViewQuery::normalizeQuery($this->params()->fromQuery())
+            ),
+        ]);
+    }
+
+    /** One row of «Mis propuestas» (TASK-094): the user's own REA only. */
+    public function myProposalsRowAction()
+    {
+        $item = $this->panelItem();
+        if (null === $item || !$this->isOwner($item)) {
+            return $this->rowNotFound();
+        }
+        return $this->rowView('oer-manager/admin/index/my-proposals-row', [
+            'item' => $item,
+            'recatalogCsrf' => $this->csrfValidator()->getHash(),
+        ] + $this->proposalRights($item));
+    }
+
+    private function rowView(string $template, array $variables): ViewModel
+    {
+        $view = new ViewModel($variables);
+        $view->setTerminal(true);
+        $view->setTemplate($template);
+        return $view;
+    }
+
+    /** An error status, so that the page keeps the row it has and says it may be out of date. */
+    private function rowNotFound()
+    {
+        $response = $this->getResponse();
+        $response->setStatusCode(404);
+        return $response;
+    }
+
+    /**
+     * The REA would still be listed by the master view with these filters: the
+     * same search as indexAction(), narrowed to one id.
+     *
+     * @param array<string,mixed> $query normalized
+     */
+    private function matchesFilter(ItemRepresentation $item, array $query): bool
+    {
+        $id = (int) $item->id();
+        // Where the REA falls in the list is not whether it belongs to it.
+        unset($query['page'], $query['sort_by'], $query['sort_order']);
+        $constrainedIds = $this->idConstraintResolver->resolve($query);
+        if (null !== $constrainedIds && !in_array($id, $constrainedIds, true)) {
+            return false;
+        }
+        $params = $this->masterViewQuery->buildSearchParams($query);
+        $params['id'] = [$id];
+        if ([] === $this->api()->search('items', $params)->getContent()) {
+            return false;
+        }
+        $predicate = ComputedPredicates::predicate(
+            ComputedPredicates::activeKeys($query),
+            [$id => $item],
+            $query,
+            $this->integrityChecker
+        );
+        return $predicate($id);
     }
 
     /**

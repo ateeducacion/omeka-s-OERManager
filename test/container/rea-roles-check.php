@@ -30,6 +30,7 @@ if (PHP_SAPI !== 'cli') {
 
 chdir('/var/www/html');
 require 'bootstrap.php';
+require_once __DIR__ . '/local-media.php';
 
 use OERManager\Service\IntegrityChecker;
 use OERManager\Service\MasterViewQuery;
@@ -263,7 +264,8 @@ try {
         $data['dcterms:title'][0]['property_id'] = $titleProperty;
         return $data;
     };
-    $r1 = $make($fix($copy('R1 flujo completo', false, $reaSiteId)));
+    // ADR-0028: R1 is published below, so it needs a downloadable file.
+    $r1 = $make($fix($copy('R1 flujo completo', false, $reaSiteId)) + ['o:media' => [localImageMedia($services, $adminId)]]);
     $r2 = $make($fix($copy('R2 descartar y reabrir', false, $reaSiteId, false)));
     $r3 = $make($fix($copy('R3 público fuera del flujo', true, $reaSiteId, false)));
     $r4 = $make($fix($copy('R4 sin sitio REA', false, null, false)));
@@ -297,6 +299,8 @@ try {
         '/admin/oer-manager/config' => [],
         // TASK-035: the proposer opens the panel of their own REA (R1 is theirs).
         '/admin/oer-manager/drawer-details?id=' . $r1 => ['rea_curador', 'rea_proponente'],
+        // TASK-094: one row of each page; that of «Mis propuestas», for its owner.
+        '/admin/oer-manager/row?id=' . $r1 => ['rea_curador'],
     ];
     foreach ($routes as $path => $allowed) {
         foreach ($roles as $role) {
@@ -305,6 +309,10 @@ try {
             check(sprintf('%-15s GET %s → %d', $role, $path, $expected), $expected === $status, "got $status");
         }
     }
+    check('the proposer gets the row of their own REA',
+        200 === $browsers['rea_proponente']->status('/admin/oer-manager/my-proposals-row?id=' . $r1));
+    check('the curator gets no «Mis propuestas» row of a REA of another owner (404)',
+        404 === $browsers['rea_curador']->status('/admin/oer-manager/my-proposals-row?id=' . $r1));
     // Navigation: OER Manager for the curator, Mis propuestas for the proposer.
     [, $curatorHome] = $c->request('GET', '/admin');
     [, $proposerHome] = $p->request('GET', '/admin');

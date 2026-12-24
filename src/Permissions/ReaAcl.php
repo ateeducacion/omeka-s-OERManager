@@ -66,6 +66,8 @@ final class ReaAcl
                 'withdraw-proposal',
                 // ADR-0023 §1: their own REA, without the master view.
                 'my-proposals',
+                // TASK-094: one row of that page, after a change in the panel.
+                'my-proposals-row',
                 // TASK-035 §3 (owner decision 2026-11-18): the detail panel,
                 // opened from «Mis propuestas», and the re-cataloguer. Which
                 // REA and in which state is RecatalogRule's call (their own,
@@ -86,6 +88,8 @@ final class ReaAcl
             self::CURATOR => [
                 // Master view and its reads.
                 'index',
+                // TASK-094: one row of it, after a change in the panel.
+                'row',
                 'search',
                 'search-terms',
                 // TASK-064 slice 4: knowledge/criteria tree, read only.
@@ -119,6 +123,7 @@ final class ReaAcl
                 'withdraw-proposal',
                 // TASK-077: curators also add REA with the wizard, from «Mis propuestas».
                 'my-proposals',
+                'my-proposals-row',
             ],
         ],
         StatsController::class => [

@@ -8,6 +8,7 @@
  * resto de casos (IndexController::rejectProposalAction/publishProposalAction).
  */
 import { reopenDrawer } from './drawer.js';
+import { announceChange } from './rowRefresh.js';
 import { collectAlignmentPairs } from './recatalog.js';
 import { nextOpen } from '../core/workflowReason.js';
 import { actionOf } from '../core/queueNav.js';
@@ -138,15 +139,16 @@ export function initWorkflowDrawer() {
         const idField = form.querySelector('[name="id"]');
         const itemId = idField ? idField.value : null;
         const body = new URLSearchParams(new FormData(form));
+        let sendsAlignment = false;
         // «Confirmar y publicar» (ADR-0023 §3): the re-cataloguing still open
         // in the panel travels with the publication; the server writes it
         // first and publishes nothing if that write fails.
         if (form.classList.contains('oer-drawer-publish-form')) {
             const $editor = $(form).closest('.sidebar-content, .sidebar, body').find('.oer-recatalog').first();
             if ($editor.length) {
-                collectAlignmentPairs($editor)
-                    .filter((pair) => 'id' !== pair.name)
-                    .forEach((pair) => body.append(pair.name, pair.value));
+                const pairs = collectAlignmentPairs($editor).filter((pair) => 'id' !== pair.name);
+                pairs.forEach((pair) => body.append(pair.name, pair.value));
+                sendsAlignment = pairs.length > 0;
             }
         }
 
@@ -157,6 +159,11 @@ export function initWorkflowDrawer() {
         })
             .then((response) => response.json())
             .then((result) => {
+                // A refused publication may already have written the
+                // re-cataloguing sent with it, so the row is asked for too.
+                if (result.updated || sendsAlignment) {
+                    announceChange(itemId);
+                }
                 if (!result.updated) {
                     showError(form, messageFor(result));
                     return;

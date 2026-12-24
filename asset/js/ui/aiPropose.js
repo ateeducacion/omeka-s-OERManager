@@ -7,6 +7,7 @@ import { addChip, chipIdsByTerm } from './termPicker.js';
 import { proposeIntoEditor } from './alignmentEditor.js';
 import { proposalNotice } from '../core/anchorData.js';
 import { reopenDrawer } from './drawer.js';
+import { announceChange } from './rowRefresh.js';
 import { declaredNote } from '../core/declaredNote.js';
 
 /**
@@ -267,6 +268,7 @@ export function prefillStoredProposal(config, $panel, $bar, itemId, aiProposal) 
             .done((r) => {
                 // Reopen the panel: the editor is rebuilt without the proposal.
                 if (r && true === r.removed) {
+                    announceChange(itemId);
                     reopenDrawer(itemId);
                     return;
                 }

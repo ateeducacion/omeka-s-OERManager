@@ -4,6 +4,7 @@ import { messageFor } from '../core/messages.js';
 import { disableApply } from './termPicker.js';
 import { buildAlignmentEditor, openAlignmentEditor, editorPairs, editorState, showReview } from './alignmentEditor.js';
 import { reopenDrawer } from './drawer.js';
+import { announceChange } from './rowRefresh.js';
 import { ANCHOR_SLOT, CURATION_SAVED } from './drawerDetails.js';
 import { prefillStoredProposal } from './aiPropose.js';
 
@@ -84,6 +85,7 @@ function postUndo(config, itemId, force) {
             }
             // El sidebar ya está abierto: basta con repoblarlo para que el
             // curador vea escrito lo que acaba de confirmar (TASK-034).
+            announceChange(itemId);
             reopenDrawer(itemId);
             return;
         }
@@ -273,6 +275,7 @@ export function initRecatalog(config) {
         pairs.push({ name: 'csrf', value: config.recatalogCsrf });
         $.post(config.recatalogApplyUrl, $.param(pairs)).done((response) => {
             if (response.updated) {
+                announceChange(itemId);
                 reopenDrawer(itemId);
                 return;
             }

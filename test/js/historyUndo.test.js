@@ -8,7 +8,7 @@ const partial = read('view/oer-manager/admin/index/drawer-details.phtml');
 const details = read('asset/js/ui/drawerDetails.js');
 const recatalog = read('asset/js/ui/recatalog.js');
 const governance = read('asset/js/ui/governance.js');
-const proposals = read('view/oer-manager/admin/index/my-proposals.phtml');
+const proposals = read('view/oer-manager/admin/index/my-proposals-row.phtml');
 
 test('la pestaña «Historial» tiene hueco para deshacer', () => {
     const history = partial.slice(partial.indexOf('oer-history-box'));

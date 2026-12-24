@@ -9,18 +9,11 @@
  * @var array $query
  * @var array $resourceTypeValues términos del CustomVocab, o [] si degrada (D1)
  */
-use OERManager\Service\Workflow\WorkflowStatus;
 
 $translate = $this->plugin('translate');
 $escape = $this->plugin('escapeHtml');
 /** @var bool $isTruncated */
 /** @var string $csrfToken */
-
-// URL del partial que sirve el panel al sidebar (TASK-034). Se calcula una vez
-// y no por fila: `url()` no es gratis y aquí se repite por cada REA listado.
-$drawerDetailsUrl = $this->url('admin/oer-manager', ['action' => 'drawer-details']);
-// Ya no viaja como `data-*` de la tabla: desde TASK-034 la lleva cada
-// disparador con su id, que es lo que el sidebar del core pide y descarga.
 
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-master-view.css', 'OERManager'));
 // ADR-0024: the alignment editor's own look (fonts load only when it renders).
@@ -175,6 +168,7 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
     'totalResults' => (int) ($totalResults ?? 0),
     'canBatchGovernance' => !empty($canBatchGovernance),
     'canBatchAi' => !empty($canBatchAi),
+    'rowAction' => 'row',
 ]); ?>>
     <thead>
         <tr>
@@ -185,59 +179,10 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
     </thead>
     <tbody>
         <?php foreach ($items as $item): ?>
-        <?php // TASK-035: no `data-api-url`; the panel no longer reads `/api`. ?>
-        <tr data-resource-id="<?php echo $item->id(); ?>"
-            data-edit-url="<?php echo $escape($item->url('edit')); ?>"
-            data-integrity="<?php echo $escape($integrityStatuses[$item->id()] ?? 'ok'); ?>">
-            <td class="oer-column-select"><input type="checkbox" class="oer-row-select" name="resource_ids[]" value="<?php echo $item->id(); ?>" aria-label="<?php echo $escape($translate('Seleccionar recurso educativo')); ?>"></td>
-            <td class="oer-column-title">
-                <div class="oer-title-cell">
-                    <?php
-                    // El item 4359 del catálogo real no tiene dcterms:title y salía
-                    // como enlace vacío: invisible en cualquier listado (TASK-027 §3).
-                    $title = trim((string) $item->displayTitle(''));
-                    ?>
-                    <?php
-                    // Disparador nativo del sidebar (ADR-0017 §1): el core
-                    // delega en `#content` sobre `a.sidebar-content`, pide la
-                    // URL y la inyecta. El módulo no reimplementa apertura,
-                    // cierre ni estado de carga. Se conserva `oer-open-drawer`
-                    // porque hay CSS y JS colgando de ella. Sin `aria-expanded`:
-                    // esto ya no es un desplegable.
-                    ?>
-                    <a href="#" class="oer-open-drawer sidebar-content<?php echo '' === $title ? ' oer-title-missing' : ''; ?>"
-                       data-item-id="<?php echo $item->id(); ?>"
-                       data-sidebar-selector="#oer-detail-sidebar"
-                       data-sidebar-content-url="<?php echo $escape($drawerDetailsUrl . '?id=' . $item->id()); ?>">
-                        <?php echo $escape('' === $title ? $translate('(sin título)') : $title); ?>
-                    </a>
-                    <?php
-                    // RF-017: la insignia sale del valor que la representación
-                    // de la fila ya trae cargado; ninguna consulta por fila.
-                    $workflowBadge = WorkflowStatus::badge(WorkflowStatus::normalize(
-                        $item->value(WorkflowStatus::STATUS_TERM)?->value()
-                    ));
-                    ?>
-                    <ul class="actions">
-                        <?php if (null !== $workflowBadge): ?>
-                        <li><?php echo $this->partial('oer-manager/common/workflow-badge', ['badge' => $workflowBadge]); ?></li>
-                        <?php endif; ?>
-                        <?php
-                        // TASK-011: the stored AI proposal, from the values the row already holds.
-                        $proposalTexts = array_map(
-                            static fn ($value): string => (string) $value->value(),
-                            $item->value(\OERManager\Service\Ai\StoredProposal::TERM, ['all' => true, 'default' => []])
-                        );
-                        ?>
-                        <?php if (\OERManager\Service\Ai\StoredProposal::anyMarked($proposalTexts)): ?>
-                        <li><span class="oer-ai-badge" title="<?php echo $escape($translate('Tiene una propuesta de IA pendiente de revisar')); ?>"><?php echo $translate('IA'); ?></span></li>
-                        <?php endif; ?>
-                        <li><?php echo $item->link('', 'edit', ['class' => 'o-icon-edit', 'title' => $translate('Editar')]); ?></li>
-                    </ul>
-                </div>
-            </td>
-            <?php echo $this->browse()->renderContentRow('oer_items', $item); ?>
-        </tr>
+        <?php echo $this->partial('oer-manager/admin/index/row', [
+            'item' => $item,
+            'integrityStatus' => $integrityStatuses[$item->id()] ?? 'ok',
+        ]); ?>
         <?php endforeach; ?>
     </tbody>
 </table>

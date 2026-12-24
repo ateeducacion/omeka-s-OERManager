@@ -1,5 +1,6 @@
 import { TERMS, buildPayload, validate, rows, sealLine, sealFixTerm } from '../core/governanceModel.js';
 import { messageFor } from '../core/messages.js';
+import { announceChange } from './rowRefresh.js';
 import { CURATION_SAVED, GOVERNANCE_SLOT } from './drawerDetails.js';
 import { refreshIntegrity } from './panelIntegrity.js';
 import {
@@ -356,68 +357,6 @@ function renderSeal(section, seal) {
 }
 
 /**
- * The row's Licence cell in the master table (`ColumnType\Licence`, class
- * `oerLicence` — `.column-oerLicence`), same markup convention
- * `GovernanceValue::renderContent()` renders server-side and `ui/visibility.js`'s
- * `paintUpdated()` already follows for the visibility column: create the
- * `.oer-value`/`.oer-value-missing` span if the curator never added this
- * column, otherwise update it in place. A no-op if the column is not shown —
- * a curator can remove it from their own column selection.
- */
-function updateLicenceCell(itemId, governanceAnswer) {
-    const table = document.getElementById('oer-master-view-table');
-    if (!table) {
-        return;
-    }
-    const cell = table.querySelector(`tr[data-resource-id="${itemId}"] .column-oerLicence`);
-    if (!cell) {
-        return;
-    }
-    const licenceRow = rows(governanceAnswer).find((row) => TERMS.LICENCE === row.term);
-    if (!licenceRow) {
-        return;
-    }
-    let mark = cell.querySelector('.oer-value, .oer-value-missing');
-    if (!mark) {
-        mark = document.createElement('span');
-        cell.textContent = '';
-        cell.appendChild(mark);
-    }
-    mark.className = licenceRow.missing ? 'oer-value-missing' : 'oer-value';
-    mark.textContent = licenceRow.missing ? Omeka.jsTranslate(licenceRow.missingText) : licenceRow.text;
-    updateSealIcon(cell, governanceAnswer.seal);
-}
-
-/**
- * TASK-085: the seal icon of the row's Licence cell (`ColumnType\Licence`),
- * after a save, from the answer's `seal.stored`. The server renders it from
- * `common/rea-seal-icon.phtml`; a row that had none gets a copy of the
- * drawer header's icon (same partial), without its label.
- */
-function updateSealIcon(cell, seal) {
-    if (!seal) {
-        return;
-    }
-    let icon = cell.querySelector('.oer-seal-icon');
-    if (!icon && seal.stored) {
-        const source = document.querySelector('.oer-detail-panel .oer-panel-meta .oer-seal-icon');
-        if (!source) {
-            return;
-        }
-        icon = source.cloneNode(true);
-        icon.classList.remove('oer-seal-icon-labelled');
-        icon.querySelectorAll('.oer-seal-icon-text').forEach((text) => text.remove());
-        icon.setAttribute('role', 'img');
-        icon.setAttribute('aria-label', icon.getAttribute('title') || '');
-        cell.appendChild(document.createTextNode(' '));
-        cell.appendChild(icon);
-    }
-    if (icon) {
-        icon.hidden = !seal.stored;
-    }
-}
-
-/**
  * Wires one governance area, freshly rendered. Called from the `GOVERNANCE_SLOT`
  * listener `initGovernance()` sets up below, once per slot event — i.e. once
  * per drawer render, same cadence as the direct call this replaced in fix
@@ -559,7 +498,7 @@ function mountSection(section) {
                 const csrf = governance.csrf;
                 renderReadRows(section, response);
                 renderSeal(section, response.seal);
-                updateLicenceCell(itemId, response);
+                announceChange(itemId);
                 // TASK-065 (spec A6): the server places and words the issues;
                 // only the integrity pieces of the panel are swapped.
                 refreshIntegrity(panelEl, itemId);
