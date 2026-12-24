@@ -26,7 +26,7 @@ if (config) {
     // — it has no page-level data to read (see its file docblock).
     initGovernance();
     initAiPropose(config);
-    initSearchForm();
+    initSearchForm(config);
     initWorkflowDrawer();
     initQueueFlow();
     initGovernanceBatch(config);

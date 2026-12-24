@@ -104,8 +104,8 @@ final class ConfigChoices
         });
     }
 
-    /** @return array<string,string> empty without a licence vocabulary */
-    private function licences(): array
+    /** @return array<string,string> URI => label; empty without a licence vocabulary */
+    public function licences(): array
     {
         $names = [];
         foreach ($this->licences->entries() as $entry) {

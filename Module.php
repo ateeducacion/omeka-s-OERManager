@@ -400,7 +400,7 @@ class Module extends AbstractModule implements InitProviderInterface
         'title' => 'Título', // @translate
         'visibility' => 'Visibilidad', // @translate
         'alignment' => 'Anclaje', // @translate
-        'stage' => 'Etapa', // @translate
+        'stage' => 'Curso', // @translate
         'subject' => 'Materia', // @translate
         'project' => 'Proyecto', // @translate
         'axis' => 'Eje temático', // @translate
@@ -506,6 +506,10 @@ class Module extends AbstractModule implements InitProviderInterface
                 );
             } elseif (isset(self::FILTER_VALUE_LABELS[$key][$value])) {
                 $value = self::FILTER_VALUE_LABELS[$key][$value];
+            } elseif ('licence' === $key) {
+                // TASK-096: the advanced search sends the URI; the chip shows its label.
+                $vocab = $this->getServiceLocator()->get('OERManager\Service\Governance\VocabEntries\Licence');
+                $value = (new Service\ConfigChoices($api, $vocab))->licences()[$value] ?? $value;
             } elseif (in_array($key, self::RESOURCE_FILTERS, true)) {
                 try {
                     $value = (string) $api->read('items', (int) $value)->getContent()->displayTitle();

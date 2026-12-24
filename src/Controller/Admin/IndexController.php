@@ -82,6 +82,9 @@ class IndexController extends AbstractActionController
      */
     private const BROWSE_LIMIT = 100;
 
+    /** Courses and axes offered whole in the advanced search (TASK-096); both sets are small and closed. */
+    private const SEARCH_LIST_LIMIT = 200;
+
     /** Linked knowledge/criteria ids checked for retirement per request. */
     private const MAX_TREE_LINKED = 500;
 
@@ -395,6 +398,23 @@ class IndexController extends AbstractActionController
         $view->setVariable('query', $query);
         $view->setVariable('resourceFilterTitles', $titles);
         $view->setVariable('itemSets', $this->masterViewQuery->learningResourceItemSets());
+        $courses = [];
+        foreach (
+            $this->curriculumSearch->searchDimension(
+                MasterViewQuery::SEARCHABLE_FILTER_DIMENSIONS['stage'],
+                '',
+                [],
+                self::SEARCH_LIST_LIMIT
+            ) as $course
+        ) {
+            $courses[$course['parentTitle']][$course['id']] = $course['title'];
+        }
+        $view->setVariable('courses', $courses);
+        $view->setVariable(
+            'axes',
+            array_column($this->curriculumSearch->searchAxes('', self::SEARCH_LIST_LIMIT), 'title', 'id')
+        );
+        $view->setVariable('licences', $this->configChoices?->licences() ?? []);
         $view->setVariable('resourceTypeValues', $this->resourceTypeVocab->values());
         // TASK-070: «Sin campo obligatorio» is offered only with a readable REA template.
         $view->setVariable('requiredFieldsAvailable', $this->idConstraintResolver->hasRequiredFields());
