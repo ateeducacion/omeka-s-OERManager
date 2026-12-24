@@ -1264,7 +1264,7 @@ class IndexControllerTest extends TestCase
         $this->assertTrue($owner['canPropose']);
         $this->assertFalse($owner['canWithdraw']);
         $this->assertStringEndsWith('?id=7', $owner['continueUrl']);
-        $this->assertSame('Declaro que tengo los derechos.', $owner['declaration']['text']);
+        $this->assertSame('<p>Declaro que tengo los derechos.</p>', $owner['declaration']['html']);
 
         $this->workflowStatus = WorkflowStatus::PROPOSED;
         $owner = $this->controller->drawerDetailsAction()->getVariable('owner');

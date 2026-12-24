@@ -13,6 +13,9 @@ $translate = $this->plugin('translate');
 $form->prepare();
 
 $this->htmlElement('body')->appendAttribute('class', 'oer-manager config');
+// TASK-100: the visual editor of the responsible declaration.
+$this->ckEditor();
+$this->headScript()->appendFile($this->assetUrl('js/config-declaration.js', 'OERManager'));
 ?>
 <?php echo $this->pageTitle($translate('Configuración'), 1, $translate('OER Manager')); ?>
 

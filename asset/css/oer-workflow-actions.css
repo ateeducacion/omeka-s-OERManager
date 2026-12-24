@@ -119,8 +119,45 @@
     overflow-y: auto;
 }
 
-/* Shown as written on the configuration page (ADR-0040). */
 .oer-workflow-declaration-text {
     margin: 0 0 6px;
-    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* The formats the declaration may carry (ADR-0043). */
+#page-actions .oer-workflow-declaration-text p,
+#page-actions .oer-workflow-declaration-text ul,
+#page-actions .oer-workflow-declaration-text ol {
+    margin: 0 0 8px;
+}
+
+#page-actions .oer-workflow-declaration-text ul,
+#page-actions .oer-workflow-declaration-text ol {
+    display: block;
+    padding-left: 24px;
+}
+
+#page-actions .oer-workflow-declaration-text ul {
+    list-style: disc;
+}
+
+#page-actions .oer-workflow-declaration-text ol {
+    list-style: decimal;
+}
+
+#page-actions .oer-workflow-declaration-text li {
+    display: list-item;
+    margin: 0 0 4px;
+}
+
+#page-actions .oer-workflow-declaration-text strong {
+    font-weight: 700;
+}
+
+#page-actions .oer-workflow-declaration-text em {
+    font-style: italic;
+}
+
+#page-actions .oer-workflow-declaration-text a {
+    text-decoration: underline;
 }

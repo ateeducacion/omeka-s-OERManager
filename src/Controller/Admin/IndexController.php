@@ -44,6 +44,7 @@ use OERManager\Service\Workflow\ReaState;
 use OERManager\Service\Workflow\ReaStateReader;
 use OERManager\Service\Workflow\ReaWritePolicy;
 use OERManager\Service\Workflow\RecatalogRule;
+use OERManager\Service\Workflow\DeclarationHtml;
 use OERManager\Service\Workflow\ResponsibleDeclaration;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
@@ -849,6 +850,10 @@ class IndexController extends AbstractActionController
         $settings = $this->settings;
         $shown = ConfigPayload::read(
             static fn (string $key, mixed $default = null): mixed => $settings->get($key, $default)
+        );
+        // ADR-0043: the page edits it with a visual editor, which would join the lines of a plain text.
+        $shown[GovernanceSettings::DECLARATION_TEXT] = DeclarationHtml::toHtml(
+            GovernanceSettings::parseDeclaration($shown[GovernanceSettings::DECLARATION_TEXT])
         );
         $form->setData($shown);
 

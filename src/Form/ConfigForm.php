@@ -194,7 +194,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'type' => 'Textarea',
             'options' => [
                 'label' => 'Declaración responsable', // @translate
-                'info' => 'El texto que debe aceptar quien propone un recurso educativo. Se muestra tal como se escribe aquí, con sus saltos de línea, y se guarda en cada recurso propuesto. Si lo cambias, las propuestas siguientes aceptan el nuevo; las anteriores conservan el suyo. Vacío: no se pide ninguna declaración.', // @translate
+                'info' => 'El texto que debe aceptar quien propone un recurso educativo. Admite párrafos, negrita, cursiva, listas y enlaces completos (https:// o mailto:); cualquier otro formato se quita al guardar. En cada recurso propuesto se guarda el texto aceptado, sin negritas ni cursivas. Si lo cambias, las propuestas siguientes aceptan el nuevo; las anteriores conservan el suyo. Vacío: no se pide ninguna declaración.', // @translate
             ],
             'attributes' => [
                 'id' => GovernanceSettings::DECLARATION_TEXT,

@@ -33,11 +33,23 @@ final class ResponsibleDeclarationTest extends TestCase
     {
         $declaration = self::declaration("Declaro:\n1. Uno.");
         $form = $declaration->forForm();
-        $this->assertSame("Declaro:\n1. Uno.", $form['text']);
+        $this->assertSame('<p>Declaro:<br>1. Uno.</p>', $form['html']);
         $this->assertSame(
             "Declaración responsable aceptada ({$form['version']})\nDeclaro:\n1. Uno.",
             $declaration->record()
         );
+    }
+
+    /** ADR-0043: shown with its format, recorded with the same words as plain text. */
+    public function testAFormattedTextIsShownCleanAndRecordedPlain(): void
+    {
+        $html = '<p>Declaro <strong>que</strong>:</p><ol><li>Uno.</li></ol>';
+        $declaration = self::declaration($html . '<script>alert(1)</script>');
+        $form = $declaration->forForm();
+        $this->assertSame($html, $form['html']);
+        $this->assertStringEndsWith(")\nDeclaro que:\n1. Uno.", $declaration->record());
+        $this->assertTrue(self::declaration($html)->accepts($form['version']));
+        $this->assertNull(self::declaration('<p>&nbsp;</p>')->forForm());
     }
 
     /** Saving the page again from another browser must not make a new version of the same text. */

@@ -27,6 +27,10 @@ module held: the reasons, the resource types and the axes are lists of the catal
 - Whoever may open the configuration page can change what is declared. Each REA keeps the whole text it accepted.
 - `oer:config-export` and `oer:config-import` carry it. Importing a file made before this version leaves it empty.
 
+## Nota (2026-12-24)
+
+ADR-0043 replaces the format of §1: the text may carry basic formatting, and its record is plain text.
+
 ---
 
 *Append-only record: ADRs are not deleted or rewritten. To change a decision, create a new ADR and mark this

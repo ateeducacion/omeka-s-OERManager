@@ -160,8 +160,45 @@
     max-height: 40vh;
     margin: 6px 0 10px;
     overflow-y: auto;
-    white-space: pre-line;
     overflow-wrap: anywhere;
+}
+
+/* The formats the declaration may carry (ADR-0043). */
+#oer-detail-sidebar .oer-drawer-declaration-text p,
+#oer-detail-sidebar .oer-drawer-declaration-text ul,
+#oer-detail-sidebar .oer-drawer-declaration-text ol {
+    margin: 0 0 8px;
+}
+
+#oer-detail-sidebar .oer-drawer-declaration-text ul,
+#oer-detail-sidebar .oer-drawer-declaration-text ol {
+    display: block;
+    padding-left: 24px;
+}
+
+#oer-detail-sidebar .oer-drawer-declaration-text ul {
+    list-style: disc;
+}
+
+#oer-detail-sidebar .oer-drawer-declaration-text ol {
+    list-style: decimal;
+}
+
+#oer-detail-sidebar .oer-drawer-declaration-text li {
+    display: list-item;
+    margin: 0 0 4px;
+}
+
+#oer-detail-sidebar .oer-drawer-declaration-text strong {
+    font-weight: 700;
+}
+
+#oer-detail-sidebar .oer-drawer-declaration-text em {
+    font-style: italic;
+}
+
+#oer-detail-sidebar .oer-drawer-declaration-text a {
+    text-decoration: underline;
 }
 
 #oer-detail-sidebar .oer-dr-primary,

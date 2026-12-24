@@ -1307,8 +1307,45 @@
 /* TASK-088: the responsible declaration, one more card of the review. */
 .oer-wizard .oer-wz-declaration-text {
     max-width: 75ch;
-    /* Shown as written on the configuration page (ADR-0040). */
-    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
+/* The formats the declaration may carry (ADR-0043). */
+.oer-wizard .oer-wz-record .oer-wz-declaration-text p,
+.oer-wizard .oer-wz-record .oer-wz-declaration-text ul,
+.oer-wizard .oer-wz-record .oer-wz-declaration-text ol {
+    margin: 0 0 8px;
+}
+
+.oer-wizard .oer-wz-record .oer-wz-declaration-text ul,
+.oer-wizard .oer-wz-record .oer-wz-declaration-text ol {
+    display: block;
+    padding-left: 24px;
+}
+
+.oer-wizard .oer-wz-record .oer-wz-declaration-text ul {
+    list-style: disc;
+}
+
+.oer-wizard .oer-wz-record .oer-wz-declaration-text ol {
+    list-style: decimal;
+}
+
+.oer-wizard .oer-wz-record .oer-wz-declaration-text li {
+    display: list-item;
+    margin: 0 0 4px;
+}
+
+.oer-wizard .oer-wz-record .oer-wz-declaration-text strong {
+    font-weight: 700;
+}
+
+.oer-wizard .oer-wz-record .oer-wz-declaration-text em {
+    font-style: italic;
+}
+
+.oer-wizard .oer-wz-record .oer-wz-declaration-text a {
+    text-decoration: underline;
 }
 
 .oer-wizard .oer-wz-declaration .oer-wz-choice {

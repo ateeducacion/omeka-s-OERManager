@@ -409,7 +409,7 @@ $recatalogAttr = $escape((string) json_encode(
             <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
             <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
             <strong><?php echo $escape($translate('Declaración responsable')); ?></strong>
-            <div class="oer-drawer-declaration-text" id="oer-drawer-declaration-text"><?php echo $escape($owner['declaration']['text']); ?></div>
+            <div class="oer-drawer-declaration-text" id="oer-drawer-declaration-text"><?php echo $owner['declaration']['html']; // Safe: DeclarationHtml. ?></div>
             <label>
                 <input type="checkbox" required name="declaration" value="<?php echo $escape($owner['declaration']['version']); ?>"
                        aria-describedby="oer-drawer-declaration-text">
