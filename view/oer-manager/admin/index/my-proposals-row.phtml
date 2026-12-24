@@ -13,6 +13,7 @@
  */
 
 use OERManager\Service\Governance\GovernanceFields;
+use OERManager\Service\Seal\ReaSealState;
 use OERManager\Service\Workflow\ReaWritePolicy;
 use OERManager\Service\Workflow\WorkflowStatus;
 
@@ -31,7 +32,7 @@ $notes = array_map(
     static fn ($value): string => (string) $value->value(),
     $item->value(WorkflowStatus::NOTE_TERM, ['all' => true, 'default' => []])
 );
-$badge = WorkflowStatus::badge($status);
+$badge = WorkflowStatus::pageBadge($status, (bool) $item->isPublic());
 // ADR-0037: the curator's warning, as on the item page.
 $warning = $item->value(GovernanceFields::ACCESSIBILITY);
 $itemId = (int) $item->id();
@@ -42,19 +43,22 @@ $canContinue = $canWizard && WorkflowStatus::canPropose($status, (bool) $item->i
     && $item->userIsAllowed('update');
 ?>
 <tr data-resource-id="<?php echo (int) $item->id(); ?>"<?php echo !empty($highlight) ? ' class="oer-just-saved"' : ''; ?>>
-    <td><?php echo $item->link($item->displayTitle()); ?></td>
+    <td><?php echo $item->link($item->displayTitle()); ?>
+        <?php if (ReaSealState::stored($item)): ?>
+            <?php echo $this->partial('oer-manager/common/rea-seal-icon'); ?>
+        <?php endif; ?>
+    </td>
     <td>
         <?php if (null !== $badge): ?>
             <?php echo $this->partial('oer-manager/common/workflow-badge', ['badge' => $badge]); ?>
         <?php else: ?>
-            <?php echo $escape(null === $status ? $translate('Borrador') : $status); ?>
+            <?php echo $escape((string) $status); ?>
         <?php endif; ?>
         <?php if ($warning): ?>
             <?php echo $this->partial('oer-manager/common/accessibility-warning', ['text' => (string) $warning->value()]); ?>
         <?php endif; ?>
     </td>
     <td><?php echo $escape(implode(' — ', $notes)); ?></td>
-    <td><?php echo $escape($item->isPublic() ? $translate('Público') : $translate('Privado')); ?></td>
     <td><?php echo $escape($this->i18n()->dateFormat($item->modified() ?? $item->created())); ?></td>
     <td>
     <?php if ($mayEdit): ?>

@@ -1,20 +1,29 @@
 <?php
 /**
  * Insignia del flujo autor→curador (RF-017, TASK-044). La pintan la fila de
- * la vista maestra y la página nativa del item, así que la marca vive en un
- * solo sitio.
+ * la vista maestra, «Mis propuestas», el panel y la página nativa del item,
+ * así que la marca vive en un solo sitio. ADR-0041: it also says the
+ * visibility (the eye), so no list needs a column for it.
  *
  * Forma y texto, no solo color (ADR-0014 regla 3): cada estado tiene su glifo
  * y su trazo de borde. El glifo es decorativo; el rótulo visible es el nombre
  * accesible. Sin estado conocido no se pinta nada.
  *
  * @var \Laminas\View\Renderer\PhpRenderer $this
- * @var string|null $badge `proposed`, `rejected`, `discarded`, `published` o null (WorkflowStatus::badge())
+ * @var string|null $badge the key of a badge below, or null (WorkflowStatus::pageBadge())
  */
 $translate = $this->plugin('translate');
 $escape = $this->plugin('escapeHtml');
 
+$eye = '<svg viewBox="0 0 24 24" width="13" height="13" focusable="false" fill="none" stroke="currentColor"'
+    . ' stroke-width="2.4"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/>'
+    . '<circle cx="12" cy="12" r="2.8"/></svg>';
 $badges = [
+    'draft' => [
+        'glyph' => '',
+        'label' => $translate('Borrador'),
+        'title' => $translate('Borrador: privado y sin proponer'),
+    ],
     'proposed' => [
         'glyph' => '●',
         'label' => $translate('Propuesto'),
@@ -32,17 +41,21 @@ $badges = [
         'title' => $translate('Descartado: no se publica como recurso educativo; un curador puede reabrirlo'),
     ],
     'published' => [
-        'glyph' => '✓',
+        'glyph' => $eye,
         'label' => $translate('Publicado'),
-        'title' => $translate('Publicado por el flujo de curación'),
+        'title' => $translate('Publicado por el flujo de curación: es público'),
     ],
-    // Página del item (WorkflowStatus::pageBadge, rediseño de 2026-11-18): un
-    // REA público sin el estado Publicado reclama al curador; lleva su propio
-    // glifo porque dispara una acción (ADR-0014 regla 3).
+    // State and visibility disagree: a warning with its own glyph, because it
+    // asks for an action (ADR-0014 regla 3).
     'out_of_flow' => [
         'glyph' => '⚠',
-        'label' => $translate('Publicado fuera del flujo'),
+        'label' => $translate('Público sin publicar'),
         'title' => $translate('Es público sin haber pasado por la curación: confírmalo, despublícalo o descártalo'),
+    ],
+    'published_private' => [
+        'glyph' => '⚠',
+        'label' => $translate('Publicado, pero privado'),
+        'title' => $translate('Consta como publicado, pero no se ve en el sitio público: despublícalo y vuelve a publicarlo'),
     ],
 ];
 if (!isset($badge, $badges[$badge])) {
@@ -51,6 +64,8 @@ if (!isset($badge, $badges[$badge])) {
 $current = $badges[$badge];
 ?>
 <span class="oer-workflow-badge" data-status="<?php echo $escape($badge); ?>" title="<?php echo $escape($current['title']); ?>">
+    <?php if ('' !== $current['glyph']): ?>
     <span class="oer-workflow-badge-glyph" aria-hidden="true"><?php echo $current['glyph']; ?></span>
+    <?php endif; ?>
     <?php echo $escape($current['label']); ?>
 </span>

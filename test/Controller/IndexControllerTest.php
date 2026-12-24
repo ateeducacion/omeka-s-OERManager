@@ -133,8 +133,11 @@ class IndexControllerTest extends TestCase
             }
             return new Response($this->item);
         });
+        // TASK-098: its version, which the posts below carry, is computed from the text.
+        $settings = new Settings();
+        $settings->set('oermanager_declaration_text', 'Declaro que tengo los derechos.');
         $real = [
-            'settings' => new Settings(),
+            'settings' => $settings,
             'proposalStore' => new ProposalStore($this->dir),
             'workflowService' => new WorkflowService($this->api, new CurationWriter($this->api)),
             'computedFilter' => new \OERManager\Service\ComputedFilter(),
@@ -177,7 +180,7 @@ class IndexControllerTest extends TestCase
         $this->controller = new IndexController(...$arguments);
         $this->params = new class {
             public array $post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise',
-                'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION];
+                'declaration' => '437c73d697f2'];
             public array $query = [];
             public function fromPost($key = null, $default = null)
             {
@@ -330,7 +333,7 @@ class IndexControllerTest extends TestCase
             foreach ($statuses as $action => $status) {
                 $this->workflowStatus = $status;
                 $this->params->post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise',
-                'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION];
+                'declaration' => '437c73d697f2'];
                 $result = $this->controller->{$action . 'Action'}();
                 $this->assertSame(
                     $ajax ? 'not_found' : 'admin',
@@ -392,6 +395,16 @@ class IndexControllerTest extends TestCase
                 $this->assertSame(0, $this->updates);
             }
         }
+    }
+
+    /** ADR-0040: the module holds no text, so without a configured one nothing is asked nor recorded. */
+    public function testWithoutAConfiguredDeclarationProposingAsksForNone(): void
+    {
+        $this->dependencies['settings']->set('oermanager_declaration_text', "  \n");
+        unset($this->params->post['declaration']);
+        $this->request->ajax = true;
+        $this->assertTrue($this->controller->proposeAction()->getVariable('updated'));
+        $this->assertArrayNotHasKey('dcterms:provenance', $this->lastUpdate);
     }
 
     public function testWorkflowActionsReturnAjaxAndHtmlOutcomes(): void
@@ -1729,7 +1742,7 @@ class IndexControllerTest extends TestCase
 
         $this->workflowStatus = WorkflowStatus::PROPOSED;
         $this->params->post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise',
-                'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION];
+                'declaration' => '437c73d697f2'];
         $this->assertTrue($this->data('rejectProposal')['updated']);
         $this->assertSame([7, 7], $removed, 'a rejection keeps the proposal');
 

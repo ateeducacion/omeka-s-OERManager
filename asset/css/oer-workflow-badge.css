@@ -1,14 +1,13 @@
 /**
  * Insignia del flujo autor→curador (RF-017, TASK-044).
  *
- * Solo forma: la vista maestra y la página nativa del item la cargan las dos,
- * y esta hoja no declara color. Hereda el del anfitrión; la vista maestra lo
- * fija con sus tokens (oer-master-view.css), que se declaran una sola vez
- * (ADR-0014 regla 1).
+ * La cargan la vista maestra y la página nativa del item. Los colores son los
+ * tokens de oer-master-view.css; en la página del item, que no la carga, vale
+ * el respaldo de cada `var()`, que tiene que ser el mismo valor.
  *
- * Los dos estados se distinguen sin color (ADR-0014 regla 3): rótulo, glifo
- * (● / ✗) y trazo del borde — continuo para «Propuesto», discontinuo para
- * «Rechazado».
+ * Los estados se distinguen sin color (ADR-0014 regla 3): rótulo, glifo y
+ * trazo del borde. ADR-0041: el ojo de «Publicado» dice que es público, y solo
+ * los dos avisos van con relleno.
  */
 .oer-workflow-badge {
     display: inline-flex;
@@ -33,8 +32,26 @@
 }
 
 .oer-workflow-badge[data-status="published"] {
-    border-style: double;
-    border-width: 3px;
+    color: var(--oer-ok, #1d7a5f);
+}
+
+.oer-workflow-badge[data-status="published"] .oer-workflow-badge-glyph {
+    order: 1;
+    display: inline-flex;
+}
+
+/* A plain word: the state in which nothing has happened yet. */
+.oer-workflow-badge[data-status="draft"] {
+    border-color: transparent;
+    color: var(--oer-muted, #666d79);
+    font-weight: 400;
+}
+
+.oer-workflow-badge[data-status="out_of_flow"],
+.oer-workflow-badge[data-status="published_private"] {
+    border-color: var(--oer-warn, #955c0d);
+    background: var(--oer-warn, #955c0d);
+    color: #fff;
 }
 
 .oer-workflow-badge-glyph {
@@ -51,11 +68,40 @@
     margin-top: 6px;
 }
 
-/* TASK-011: a REA with a stored AI proposal. */
+/* ADR-0041: the REA seal (common/rea-seal-icon.phtml). */
+.oer-seal-icon {
+    display: inline-block;
+    padding: 0 4px;
+    border: 1px dashed currentColor;
+    border-radius: 2px;
+    color: var(--oer-ok, #1d7a5f);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 15px;
+    letter-spacing: 0.04em;
+    vertical-align: middle;
+}
+
+.oer-seal-icon[hidden],
+.oer-seal[data-state="not_granted"] .oer-seal-icon {
+    display: none;
+}
+
+.oer-seal[data-state="stale"] .oer-seal-icon {
+    color: var(--oer-warn, #955c0d);
+}
+
+/* Centred on the core's 36px buttons, like the state (24px). */
+#page-actions .oer-seal-icon {
+    margin: 10px 6px 0 0;
+    vertical-align: top;
+}
+
+/* TASK-011: a REA with a stored AI proposal. Solid edge: the dashed one is the seal's. */
 .oer-ai-badge {
     display: inline-block;
     padding: 0 0.4em;
-    border: 1px dashed currentColor;
+    border: 1px solid currentColor;
     border-radius: 3px;
     font-size: 0.8em;
     font-weight: bold;

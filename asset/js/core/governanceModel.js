@@ -300,5 +300,5 @@ export function sealLine(seal, translate = (text) => text) {
         };
     }
     const reasons = (seal.reasons || []).map(translate).join('; ');
-    return { state: seal.state, text: reasons === '' ? translate('Sin sello') : `${translate('Sin sello')}: ${reasons}` };
+    return { state: seal.state, text: reasons === '' ? translate('Sin sello REA') : `${translate('Sin sello REA')}: ${reasons}` };
 }

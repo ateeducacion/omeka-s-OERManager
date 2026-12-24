@@ -178,7 +178,7 @@ test('sealLine: the seal, what is missing, or pending', () => {
   assert.equal(SEAL_LABEL, 'Recurso educativo abierto');
   assert.deepEqual(
     sealLine({ state: 'not_granted', reasons: ['falta la autoría pública', 'falta el titular de derechos público'] }),
-    { state: 'not_granted', text: 'Sin sello: falta la autoría pública; falta el titular de derechos público' },
+    { state: 'not_granted', text: 'Sin sello REA: falta la autoría pública; falta el titular de derechos público' },
   );
   assert.match(sealLine({ state: 'stale', reasons: [] }).text, /^Pendiente: /);
   assert.equal(sealLine(null), null);
@@ -188,7 +188,7 @@ test('sealLine: the seal, what is missing, or pending', () => {
 test('sealLine translates every UI piece but never the seal itself', () => {
   const upper = (text) => text.toUpperCase();
   assert.equal(sealLine({ state: 'granted' }, upper).text, SEAL_LABEL);
-  assert.equal(sealLine({ state: 'not_granted', reasons: ['falta x'] }, upper).text, 'SIN SELLO: FALTA X');
+  assert.equal(sealLine({ state: 'not_granted', reasons: ['falta x'] }, upper).text, 'SIN SELLO REA: FALTA X');
 });
 
 test('el sello abre el primer campo que le falta', () => {

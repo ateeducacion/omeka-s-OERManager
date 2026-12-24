@@ -217,10 +217,11 @@ class ReaWizardSave
             if ($missing) {
                 return ['ok' => false, 'id' => $id, 'error' => 'incomplete', 'missing' => $missing];
             }
-            if (!ResponsibleDeclaration::accepts($declaration)) {
+            $current = ResponsibleDeclaration::from($this->settings);
+            if (!$current->accepts($declaration)) {
                 return ['ok' => false, 'id' => $id, 'error' => ResponsibleDeclaration::ERROR];
             }
-            $proposed = $this->workflow->propose($item, $contributor, $declaration);
+            $proposed = $this->workflow->propose($item, $contributor, $current->record());
             if (!($proposed['updated'] ?? false)) {
                 return ['ok' => false, 'id' => $id, 'error' => (string) ($proposed['error'] ?? 'invalid_transition')];
             }

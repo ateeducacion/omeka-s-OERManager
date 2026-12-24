@@ -845,6 +845,11 @@ class IndexController extends AbstractActionController
                 'Sin sitio REA configurado: el aviso «Recurso educativo sin sitio REA» no se evalúa.' // @translate
             );
         }
+        if (null === ResponsibleDeclaration::from($this->settings)->forForm()) {
+            $this->messenger()->addWarning(
+                'Sin declaración responsable: proponer un recurso educativo no pide aceptar ninguna.' // @translate
+            );
+        }
         foreach ([...$this->curriculumSiteWarnings(), ...$this->typeExtensionWarnings()] as [$template, $args]) {
             $this->messenger()->addWarning(new Message($template, ...$args));
         }
@@ -1608,11 +1613,11 @@ class IndexController extends AbstractActionController
                     return ['updated' => false, 'error' => ReaWritePolicy::NOT_OWNER];
                 }
                 // TASK-088: the version of the declaration the person accepted.
-                $declaration = $this->params()->fromPost('declaration');
-                if (!ResponsibleDeclaration::accepts($declaration)) {
+                $declaration = ResponsibleDeclaration::from($this->settings);
+                if (!$declaration->accepts($this->params()->fromPost('declaration'))) {
                     return ['updated' => false, 'error' => ResponsibleDeclaration::ERROR];
                 }
-                return $this->workflowService->propose($item, $who, $declaration);
+                return $this->workflowService->propose($item, $who, $declaration->record());
             }
         );
     }

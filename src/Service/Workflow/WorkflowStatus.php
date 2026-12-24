@@ -12,7 +12,7 @@ namespace OERManager\Service\Workflow;
  *
  * Desde TASK-067 «Publicado» SÍ es un valor (antes publicar borraba el
  * estado): se conserva anotado con quién y cuándo (ADR-0002), y un REA
- * público sin él es «Publicado fuera del flujo». «Descartado» es terminal;
+ * público sin él es «Público sin publicar». «Descartado» es terminal;
  * solo un curador lo reabre. La visibilidad es el `o:is_public` nativo, que
  * entra en las guardas que la necesitan.
  */
@@ -65,13 +65,20 @@ final class WorkflowStatus
     }
 
     /**
-     * Insignia de la página nativa del item: como badge(), pero un REA público
-     * sin el estado Publicado se nombra «fuera del flujo», que es lo que el
-     * curador tiene que decidir (ADR-0023 §2; rediseño de 2026-11-18).
+     * The one badge every surface shows (ADR-0041): it says the state and the
+     * visibility, which follows it (ADR-0026). The two cases where they
+     * disagree have their own badge: public without «Publicado», which the
+     * curator has to decide (ADR-0023 §2), and «Publicado» but private.
      */
     public static function pageBadge(?string $status, bool $isPublic): ?string
     {
-        return self::isOutOfFlow($status, $isPublic) ? 'out_of_flow' : self::badge($status);
+        if (self::isOutOfFlow($status, $isPublic)) {
+            return 'out_of_flow';
+        }
+        if (self::PUBLISHED === $status && !$isPublic) {
+            return 'published_private';
+        }
+        return null === $status ? 'draft' : self::badge($status);
     }
 
     /** Solo un propuesto puede rechazarse. */

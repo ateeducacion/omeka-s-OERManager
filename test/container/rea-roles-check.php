@@ -45,6 +45,9 @@ $otherSiteId = (int) ($argv[2] ?? 2);
 $application = \Omeka\Mvc\Application::init(require 'application/config/application.config.php');
 $services = $application->getServiceManager();
 $api = $services->get('Omeka\ApiManager');
+// The configured declaration's version; empty when none is asked (ADR-0040).
+$declaration = \OERManager\Service\Workflow\ResponsibleDeclaration::from($services->get('Omeka\Settings'))
+    ->forForm()['version'] ?? '';
 $em = $services->get('Omeka\EntityManager');
 $settings = $services->get('Omeka\Settings');
 $auth = $services->get('Omeka\AuthenticationService');
@@ -344,13 +347,13 @@ try {
     check('CSRF tokens read from the pages', '' !== $pCsrf && '' !== $cCsrf);
     $seCsrf = $pCsrf; // a token of another session must not work either
     $r = $browsers['site_editor']->post('propose', ['id' => $r1, 'csrf' => $seCsrf,
-        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
+        'declaration' => $declaration]);
     check('site_editor cannot propose (denied)', $denied === ($r['http'] ?? 0), json_encode($r));
     $r = $browsers['editor']->post('propose', ['id' => $r1, 'csrf' => $seCsrf,
-        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
+        'declaration' => $declaration]);
     check('editor cannot propose (denied)', $denied === ($r['http'] ?? 0), json_encode($r));
     $r = $p->post('propose', ['id' => $r1, 'csrf' => $pCsrf,
-        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
+        'declaration' => $declaration]);
     check('proposer proposes R1', true === ($r['updated'] ?? null) && 'Propuesto' === ($r['status'] ?? null), json_encode($r));
     $r = $p->post('reject-proposal', ['id' => $r1, 'csrf' => $pCsrf, 'reason' => 'x']);
     check('proposer cannot reject (denied)', $denied === ($r['http'] ?? 0), json_encode($r));
@@ -365,7 +368,7 @@ try {
         str_contains($mine, TAG . ' R1') && str_contains($mine, 'Falta revisar la licencia ' . $suffix));
     check('«Mis propuestas» lists only the proposer\'s REA', !str_contains($mine, (string) $source?->displayTitle()));
     $r = $p->post('propose', ['id' => $r1, 'csrf' => $pCsrf,
-        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
+        'declaration' => $declaration]);
     check('proposer proposes R1 again', 'Propuesto' === ($r['status'] ?? null), json_encode($r));
     $item = $read($r1);
     check('re-proposing cleared the old reason', null === $item->value('curation:note'));
@@ -455,7 +458,7 @@ try {
     $r5 = $make($fix($copy('R5 motivos del vocabulario', false, $reaSiteId, false)));
     $p5Csrf = $p->csrf('/admin/item/' . $r5);
     $r = $p->post('propose', ['id' => $r5, 'csrf' => $p5Csrf,
-        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
+        'declaration' => $declaration]);
     check('proposer proposes R5', 'Propuesto' === ($r['status'] ?? null), json_encode($r));
 
     [, $drawer] = $c->request('GET', '/admin/oer-manager/drawer-details?id=' . $r5);
@@ -591,7 +594,7 @@ try {
     $codes = static function (int $id) use (&$checker, $api): array {
         return array_column($checker->check($api->read('items', $id)->getContent(), false)->getIssues(), 'code');
     };
-    check('R3 (public, no status) is «Publicado fuera del flujo»', in_array('published_out_of_flow', $codes($r3), true));
+    check('R3 (public, no status) is «Público sin publicar»', in_array('published_out_of_flow', $codes($r3), true));
     check('R4 (no site) is «REA sin sitio REA»', in_array('missing_rea_site', $codes($r4), true));
     check('R1 (in the REA site, private) has neither', [] === array_intersect(['published_out_of_flow', 'missing_rea_site'], $codes($r1)));
     $settings->set(ReaSite::SETTING, null);
@@ -604,7 +607,7 @@ try {
     $settings->set(ReaSite::SETTING, $reaSiteId);
     $as(null);
     [, $drawer] = $c->request('GET', '/admin/oer-manager/drawer-details?id=' . $r3);
-    check('the panel shows «Publicado fuera del flujo» to the curator', str_contains($drawer, 'Publicado fuera del flujo'));
+    check('the panel shows «Público sin publicar» to the curator', str_contains($drawer, 'Público sin publicar'));
 
     // ------------------------------------------------------------ isolation and jobs
     section('Isolation and Jobs');

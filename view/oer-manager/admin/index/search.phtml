@@ -233,7 +233,7 @@ $subject = $current('subject');
             'rejected' => $translate('Rechazado'),
             'discarded' => $translate('Descartado'),
             'published' => $translate('Publicado'),
-            'out_of_flow' => $translate('Publicado fuera del flujo'),
+            'out_of_flow' => $translate('Público sin publicar'),
         ], $translate('Todos'), false, $query['status'] ?? (empty($query['proposed']) ? '' : 'proposed'));
         $select('visibility', $translate('Visibilidad'), [
             'public' => $translate('Público'),

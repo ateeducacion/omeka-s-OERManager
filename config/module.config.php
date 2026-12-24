@@ -1117,7 +1117,7 @@ return [
         'Descartado', // @translate
         'Propuesto', // @translate
         // TASK-085: the drawer's seal line, repainted after a governance save.
-        'Sin sello', // @translate
+        'Sin sello REA', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
         'Pendiente: se actualizará al guardar el recurso educativo o al recalcular los valores derivados.', // @translate
         Service\Seal\ReaSeal::MISSING_LICENCE,
@@ -1207,7 +1207,8 @@ return [
                 // misma que un usuario añade desde su selector.
                 ['type' => Service\Governance\GovernanceColumns::RESOURCE_TYPE],
                 ['type' => Service\Governance\GovernanceColumns::LICENCE],
-                ['type' => 'oerIsPublic'],
+                // ADR-0041: no `oerIsPublic`; the state's badge says it. Still
+                // registered, so a user can add it back.
                 ['type' => 'oerModified'],
             ],
         ],

@@ -435,7 +435,7 @@ class Module extends AbstractModule implements InitProviderInterface
             'rejected' => 'Rechazado', // @translate
             'discarded' => 'Descartado', // @translate
             'published' => 'Publicado', // @translate
-            'out_of_flow' => 'Publicado fuera del flujo', // @translate
+            'out_of_flow' => 'Público sin publicar', // @translate
         ],
     ];
 
@@ -602,12 +602,18 @@ class Module extends AbstractModule implements InitProviderInterface
         // ninguna acción, y es justo quien tiene que ver que espera
         // validación. La vista maestra está cerrada a `author`; esta página
         // es la suya.
-        // pageBadge(): también nombra «Publicado fuera del flujo», el estado
+        // pageBadge(): también nombra «Público sin publicar», el estado
         // que explica por qué el curador ve sus botones (rediseño 2026-11-18).
         $badge = Service\Workflow\WorkflowStatus::pageBadge($status, (bool) $item->isPublic());
         if (null !== $badge) {
             $view->headLink()->appendStylesheet($view->assetUrl('css/oer-workflow-badge.css', 'OERManager'));
             echo $view->partial('oer-manager/common/workflow-badge', ['badge' => $badge]);
+        }
+
+        // ADR-0041: the same seal as in the lists and the drawer.
+        if (Service\Seal\ReaSealState::stored($item)) {
+            $view->headLink()->appendStylesheet($view->assetUrl('css/oer-workflow-badge.css', 'OERManager'));
+            echo $view->partial('oer-manager/common/rea-seal-icon');
         }
 
         // ADR-0037 §6: the proposer reads the curator's warning here, with or without actions.
@@ -634,7 +640,7 @@ class Module extends AbstractModule implements InitProviderInterface
         echo $view->partial('oer-manager/common/workflow-actions', $buttons + [
             'rejectReasons' => $reasons->terms(Service\Workflow\ReasonVocabularies::REJECT),
             'discardReasons' => $reasons->terms(Service\Workflow\ReasonVocabularies::DISCARD),
-            'declaration' => Service\Workflow\ResponsibleDeclaration::forForm(),
+            'declaration' => Service\Workflow\ResponsibleDeclaration::from($services->get('Omeka\Settings'))->forForm(),
             'itemId' => (int) $item->id(),
             'csrf' => $csrf->getHash(),
             'proposeUrl' => $view->url('admin/oer-manager', ['action' => 'propose']),

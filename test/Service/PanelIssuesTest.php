@@ -102,11 +102,11 @@ final class PanelIssuesTest extends TestCase
     public function testFlowIssuesGoToTheFlowBar(): void
     {
         $panel = PanelIssues::build([
-            self::issue('published_out_of_flow', 'curation:status', 'Publicado fuera del flujo: el recurso educativo es público sin el estado Publicado.'),
+            self::issue('published_out_of_flow', 'curation:status', 'Público sin publicar: el recurso educativo es público sin el estado Publicado.'),
         ], self::LABELS);
 
         $this->assertSame(
-            [['severity' => 'warning', 'text' => 'Publicado fuera del flujo: el recurso educativo es público sin el estado Publicado.']],
+            [['severity' => 'warning', 'text' => 'Público sin publicar: el recurso educativo es público sin el estado Publicado.']],
             $panel['flow']
         );
         $this->assertSame([], $panel['tabs']);

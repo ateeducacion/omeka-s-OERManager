@@ -155,15 +155,12 @@ final class WorkflowServiceTest extends TestCase
     public function testProposingRecordsTheAcceptedDeclaration(): void
     {
         $service = $this->service();
-        $service->propose($this->rea(null), 'Ana', ResponsibleDeclaration::VERSION);
+        $service->propose($this->rea(null), 'Ana', 'Lo que se aceptó');
 
         $this->written(0); // only status and note are cleared: earlier acceptances stay
         [$record] = $this->writes[0]['dcterms:provenance'];
         $this->assertFalse($record['is_public']);
-        $this->assertStringContainsString(ResponsibleDeclaration::VERSION, $record['@value']);
-        foreach (ResponsibleDeclaration::POINTS as $point) {
-            $this->assertStringContainsString($point, $record['@value']);
-        }
+        $this->assertSame('Lo que se aceptó', $record['@value']);
         $annotation = $record['@annotation'];
         $this->assertSame('Ana', $annotation['dcterms:contributor'][0]['@value']);
         $this->assertSame(ResponsibleDeclaration::MARKER, $annotation['dcterms:provenance'][0]['@value']);

@@ -355,6 +355,7 @@ class ModuleRuntimeTest extends TestCase
                 }
             },
             WorkflowService::class => new WorkflowService($api, new \OERManager\Service\Curation\CurationWriter($api)),
+            'Omeka\Settings' => new \Omeka\Settings\Settings(),
             // TASK-039: a vocabulary for reject, none for discard.
             \OERManager\Service\Workflow\ReasonVocabularies::class => new \OERManager\Service\Workflow\ReasonVocabularies(
                 new \OERManager\Service\Governance\VocabEntries(41, static fn (): array => [['value' => 'Otro motivo']]),
@@ -374,13 +375,13 @@ class ModuleRuntimeTest extends TestCase
         $event->setParam('resource', $item);
         ob_start();
         $module->addWorkflowActions($event);
-        $this->assertSame('oer-manager/common/workflow-actions', ob_get_clean());
+        $this->assertSame('oer-manager/common/workflow-badge[draft]oer-manager/common/workflow-actions', ob_get_clean());
         $args = end($view->partials)[1];
         $this->assertSame(['Otro motivo'], $args['rejectReasons']);
         $this->assertNull($args['discardReasons']);
         // Redesign of 2026-11-18: the button zone brings its layout and its
-        // small script; no badge here (a private draft has no status).
-        $this->assertSame(['OERManager/css/oer-workflow-actions.css'], $view->stylesheets);
+        // small script; the draft has its badge too (ADR-0041).
+        $this->assertSame(['OERManager/css/oer-workflow-badge.css', 'OERManager/css/oer-workflow-actions.css'], $view->stylesheets);
         $this->assertSame(['OERManager/js/workflow-actions.js'], $view->scripts);
         $this->assertFalse($args['canWithdraw'], 'a private draft has nothing to withdraw');
         $this->assertSame('admin/oer-manager/withdraw-proposal', $args['withdrawUrl']);
@@ -457,6 +458,27 @@ class ModuleRuntimeTest extends TestCase
             $this->assertSame('oer-manager/common/workflow-badge[' . $badge . ']', ob_get_clean());
             $this->assertSame(['OERManager/css/oer-workflow-badge.css'], $view->stylesheets);
         }
+    }
+
+    /** ADR-0041: the item page shows the same seal as the lists. */
+    public function testTheItemPageShowsTheStoredSeal(): void
+    {
+        $acl = $this->createMock(\Omeka\Permissions\Acl::class);
+        $acl->method('userIsAllowed')->willReturn(false);
+        $module = $this->module($this->reaStateServices([0]) + [
+            'Omeka\Acl' => $acl,
+            WorkflowService::class => new WorkflowService($api = $this->createMock(Manager::class), new \OERManager\Service\Curation\CurationWriter($api)),
+        ]);
+        $seal = $this->createMock(\Omeka\Api\Representation\ValueRepresentation::class);
+        $seal->method('type')->willReturn('literal');
+        $seal->method('isPublic')->willReturn(true);
+        $seal->method('value')->willReturn(\OERManager\Service\Seal\ReaSeal::LABEL);
+        $item = $this->createMock(ItemRepresentation::class);
+        $item->method('resourceClass')->willReturn(new ResourceClassRepresentation());
+        $item->method('values')->willReturn([\OERManager\Service\Seal\ReaSeal::TERM => ['values' => [$seal]]]);
+        ob_start();
+        $module->addWorkflowActions((new Event())->setTarget(new \Laminas\View\Renderer\PhpRenderer())->setParam('resource', $item));
+        $this->assertSame('oer-manager/common/workflow-badge[draft]oer-manager/common/rea-seal-icon', ob_get_clean());
     }
 
     /** A property or class entity with its term. */
@@ -702,7 +724,7 @@ class ModuleRuntimeTest extends TestCase
         $view = new \Laminas\View\Renderer\PhpRenderer();
         ob_start();
         $module->addWorkflowActions((new Event())->setTarget($view)->setParam('resource', $item));
-        $this->assertSame('oer-manager/common/accessibility-warning', ob_get_clean());
+        $this->assertSame('oer-manager/common/workflow-badge[draft]oer-manager/common/accessibility-warning', ob_get_clean());
         $this->assertSame(['text' => 'Sin subtítulos'], end($view->partials)[1]);
     }
 

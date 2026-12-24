@@ -260,7 +260,6 @@ $recatalogAttr = $escape((string) json_encode(
             // rendered (hidden when absent) so governance.js can toggle it
             // after a save, from the apply answer's `seal.stored`.
             echo $this->partial('oer-manager/common/rea-seal-icon', [
-                'withLabel' => true,
                 'hidden' => empty($governance['seal']['stored']),
             ]);
             ?>
@@ -319,11 +318,7 @@ $recatalogAttr = $escape((string) json_encode(
         <div class="oer-workflow-bar">
             <span class="oer-workflow-state">
                 <span class="oer-visually-hidden"><?php echo $escape($translate('Estado del flujo:')); ?></span>
-                <?php if (null !== $badge): ?>
                 <?php echo $this->partial('oer-manager/common/workflow-badge', ['badge' => $badge]); ?>
-                <?php else: ?>
-                <span class="oer-workflow-draft"><?php echo $escape($translate('Borrador')); ?></span>
-                <?php endif; ?>
             </span>
             <?php if ($canReopen): ?>
             <form method="post" action="<?php echo $escape($reopenUrl); ?>" class="oer-workflow-form oer-drawer-workflow-form">
@@ -743,11 +738,13 @@ $recatalogAttr = $escape((string) json_encode(
                 $sealText = $translate('Pendiente: se actualizará al guardar el recurso educativo o al recalcular los valores derivados.'); // @translate
             } else {
                 $sealReasons = implode('; ', array_map($translate, $seal['reasons']));
-                $sealText = $translate('Sin sello') . ('' === $sealReasons ? '' : ': ' . $sealReasons); // @translate
+                $sealText = $translate('Sin sello REA') . ('' === $sealReasons ? '' : ': ' . $sealReasons); // @translate
             }
             ?>
         <p class="oer-seal" data-state="<?php echo $escape($seal['state']); ?>">
-            <span class="oer-seal-label"><?php echo $escape($translate('Sello REA')); // @translate ?>:</span>
+            <span class="oer-visually-hidden"><?php echo $escape($translate('Sello REA')); // @translate ?>:</span>
+            <?php // The style sheet hides it without the seal; governance.js only changes `data-state`. ?>
+            <?php echo $this->partial('oer-manager/common/rea-seal-icon', ['decorative' => true]); ?>
             <span class="oer-seal-text"><?php echo $escape($sealText); ?></span>
         </p>
         <?php endif; ?>

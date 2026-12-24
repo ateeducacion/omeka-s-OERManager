@@ -67,6 +67,14 @@ final class GovernanceSettings
      */
     public const DEFAULT_LICENCE = 'oermanager_default_licence';
 
+    /**
+     * Text of the responsible declaration that «Proponer» asks to accept
+     * (ADR-0040). Empty: nothing is asked.
+     */
+    public const DECLARATION_TEXT = 'oermanager_declaration_text';
+
+    public const MAX_DECLARATION_LEN = 20000;
+
     /** Tope del titular por defecto: es una etiqueta, no un texto libre. */
     public const MAX_RIGHTS_HOLDER_LEN = 200;
 
@@ -94,6 +102,14 @@ final class GovernanceSettings
             return '';
         }
         return mb_substr(trim((string) $raw), 0, self::MAX_RIGHTS_HOLDER_LEN);
+    }
+
+    /** The declaration as written, with the line breaks of any browser made equal: its version depends on them. */
+    public static function parseDeclaration(mixed $raw): string
+    {
+        return is_string($raw)
+            ? mb_substr(trim(str_replace(["\r\n", "\r"], "\n", $raw)), 0, self::MAX_DECLARATION_LEN)
+            : '';
     }
 
     /** The extensions text as written, so that a line with a mistake can be corrected. */

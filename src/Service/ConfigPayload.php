@@ -69,6 +69,8 @@ class ConfigPayload
             GovernanceSettings::RESOURCE_TYPE_EXTENSIONS,
             ''
         );
+        // TASK-098: the responsible declaration (ADR-0040).
+        $data[GovernanceSettings::DECLARATION_TEXT] = (string) $get(GovernanceSettings::DECLARATION_TEXT, '');
         // TASK-067: the REA site (ADR-0023 §1.4).
         $data[ReaSite::SETTING] = $get(ReaSite::SETTING);
         // TASK-069: the «Currículo» site (ADR-0023 §1.5).
@@ -154,6 +156,9 @@ class ConfigPayload
         );
         $settings[GovernanceSettings::RESOURCE_TYPE_EXTENSIONS] = GovernanceSettings::parseTypeExtensions(
             $post[GovernanceSettings::RESOURCE_TYPE_EXTENSIONS] ?? null
+        );
+        $settings[GovernanceSettings::DECLARATION_TEXT] = GovernanceSettings::parseDeclaration(
+            $post[GovernanceSettings::DECLARATION_TEXT] ?? null
         );
         // TASK-067: null = not configured, «REA sin sitio REA» not evaluated.
         // The controller checks that the site exists before saving it.

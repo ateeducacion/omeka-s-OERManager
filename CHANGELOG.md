@@ -39,7 +39,10 @@ First version. It manages the `lrmi:LearningResource` items (REA) of an Omeka S 
 - Curation queue with its counter, and the next REA one click away. (TASK-070)
 - «Mis propuestas» and a guided wizard to add a REA from its files. It offers the anchoring that an
   eXeLearning package declares and suggests the resource type. (TASK-077, TASK-080, TASK-082)
-- Responsible declaration, accepted and recorded with each proposal. (TASK-088)
+- Responsible declaration, accepted and recorded with each proposal. Its text is written on the configuration
+  page. (TASK-088, TASK-098)
+- One REA seal and one state badge on every page. The badge also says the visibility, and warns when both disagree.
+  (TASK-098)
 - Reasons to reject and discard from controlled lists. (TASK-039, TASK-083)
 
 - The curriculum and the thematic axes are read only for proposers and curators, although they hold a
