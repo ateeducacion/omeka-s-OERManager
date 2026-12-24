@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Listener;
 
+use OERManager\Service\Curriculum\CurriculumProtection;
 use OERManager\Service\ReaSite;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\GovernedRea;
@@ -32,6 +33,7 @@ final class ReaWriteGuard
         private readonly WorkflowScope $scope,
         private readonly \Closure $actor,
         private readonly \Closure $siteReference,
+        private readonly CurriculumProtection $curriculum,
         private readonly ?object $logger = null
     ) {
     }
@@ -55,6 +57,15 @@ final class ReaWriteGuard
         $reaSiteId = $this->reaSite->governingSiteId();
         $actor = ($this->actor)();
         $class = StatusGuard::term($entity->getResourceClass());
+
+        // 0. A REA role never creates a term of the curriculum, nor turns an item into one (ADR-0039).
+        if ($this->curriculum->deniesClass($class, $actor)) {
+            if (null === $errors) {
+                throw new \Omeka\Api\Exception\PermissionDeniedException(CurriculumProtection::MESSAGE);
+            }
+            $errors->addError('o:resource_class', CurriculumProtection::MESSAGE);
+            return;
+        }
 
         // 1. REA site on create (spec §9.3).
         if (

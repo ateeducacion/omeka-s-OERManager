@@ -6,6 +6,8 @@ namespace OERManager\Test\Permissions;
 
 use OERManager\Permissions\ReaAcl;
 use OERManager\Permissions\ReaWriteAssertion;
+use OERManager\Service\Curriculum\CurriculumProtection;
+use OERManager\Service\Curriculum\CurriculumSite;
 use OERManager\Service\ReaSite;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReaState;
@@ -45,6 +47,14 @@ final class ReaWriteAssertionTest extends TestCase
         };
     }
 
+    /** Site 13 is «Currículo» (ADR-0039). */
+    private static function curriculum(): CurriculumProtection
+    {
+        $settings = new Settings();
+        $settings->set(CurriculumSite::SETTING, 13);
+        return new CurriculumProtection($settings);
+    }
+
     private function acl(): Acl
     {
         $this->scope = new WorkflowScope();
@@ -56,7 +66,7 @@ final class ReaWriteAssertionTest extends TestCase
         $acl = Acl::core();
         $acl->addRole('site_editor', 'editor');
         $acl->allow('editor', ReaAcl::WRITE_RESOURCES, ['update', 'delete']);
-        ReaAcl::register($acl, new ReaWriteAssertion($reader, $site, $this->scope, fn () => $this->actor));
+        ReaAcl::register($acl, new ReaWriteAssertion($reader, $site, $this->scope, fn () => $this->actor, self::curriculum()));
         return $acl;
     }
 
@@ -157,7 +167,8 @@ final class ReaWriteAssertionTest extends TestCase
             $reader,
             new ReaSite($api, $settings, $connection),
             $this->scope,
-            fn () => $this->actor
+            fn () => $this->actor,
+            self::curriculum()
         ));
         $this->actor = new Actor(Actor::PROPOSER, 3);
         $this->states[10] = self::rea(null, false);
@@ -178,7 +189,7 @@ final class ReaWriteAssertionTest extends TestCase
         $reader->method('itemOfMedia')->willReturnCallback(fn (int $id) => $this->states[$id - 100] ?? ReaState::none());
         $site = $this->createStub(ReaSite::class);
         $site->method('governingSiteId')->willReturn(9);
-        return new ReaWriteAssertion($reader, $site, $this->scope, fn () => $this->actor);
+        return new ReaWriteAssertion($reader, $site, $this->scope, fn () => $this->actor, self::curriculum());
     }
 
     /** Omeka's User entity as Laminas hands it to the assertion (getRole/getId). */
@@ -301,5 +312,25 @@ final class ReaWriteAssertionTest extends TestCase
         }
         // And the core-like allow of editor is still the one the test set.
         $this->assertTrue($acl->isAllowed('editor', self::entity('Omeka\Entity\Item', 10), 'update'));
+    }
+
+    public function testOmekaOffersNoEditOfTheCurriculumToTheReaRoles(): void
+    {
+        $acl = $this->acl();
+        $cases = [
+            'a term' => [new ReaState(10, 'cur:Criterio', [13], null, true, 1), false],
+            'a term outside the site' => [new ReaState(10, 'cur:Criterio', [], null, true, 1), false],
+            'an axis' => [new ReaState(10, 'schema:DefinedTerm', [13], null, true, 1), false],
+            'an item of another site' => [new ReaState(10, 'schema:DefinedTerm', [4], null, true, 1), true],
+            'a REA draft also in the site' => [self::rea(null, false, 3, [9, 13]), true],
+        ];
+        foreach ($cases as $case => [$state, $allowed]) {
+            $this->states[10] = $state;
+            foreach (['rea_proponente' => Actor::PROPOSER, 'rea_curador' => Actor::CURATOR] as $role => $kind) {
+                $this->actor = new Actor($kind, 3);
+                $item = self::entity('Omeka\Entity\Item', 10);
+                $this->assertSame($allowed, $acl->isAllowed($role, $item, 'update'), "{$role}, {$case}");
+            }
+        }
     }
 }

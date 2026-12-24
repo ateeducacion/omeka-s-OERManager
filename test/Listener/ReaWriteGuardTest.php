@@ -6,12 +6,14 @@ namespace OERManager\Test\Listener;
 
 use Laminas\EventManager\Event;
 use OERManager\Listener\ReaWriteGuard;
+use OERManager\Service\Curriculum\CurriculumProtection;
 use OERManager\Service\ReaSite;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReaState;
 use OERManager\Service\Workflow\ReaStateReader;
 use OERManager\Service\Workflow\WorkflowScope;
 use Omeka\Api\Request;
+use Omeka\Settings\Settings;
 use PHPUnit\Framework\TestCase;
 
 /** Layer 3 (spec §6, §9.2): changes that need the stored and the hydrated state. */
@@ -254,7 +256,14 @@ final class ReaWriteGuardTest extends TestCase
         $reader->method('item')->willReturnCallback(fn (int $id) => $this->states[$id] ?? ReaState::none());
         $site = $this->createStub(ReaSite::class);
         $site->method('governingSiteId')->willReturn($reaSite);
-        return new ReaWriteGuard($reader, $site, $this->scope, fn () => $this->actor, fn (int $id) => self::site($id));
+        return new ReaWriteGuard(
+            $reader,
+            $site,
+            $this->scope,
+            fn () => $this->actor,
+            fn (int $id) => self::site($id),
+            new CurriculumProtection(new Settings())
+        );
     }
 
     private function hydrate(ReaWriteGuard $guard, object $entity, string $operation): void
@@ -300,6 +309,22 @@ final class ReaWriteGuardTest extends TestCase
         $this->actor = new Actor(Actor::OTHER, 50);
         $this->hydrate($this->guard(), self::entity(null, 'lrmi:LearningResource', [9], [], false, 50), Request::CREATE);
         $this->assertSame('o:resource_class', $this->errors[0][0] ?? null);
+    }
+
+    /** ADR-0039: a term of the curriculum comes only from EducationalCurriculum. */
+    public function testReaRolesCannotForgeACurriculumTerm(): void
+    {
+        $this->states[10] = new ReaState(10, 'dctype:Text', [9], null, false, 3);
+        foreach ([Actor::PROPOSER, Actor::CURATOR] as $kind) {
+            $this->actor = new Actor($kind, 3);
+            foreach ([[null, Request::CREATE], [10, Request::UPDATE]] as [$id, $operation]) {
+                $this->hydrate($this->guard(), self::entity($id, 'cur:SaberBasico', [9], [], false, 3), $operation);
+                $this->assertSame([['o:resource_class', CurriculumProtection::MESSAGE]], $this->errors);
+            }
+        }
+        $this->actor = new Actor(Actor::ADMIN, 1);
+        $this->hydrate($this->guard(), self::entity(null, 'cur:SaberBasico', [9], [], true, 1), Request::CREATE);
+        $this->assertSame([], $this->errors);
     }
 
     public function testOtherSitesLearningResourcesAreUntouched(): void

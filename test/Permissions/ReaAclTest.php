@@ -180,7 +180,8 @@ final class ReaAclTest extends TestCase
             $this->createStub(ReaStateReader::class),
             $this->createStub(ReaSite::class),
             new WorkflowScope(),
-            fn () => new Actor(Actor::OTHER, null)
+            fn () => new Actor(Actor::OTHER, null),
+            $this->createStub(\OERManager\Service\Curriculum\CurriculumProtection::class)
         );
         $acl = $this->aclWithIsolatedSites();
         ReaAcl::register($acl, $assertion);
