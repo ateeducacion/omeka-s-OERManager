@@ -24,7 +24,7 @@ REA could be edited; the rest was read on Omeka's native page, which lists prope
 1. **The page is «Mis recursos educativos»**: it lists drafts and published REA, not only proposals. The route and the
    privilege keep their name, `my-proposals`.
 2. **Each row has the state with its reason, the anchoring** (the master view's own cell) **and one next step**:
-   Borrador, «Continuar»; Rechazado, «Corregir»; Propuesto, «Retirar propuesta»; Publicado, «Ver en el sitio»;
+   Borrador, «Continuar», or «Modificar» after withdrawing the proposal; Rechazado, «Corregir»; Propuesto, «Retirar propuesta»; Publicado, «Ver en el sitio»;
    Descartado, none.
 3. **The title opens the drawer in every state.** `drawerDetailsAction` adds `owner` for the REA's own owner, whatever
    their role: propose with the declaration, withdraw, continue in the wizard, visit the page.

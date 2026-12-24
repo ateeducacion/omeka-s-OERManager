@@ -40,8 +40,25 @@ final class OwnerView
         return self::BRIEF[(string) $badge] ?? '';
     }
 
-    public static function explanation(?string $badge): string
+    /**
+     * The label of the wizard's link. A withdrawn proposal is a Borrador with
+     * a note (WorkflowService::withdraw(); «Proponer» clears it): its owner
+     * comes back to change it, not to finish it.
+     */
+    public static function step(?string $badge, bool $hasNote): string
     {
+        return match (true) {
+            'rejected' === $badge => 'Corregir', // @translate
+            $hasNote => 'Modificar', // @translate
+            default => 'Continuar', // @translate
+        };
+    }
+
+    public static function explanation(?string $badge, bool $hasNote = false): string
+    {
+        if ('draft' === $badge && $hasNote) {
+            return 'Has retirado la propuesta. Modifica lo que necesites y vuelve a proponerlo.'; // @translate
+        }
         return self::EXPLANATION[(string) $badge] ?? '';
     }
 }

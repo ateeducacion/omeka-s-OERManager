@@ -325,7 +325,7 @@ $recatalogAttr = $escape((string) json_encode(
                 <?php echo $this->partial('oer-manager/common/workflow-badge', ['badge' => $badge]); ?>
             </span>
             <?php if ($isProposer): ?>
-            <p class="oer-owner-explanation"><?php echo $escape($translate(OwnerView::explanation($badge))); ?><?php
+            <p class="oer-owner-explanation"><?php echo $escape($translate(OwnerView::explanation($badge, '' !== $owner['note']))); ?><?php
             if ('' !== $owner['note'] && 'draft' !== $badge):
                 ?> <b><?php echo $escape($translate('Motivo:')); ?></b> <?php echo $escape($owner['note']);
             endif; ?></p>
@@ -365,7 +365,7 @@ $recatalogAttr = $escape((string) json_encode(
             <?php endif; ?>
             <?php if (isset($owner['continueUrl'])): ?>
             <a class="button oer-dr-primary" href="<?php echo $escape($owner['continueUrl']); ?>"><?php
-                echo $escape(WorkflowStatus::REJECTED === $workflowStatus ? $translate('Corregir') : $translate('Continuar')); ?></a>
+                echo $escape($translate(OwnerView::step($badge, '' !== $owner['note']))); ?></a>
             <?php endif; ?>
             <?php if ($canPublish): ?>
             <?php

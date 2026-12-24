@@ -24,4 +24,14 @@ final class OwnerViewTest extends TestCase
         $this->assertSame('Sin proponer todavía', OwnerView::brief('draft'));
         $this->assertSame('', OwnerView::explanation(null));
     }
+
+    /** A withdrawn proposal is a Borrador with a note: it is changed, not continued. */
+    public function testAWithdrawnProposalIsModified(): void
+    {
+        $this->assertSame('Continuar', OwnerView::step('draft', false));
+        $this->assertSame('Modificar', OwnerView::step('draft', true));
+        $this->assertSame('Corregir', OwnerView::step('rejected', true));
+        $this->assertStringStartsWith('Has retirado', OwnerView::explanation('draft', true));
+        $this->assertStringStartsWith('Aún no', OwnerView::explanation('draft'));
+    }
 }

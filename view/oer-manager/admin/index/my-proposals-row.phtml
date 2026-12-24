@@ -72,7 +72,7 @@ $warning = $item->value(GovernanceFields::ACCESSIBILITY);
     <td><?php echo $escape($this->i18n()->dateFormat($item->modified() ?? $item->created())); ?></td>
     <td class="oer-owner-step">
     <?php if (null !== $continueUrl): ?>
-        <?php $label = WorkflowStatus::REJECTED === $status ? $translate('Corregir') : $translate('Continuar'); ?>
+        <?php $label = $translate(OwnerView::step($badge, '' !== $note)); ?>
         <a class="button green oer-wizard-continue" href="<?php echo $escape($continueUrl); ?>"
            aria-label="<?php echo $escape($label . ': ' . $name); ?>"><?php echo $escape($label); ?></a>
     <?php elseif ($mayWithdraw): ?>
