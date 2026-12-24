@@ -133,7 +133,7 @@ class ModuleRuntimeTest extends TestCase
         $this->module(['Omeka\ApiManager' => $api])->addSearchFilters($event);
         $filters = $event->getParam('filters');
         $this->assertSame(['keep'], $filters['Existing']);
-        $this->assertSame(['Course'], $filters['Etapa']);
+        $this->assertSame(['Course'], $filters['Curso']);
         $this->assertSame(['2'], $filters['Materia']);
         $this->assertSame(['Sin licencia'], $filters['Gobernanza']);
         $this->assertSame(['Con incidencias'], $filters['Integridad']);
@@ -157,8 +157,22 @@ class ModuleRuntimeTest extends TestCase
             'Omeka\ApiManager' => $this->createMock(Manager::class),
             'MvcTranslator' => $translator,
             \OERManager\Service\IdConstraintResolver::class => $resolver,
+            'OERManager\Service\Governance\VocabEntries\Licence' => new \OERManager\Service\Governance\VocabEntries(
+                2,
+                static fn (int $id): array => [
+                    ['uri' => 'https://creativecommons.org/licenses/by-sa/4.0/', 'label' => 'CC BY-SA'],
+                ]
+            ),
         ])->addSearchFilters($event);
         return $event->getParam('filters');
+    }
+
+    /** TASK-096: the licence filter carries a URI; its chip shows the label of the vocabulary. */
+    public function testLicenceChipShowsTheLabelOfTheVocabulary(): void
+    {
+        $uri = 'https://creativecommons.org/licenses/by-sa/4.0/';
+        $this->assertSame(['CC BY-SA'], $this->chips(['licence' => $uri])['Licencia']);
+        $this->assertSame(['http://other'], $this->chips(['licence' => 'http://other'])['Licencia']);
     }
 
     /** TASK-070: the queue, required-field and age filters have readable chips. */

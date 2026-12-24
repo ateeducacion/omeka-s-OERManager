@@ -1021,6 +1021,8 @@ return [
         // ADR-0037: the accessibility warning.
         'Aviso de accesibilidad', // @translate
         'Sin aviso de accesibilidad', // @translate
+        // TASK-096: the advanced search.
+        'Elige un término de la lista o borra el texto.', // @translate
         // TASK-095: the resource type, edited in the drawer.
         'Tipo de recurso', // @translate
         'Sin tipo', // @translate
