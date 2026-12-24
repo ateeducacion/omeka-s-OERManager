@@ -1,0 +1,73 @@
+<?php
+/**
+ * One row of the master view. The list renders every row with it, and
+ * `row` (IndexController::rowAction) one alone, to replace the row of a REA
+ * changed in the drawer (TASK-094): the markup lives here only.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var \Omeka\Api\Representation\ItemRepresentation $item
+ * @var string $integrityStatus
+ * @var bool|null $matchesFilter only when the row is served alone
+ */
+
+use OERManager\Service\Workflow\WorkflowStatus;
+
+$translate = $this->plugin('translate');
+$escape = $this->plugin('escapeHtml');
+// The sidebar loads this URL (TASK-034): the core asks each trigger for its own.
+$drawerDetailsUrl = $this->url('admin/oer-manager', ['action' => 'drawer-details']);
+$matchAttribute = isset($matchesFilter) ? ' data-matches-filter="' . ($matchesFilter ? '1' : '0') . '"' : '';
+?>
+<?php // TASK-035: no `data-api-url`; the panel no longer reads `/api`. ?>
+<tr data-resource-id="<?php echo $item->id(); ?>"<?php echo $matchAttribute; ?>
+    data-edit-url="<?php echo $escape($item->url('edit')); ?>"
+    data-integrity="<?php echo $escape($integrityStatus); ?>">
+    <td class="oer-column-select"><input type="checkbox" class="oer-row-select" name="resource_ids[]" value="<?php echo $item->id(); ?>" aria-label="<?php echo $escape($translate('Seleccionar recurso educativo')); ?>"></td>
+    <td class="oer-column-title">
+        <div class="oer-title-cell">
+            <?php
+            // El item 4359 del catálogo real no tiene dcterms:title y salía
+            // como enlace vacío: invisible en cualquier listado (TASK-027 §3).
+            $title = trim((string) $item->displayTitle(''));
+            ?>
+            <?php
+            // Disparador nativo del sidebar (ADR-0017 §1): el core
+            // delega en `#content` sobre `a.sidebar-content`, pide la
+            // URL y la inyecta. El módulo no reimplementa apertura,
+            // cierre ni estado de carga. Se conserva `oer-open-drawer`
+            // porque hay CSS y JS colgando de ella. Sin `aria-expanded`:
+            // esto ya no es un desplegable.
+            ?>
+            <a href="#" class="oer-open-drawer sidebar-content<?php echo '' === $title ? ' oer-title-missing' : ''; ?>"
+               data-item-id="<?php echo $item->id(); ?>"
+               data-sidebar-selector="#oer-detail-sidebar"
+               data-sidebar-content-url="<?php echo $escape($drawerDetailsUrl . '?id=' . $item->id()); ?>">
+                <?php echo $escape('' === $title ? $translate('(sin título)') : $title); ?>
+            </a>
+            <?php
+            // RF-017: la insignia sale del valor que la representación
+            // de la fila ya trae cargado; ninguna consulta por fila.
+            $workflowBadge = WorkflowStatus::badge(WorkflowStatus::normalize(
+                $item->value(WorkflowStatus::STATUS_TERM)?->value()
+            ));
+            ?>
+            <ul class="actions">
+                <?php if (null !== $workflowBadge): ?>
+                <li><?php echo $this->partial('oer-manager/common/workflow-badge', ['badge' => $workflowBadge]); ?></li>
+                <?php endif; ?>
+                <?php
+                // TASK-011: the stored AI proposal, from the values the row already holds.
+                $proposalTexts = array_map(
+                    static fn ($value): string => (string) $value->value(),
+                    $item->value(\OERManager\Service\Ai\StoredProposal::TERM, ['all' => true, 'default' => []])
+                );
+                ?>
+                <?php if (\OERManager\Service\Ai\StoredProposal::anyMarked($proposalTexts)): ?>
+                <li><span class="oer-ai-badge" title="<?php echo $escape($translate('Tiene una propuesta de IA pendiente de revisar')); ?>"><?php echo $translate('IA'); ?></span></li>
+                <?php endif; ?>
+                <li><?php echo $item->link('', 'edit', ['class' => 'o-icon-edit', 'title' => $translate('Editar')]); ?></li>
+            </ul>
+        </div>
+    </td>
+    <?php echo $this->browse()->renderContentRow('oer_items', $item); ?>
+</tr>

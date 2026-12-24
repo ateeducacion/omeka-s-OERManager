@@ -977,6 +977,75 @@ class IndexControllerTest extends TestCase
         $this->assertNotSame('', (string) $view->getVariable('recatalogCsrf'));
     }
 
+    /** TASK-094: one row, as the page renders it, for the REA changed in the drawer. */
+    public function testTheRowSaysWhetherTheReaStillMatchesTheFilters(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_curador');
+        $this->params->query = ['id' => '7', 'title' => 'Course', 'page' => '4', 'sort_by' => 'created'];
+        $view = $this->controller->rowAction();
+        $this->assertSame('oer-manager/admin/index/row', $view->getTemplate());
+        $this->assertTrue($view->terminal());
+        $this->assertSame($this->item, $view->getVariable('item'));
+        $this->assertSame('ok', $view->getVariable('integrityStatus'));
+        $this->assertTrue($view->getVariable('matchesFilter'));
+        // The filters, narrowed to the one REA.
+        $this->assertSame([7], end($this->searches)['id']);
+
+        // A computed filter: the REA has no issues left.
+        $this->params->query = ['id' => '7', 'integrity' => 'warning'];
+        $this->assertFalse($this->controller->rowAction()->getVariable('matchesFilter'));
+        $this->issues = [['severity' => 'warning', 'code' => 'x', 'field' => 'y', 'message' => 'z']];
+        $this->assertTrue($this->controller->rowAction()->getVariable('matchesFilter'));
+    }
+
+    public function testTheRowOfAReaThatLeftTheQueueNoLongerMatches(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_curador');
+        $ids = [5, 7];
+        $this->dependencies['idConstraintResolver']->method('resolve')->willReturnCallback(
+            function () use (&$ids): array {
+                return $ids;
+            }
+        );
+        $this->params->query = ['id' => '7', 'status' => 'queue'];
+        $this->assertTrue($this->controller->rowAction()->getVariable('matchesFilter'));
+        $ids = [5];
+        $this->assertFalse($this->controller->rowAction()->getVariable('matchesFilter'));
+    }
+
+    public function testARowThatCannotBeReadIsNotFound(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_curador');
+        $this->params->query = ['id' => '7'];
+        $this->missingItem = true;
+        foreach (['row', 'myProposalsRow'] as $action) {
+            $this->controller->plugins['response'] = new \Laminas\Http\Response();
+            $this->assertSame(404, $this->controller->{$action . 'Action'}()->getStatusCode(), $action);
+        }
+    }
+
+    public function testTheProposalsRowIsOnlyForTheOwner(): void
+    {
+        // A curator reads any REA, but this page lists only their own.
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_curador');
+        $this->params->query = ['id' => '7'];
+        $this->assertSame(404, $this->controller->myProposalsRowAction()->getStatusCode());
+
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = new class {
+            public function id()
+            {
+                return 3;
+            }
+        };
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $view = $this->controller->myProposalsRowAction();
+        $this->assertSame('oer-manager/admin/index/my-proposals-row', $view->getTemplate());
+        $this->assertFalse($view->getVariable('mayEdit'));
+        $this->assertTrue($view->getVariable('mayWithdraw'));
+        $this->assertNotSame('', (string) $view->getVariable('recatalogCsrf'));
+    }
+
     /** TASK-076, TASK-085: a global administrator's action; POST with a valid token only. */
     public function testResyncDerivedNeedsPostAndCsrf(): void
     {

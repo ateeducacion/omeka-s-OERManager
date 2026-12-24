@@ -26,6 +26,7 @@ export function readConfig() {
         aiEnabled: flag(d.aiEnabled),
         recatalogCsrf: d.recatalogCsrf,
         drawerHistoryUrl: d.drawerHistoryUrl,
+        rowUrl: d.rowUrl || '',
         totalResults: Number(d.totalResults || 0),
         canBatchGovernance: flag(d.canBatchGovernance),
         aiProposalDiscardUrl: d.aiProposalDiscardUrl,

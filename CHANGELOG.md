@@ -1,0 +1,68 @@
+# Changelog
+
+What changes for the people who use, install or run OERManager. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the versions follow
+[Semantic Versioning](https://semver.org/). The full history of each `TASK` is in the backlog of the
+[repository](https://github.com/ateeducacion/omeka-s-OERManager/tree/main/docs).
+
+## [1.0.0] - Unreleased
+
+First version. It manages the `lrmi:LearningResource` items (REA) of an Omeka S catalogue.
+
+### Catalogue
+
+- Master view of the REA with its own configurable columns, quick filters, advanced search and filter
+  chips. (TASK-003, TASK-028, TASK-045)
+- Detail drawer with four tabs: curriculum, governance, resource and history. When it leaves a REA that
+  was changed in it, the row of the table shows the change. (TASK-034, TASK-090, TASK-094)
+- Integrity check of each REA: required fields, licence, curricular anchoring, links and downloadable
+  file. (TASK-005, TASK-084)
+- Statistics with a coverage map by subject and course, filters by year, stage and course, and CSV
+  export. (TASK-006, TASK-047)
+
+### Curation
+
+- Re-cataloguer: course, subject, knowledge, criteria and thematic axes chosen from the curriculum, with
+  a review before writing. At most three axes, suggested from the subject. (TASK-004, TASK-064, TASK-065,
+  TASK-086)
+- Licence, authorship, publisher, rights holder, source, resource type and accessibility warning, one
+  REA at a time; the licence and authorship also in batches. (TASK-028, TASK-083, TASK-095)
+- History of every curation change, private, with undo for single changes and for governance batches.
+  (TASK-007, TASK-028, TASK-074)
+- Seal of open educational resource derived from the licence. (TASK-085)
+
+### Workflow
+
+- Two roles, proposer and curator, and the states Borrador, Propuesto, Rechazado, Descartado and
+  Publicado. The visibility and the writes of a REA follow them on every path, Omeka's own form and API
+  included. (TASK-067, TASK-078, TASK-079)
+- Curation queue with its counter, and the next REA one click away. (TASK-070)
+- «Mis propuestas» and a guided wizard to add a REA from its files. It offers the anchoring that an
+  eXeLearning package declares and suggests the resource type. (TASK-077, TASK-080, TASK-082)
+- Responsible declaration, accepted and recorded with each proposal. (TASK-088)
+- Reasons to reject and discard from controlled lists. (TASK-039, TASK-083)
+
+### AI assistance (optional, off without a configured model)
+
+- Proposal of the curricular anchoring and the axes from the REA's metadata and files, with a reason for
+  each knowledge and criterion. A person reviews it before anything is written. (TASK-010, TASK-015,
+  TASK-019, TASK-023, TASK-091)
+- Proposals in batches, in the background. (TASK-011)
+- Reads PDF, ZIP, SCORM and eXeLearning packages, and images if vision is enabled. Enabling it sends the
+  content of the files to the configured provider. (TASK-019, TASK-053, TASK-060)
+
+### Administration
+
+- Configuration page in the admin menu, where vocabularies, sites and item sets are chosen by name.
+  (TASK-029, TASK-092)
+- Commands for omeka-s-cli: integrity, statistics, configuration, lot import, and migration and links of
+  the thematic axes. See the README. (TASK-072, TASK-086)
+
+### Requirements
+
+- Omeka S 4.0 or later and PHP 8.2 or later. **Omeka does not check the PHP version when a module is
+  installed from a ZIP.**
+- The curriculum is loaded by the EducationalCurriculum module; OERManager only reads it.
+- PHP's `zip` extension to read packages.
+- Before installing in production, follow the deployment runbook of the repository
+  ([docs/deployment.md](https://github.com/ateeducacion/omeka-s-OERManager/blob/main/docs/deployment.md)).

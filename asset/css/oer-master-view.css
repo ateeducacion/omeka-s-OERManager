@@ -2139,10 +2139,21 @@ body.oer-master-view.sidebar-open footer {
     color: var(--oer-muted);
 }
 
-#oer-master-view-table .oer-row-done-status {
+#oer-master-view-table .oer-row-done-status,
+#oer-master-view-table .oer-row-note {
     margin-inline-start: 0.5em;
     font-style: italic;
     white-space: nowrap;
+}
+
+/* TASK-094: the note says it in words; the bar only helps to find the row. */
+#oer-master-view-table .oer-row-note {
+    color: var(--oer-muted);
+    white-space: normal;
+}
+
+#oer-master-view-table tr.oer-row-outdated .oer-row-note {
+    color: var(--oer-warn, #955c0d);
 }
 
 /* The row's badge still shows the state before the action. */

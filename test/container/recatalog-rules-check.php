@@ -30,6 +30,7 @@ if (PHP_SAPI !== 'cli') {
 
 chdir('/var/www/html');
 require 'bootstrap.php';
+require_once __DIR__ . '/local-media.php';
 
 use OERManager\Service\IntegrityChecker;
 use OERManager\Service\MasterViewQuery;
@@ -230,7 +231,7 @@ try {
     }
     check('a complete, aligned REA exists to copy (read only)', null !== $source, (string) $term);
     $titleProperty = $api->search('properties', ['term' => 'dcterms:title'])->getContent()[0]->id();
-    $make = static function (string $title, int $ownerId) use ($api, $source, $classId, $reaSiteId, $titleProperty, &$created): int {
+    $make = static function (string $title, int $ownerId) use ($api, $services, $adminId, $source, $classId, $reaSiteId, $titleProperty, &$created): int {
         $data = [
             'o:resource_class' => ['o:id' => $classId],
             'o:owner' => ['o:id' => $ownerId],
@@ -253,13 +254,8 @@ try {
             }
         }
         // ADR-0028: «Confirmar y publicar» needs a downloadable file
-        // (`missing_downloadable`). The fixtures get one: Omeka's own theme
-        // image, ingested from the local web server, deleted with the item.
-        $data['o:media'] = [[
-            'o:ingester' => 'url',
-            'ingest_url' => 'http://localhost:8080/application/asset/img/theme.jpg',
-            'o:is_public' => false,
-        ]];
+        // (`missing_downloadable`). The fixtures get one, deleted with the item.
+        $data['o:media'] = [localImageMedia($services, $adminId)];
         $id = (int) $api->create('items', $data)->getContent()->id();
         $created['items'][] = $id;
         return $id;
@@ -316,7 +312,8 @@ try {
     $pFlow = $p->csrf('/admin/item/' . $draft);
     $cFlow = $c->csrf('/admin/oer-manager/drawer-details?id=' . $draft);
     foreach ([$rejected, $proposed, $published, $discarded] as $id) {
-        $p->post('propose', ['id' => $id, 'csrf' => $pFlow]);
+        $p->post('propose', ['id' => $id, 'csrf' => $pFlow,
+            'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     }
     $c->post('reject-proposal', ['id' => $rejected, 'csrf' => $cFlow, 'reason' => 'T035']);
     $r = $c->post('publish-proposal', ['id' => $published, 'csrf' => $cFlow]);

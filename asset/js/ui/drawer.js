@@ -28,6 +28,18 @@ function sidebar() {
     return document.querySelector(SIDEBAR_SELECTOR);
 }
 
+/**
+ * By id, not by the kept element: `rowRefresh.js` may have replaced the row
+ * since it was opened (TASK-094).
+ */
+function focusOpener() {
+    const itemId = lastOpener ? lastOpener.dataset.itemId : null;
+    const opener = itemId && document.querySelector(`.oer-open-drawer[data-item-id="${itemId}"]`);
+    if (opener) {
+        opener.focus();
+    }
+}
+
 function unmarkRow() {
     document.querySelectorAll('.oer-row-open').forEach((row) => row.classList.remove('oer-row-open'));
 }
@@ -110,9 +122,7 @@ export function initDrawer(config) {
         }
         Omeka.closeSidebar($(panel));
         unmarkRow();
-        if (lastOpener) {
-            lastOpener.focus();
-        }
+        focusOpener();
     });
 
     // Cerrar con el aspa también devuelve el foco a la fila que lo abrió.
@@ -121,8 +131,6 @@ export function initDrawer(config) {
             return;
         }
         unmarkRow();
-        if (lastOpener) {
-            lastOpener.focus();
-        }
+        focusOpener();
     });
 }

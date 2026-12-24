@@ -979,6 +979,8 @@ return [
     'js_translate_strings' => [
         'Editar', // @translate
         'Completar', // @translate
+        'Ya no cumple el filtro', // @translate
+        'Puede no estar al día: recarga la página', // @translate
         'Resolver en el editor', // @translate
         'Revisar en el editor', // @translate
         'Elige primero la asignatura (materia en curso) para ver sus saberes y criterios.', // @translate

@@ -10,6 +10,7 @@ import { initAiPropose } from './ui/aiPropose.js';
 import { initSearchForm } from './ui/searchForm.js';
 import { initWorkflowDrawer } from './ui/workflowDrawer.js';
 import { initQueueFlow } from './ui/queueFlow.js';
+import { initRowRefresh } from './ui/rowRefresh.js';
 import { initGovernanceBatch } from './ui/governanceBatch.js';
 import { initAiBatch } from './ui/aiBatch.js';
 
@@ -29,6 +30,7 @@ if (config) {
     initSearchForm();
     initWorkflowDrawer();
     initQueueFlow();
+    initRowRefresh(config);
     initGovernanceBatch(config);
     initAiBatch(config);
 }
