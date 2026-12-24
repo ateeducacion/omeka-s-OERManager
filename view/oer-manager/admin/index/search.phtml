@@ -163,7 +163,8 @@ $subject = $current('subject');
         <legend><?php echo $translate('Recurso'); ?></legend>
         <?php
         $text('title', $translate('Título'), $translate('Encuentra los títulos que contienen este texto.'));
-        if ($itemSets) {
+        // A filter already in use is kept even without collections to offer.
+        if ($itemSets || '' !== $current('item_set_id')) {
             $select('item_set_id', $translate('Colección'), $itemSets, $translate('Todas'), true);
         }
         if ($resourceTypeValues) {

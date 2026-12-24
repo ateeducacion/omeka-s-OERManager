@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Listener;
 
+use OERManager\Service\Curriculum\CurriculumProtection;
 use OERManager\Service\ReaSite;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\GovernedRea;
@@ -32,6 +33,7 @@ final class ReaWriteGuard
         private readonly WorkflowScope $scope,
         private readonly \Closure $actor,
         private readonly \Closure $siteReference,
+        private readonly CurriculumProtection $curriculum,
         private readonly ?object $logger = null
     ) {
     }
@@ -66,6 +68,15 @@ final class ReaWriteGuard
         }
 
         $after = $this->hydrated($entity, $id, $class);
+        // A REA role never creates a term or an axis, nor turns an item into one (ADR-0039).
+        if ($this->curriculum->deniesResult($entity, $after, $actor, $reaSiteId)) {
+            if (null === $errors) {
+                throw new \Omeka\Api\Exception\PermissionDeniedException(CurriculumProtection::MESSAGE);
+            }
+            $errors->addError('o:resource_class', CurriculumProtection::MESSAGE);
+            return;
+        }
+
         $governedBefore = $before->governed($reaSiteId);
         $governedAfter = GovernedRea::is($after->classTerm, $after->siteIds, null !== $after->status, $reaSiteId);
         if (!$governedBefore && !$governedAfter) {

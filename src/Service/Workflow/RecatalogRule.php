@@ -31,9 +31,9 @@ final class RecatalogRule
     /** Refusal codes, in the order they are checked. */
     public const ROLE = 'role';
     public const DISCARDED = 'discarded';
-    public const NO_UPDATE = 'no_update';
     public const NOT_OWNER = 'not_owner';
     public const STATUS = 'status';
+    public const NO_UPDATE = 'no_update';
 
     /** @var array<string, string> refusal code => message */
     public const MESSAGES = [
@@ -75,17 +75,17 @@ final class RecatalogRule
         if (WorkflowStatus::DISCARDED === $status) {
             return self::DISCARDED;
         }
-        if (!$canUpdate) {
-            return self::NO_UPDATE;
+        if (self::PROPOSER === $profile) {
+            if (!$isOwner) {
+                return self::NOT_OWNER;
+            }
+            // Private Borrador or Rechazado: the states in which the author may propose. Asked before
+            // the native permission, which ADR-0026 also closes there: this reason says what to do.
+            if (!WorkflowStatus::canPropose($status, $isPublic)) {
+                return self::STATUS;
+            }
         }
-        if (self::CURATOR === $profile) {
-            return null;
-        }
-        if (!$isOwner) {
-            return self::NOT_OWNER;
-        }
-        // Private Borrador or Rechazado: the states in which the author may propose.
-        return WorkflowStatus::canPropose($status, $isPublic) ? null : self::STATUS;
+        return $canUpdate ? null : self::NO_UPDATE;
     }
 
     /**

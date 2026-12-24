@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Permissions;
 
 use Laminas\Permissions\Acl\Assertion\AssertionInterface;
+use OERManager\Service\Curriculum\CurriculumProtection;
 use OERManager\Service\ReaSite;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReaState;
@@ -29,7 +30,8 @@ final class ReaWriteAssertion implements AssertionInterface
         private readonly ReaStateReader $reader,
         private readonly ReaSite $reaSite,
         private readonly WorkflowScope $scope,
-        private readonly \Closure $actor
+        private readonly \Closure $actor,
+        private readonly CurriculumProtection $curriculum
     ) {
     }
 
@@ -51,14 +53,14 @@ final class ReaWriteAssertion implements AssertionInterface
             'Omeka\Entity\Media' => [ReaWritePolicy::MEDIA, $this->reader->itemOfMedia((int) $id)],
             default => [null, ReaState::none()],
         };
-        if (
-            null === $action
-            || !$state->governed($this->reaSite->governingSiteId())
-            || $this->scope->covers($state->id)
-        ) {
+        if (null === $action || $this->scope->covers($state->id)) {
             return false;
         }
-        return null !== ReaWritePolicy::denial($action, $state, $this->actorFor($role));
+        $reaSiteId = $this->reaSite->governingSiteId();
+        $actor = $this->actorFor($role);
+        return $state->governed($reaSiteId)
+            ? null !== ReaWritePolicy::denial($action, $state, $actor)
+            : $this->curriculum->denies($state, $actor, $reaSiteId);
     }
 
     /**

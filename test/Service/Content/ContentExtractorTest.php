@@ -6,6 +6,7 @@ namespace OERManager\Test\Service\Content;
 
 use OERManager\Service\Content\ContentExtractor;
 use OERManager\Service\Content\ExtractedContent;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -96,6 +97,27 @@ final class ContentExtractorTest extends TestCase
             ->extract('', [['path' => $pdf]]);
 
         $this->assertStringContainsString('Saberes basicos mates', $content->text());
+    }
+
+    /**
+     * GHSA-2fjp-6r8q-fg35: smalot/pdfparser up to 2.14 followed a form that
+     * draws itself until PHP ran out of stack (exit 139). Without isolation,
+     * as under FPM, that kills the request, so both ways are checked.
+     */
+    #[DataProvider('isolationModes')]
+    public function testAPdfWhoseFormInvokesItselfIsRead(bool $isolated): void
+    {
+        $content = (new ContentExtractor(['pdf_isolation' => $isolated]))
+            ->extract('', [['path' => dirname(__DIR__, 2) . '/fixtures/self-invoking-form.pdf']]);
+
+        $this->assertSame([], $content->skipped());
+        $this->assertStringContainsString('a', $content->text());
+    }
+
+    /** @return array<string, array{bool}> */
+    public static function isolationModes(): array
+    {
+        return ['in the worker' => [true], 'in process' => [false]];
     }
 
     public function testMalformedPdfIsSkippedGracefully(): void

@@ -107,7 +107,6 @@ final class ReaAcl
                 'ai-propose',
                 'ai-propose-status',
                 'ai-propose-cancel',
-                'ai-evaluate',
                 // Visibility escape hatch, accepted by the owner (ADR-0018 addendum).
                 'set-visibility',
                 // Workflow. `propose` too: one global role per user, and team

@@ -147,6 +147,11 @@ Se recupera ~4 em de ancho de tabla sin perder la señal. El coste es que la tab
 
 **285 tests PHP (669 aserciones) y 48 tests JS**, subiendo desde 252/37 al empezar la rebanada. **No verificado y declarado como tal:** la UI en navegador con sesión real (columna Integridad, columna Curricular, riel re-anclado), que entra en la deuda de TASK-030 junto con el resto del JS del módulo.
 
+## Nota (2026-12-24)
+
+The `ai-evaluate` endpoint, which this record left without an interface, is removed (TASK-097): it started paid calls
+to the model on a GET request, without a CSRF token. The offline evaluation stays in `test/container/evaluation-set.php`.
+
 ## Fuentes
 
 - `docs/superpowers/specs/2026-07-27-campos-ui-design.md` (estudio de TASK-027).

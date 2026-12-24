@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Listener;
 
+use OERManager\Service\Curriculum\CurriculumProtection;
 use OERManager\Service\ReaSite;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReaState;
@@ -28,6 +29,7 @@ final class ReaWriteGate
         private readonly ReaSite $reaSite,
         private readonly WorkflowScope $scope,
         private readonly \Closure $actor,
+        private readonly CurriculumProtection $curriculum,
         private readonly ?object $logger = null
     ) {
     }
@@ -94,14 +96,25 @@ final class ReaWriteGate
 
     private function check(string $action, ReaState $state): void
     {
-        if (!$state->governed($this->reaSite->governingSiteId()) || $this->scope->covers($state->id)) {
+        if ($this->scope->covers($state->id)) {
             return;
         }
+        $reaSiteId = $this->reaSite->governingSiteId();
         $actor = ($this->actor)();
-        $code = ReaWritePolicy::denial($action, $state, $actor);
-        if (null === $code) {
+        if (!$state->governed($reaSiteId)) {
+            if ($this->curriculum->denies($state, $actor, $reaSiteId)) {
+                $this->refuse($action, $state, $actor, 'curriculum', CurriculumProtection::MESSAGE);
+            }
             return;
         }
+        $code = ReaWritePolicy::denial($action, $state, $actor);
+        if (null !== $code) {
+            $this->refuse($action, $state, $actor, $code, ReaWritePolicy::message($code));
+        }
+    }
+
+    private function refuse(string $action, ReaState $state, Actor $actor, string $code, string $message): never
+    {
         $this->logger?->warn(sprintf(
             'OERManager: REA write refused (user %s, %s, item %d, %s, %s)',
             $actor->userId ?? '-',
@@ -110,6 +123,6 @@ final class ReaWriteGate
             $action,
             $code
         ));
-        throw new PermissionDeniedException(ReaWritePolicy::message($code));
+        throw new PermissionDeniedException($message);
     }
 }

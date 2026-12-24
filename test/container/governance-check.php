@@ -182,9 +182,10 @@ if ([] === ($vocabUris ?? [])) {
         === LicenceStatus::of([['type' => 'uri', 'uri' => 'https://example.org/not-a-licence/']], $vocabUris));
 }
 
-// 1.4 ACL: governance-apply at the recatalog-apply level, never for author.
+// 1.4 ACL: governance-apply is the curator's (TASK-067), never the proposer's nor a native role's.
 $acl = $services->get('Omeka\Acl');
-foreach (['editor' => true, 'site_admin' => true, 'reviewer' => true, 'author' => false] as $role => $expected) {
+foreach (['rea_curador' => true, 'rea_proponente' => false, 'site_editor' => false, 'editor' => false,
+    'site_admin' => false, 'reviewer' => false, 'author' => false] as $role => $expected) {
     if (!$acl->hasRole($role)) {
         skip("governance-apply for $role", 'role does not exist in this installation');
         continue;

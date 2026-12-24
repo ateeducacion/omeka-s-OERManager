@@ -139,8 +139,15 @@ echo "   dead_link=$deadLinks  literal_in_link_property=$literals  missing_licen
 
 // D2: el estudio contó 4 valores literales en properties de enlace. Si el dato
 // no ha cambiado deben aflorar ahora, cuando antes pasaban por «ok».
-check('los valores literales en properties de enlace afloran', $literals > 0,
-    "se esperaban ~4 y se han encontrado $literals");
+$stored = (int) $services->get('Omeka\Connection')->fetchOne(<<<'SQL'
+    SELECT COUNT(*) FROM value v JOIN property p ON p.id = v.property_id JOIN vocabulary vo ON vo.id = p.vocabulary_id
+    JOIN resource r ON r.id = v.resource_id JOIN resource_class rc ON rc.id = r.resource_class_id
+    WHERE rc.local_name = 'LearningResource' AND v.value_resource_id IS NULL
+        AND CONCAT(vo.prefix, ':', p.local_name) IN ('lrmi:educationalLevel', 'schema:about', 'lrmi:teaches',
+            'lrmi:assesses', 'dcterms:relation')
+    SQL);
+check('los valores literales en properties de enlace afloran', ($literals > 0) === ($stored > 0),
+    "guardados: $stored; avisados: $literals");
 
 // D-5: el check anterior aquí comparaba $deadLinks con 0, y $deadLinks SIEMPRE
 // es 0 por el mismo motivo por el que esta comprobación existe — es el mismo

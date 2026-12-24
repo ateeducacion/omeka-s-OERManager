@@ -6,12 +6,17 @@ namespace OERManager\Test\Listener;
 
 use Laminas\EventManager\Event;
 use OERManager\Listener\ReaWriteGuard;
+use OERManager\Service\Curriculum\CurriculumProtection;
+use OERManager\Service\Curriculum\CurriculumSite;
+use OERManager\Service\Curriculum\CurriculumTerms;
+use OERManager\Service\CurriculumSearch;
 use OERManager\Service\ReaSite;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReaState;
 use OERManager\Service\Workflow\ReaStateReader;
 use OERManager\Service\Workflow\WorkflowScope;
 use Omeka\Api\Request;
+use Omeka\Settings\Settings;
 use PHPUnit\Framework\TestCase;
 
 /** Layer 3 (spec §6, §9.2): changes that need the stored and the hydrated state. */
@@ -88,7 +93,9 @@ final class ReaWriteGuardTest extends TestCase
         array $statusTexts,
         bool $public,
         ?int $ownerId,
-        array $mediaPublic = []
+        array $mediaPublic = [],
+        array $itemSetIds = [],
+        ?int $axesSetId = null
     ): object {
         $sites = new class (array_combine($siteIds, array_map([self::class, 'site'], $siteIds)) ?: []) implements \IteratorAggregate {
             public function __construct(private array $sites)
@@ -156,6 +163,24 @@ final class ReaWriteGuardTest extends TestCase
                 return null;
             }
         }, $statusTexts);
+        if (null !== $axesSetId) {
+            $values[] = new class (self::member('schema:inDefinedTermSet'), self::site($axesSetId)) {
+                public function __construct(private object $property, private object $target)
+                {
+                }
+
+                public function getProperty(): object
+                {
+                    return $this->property;
+                }
+
+                public function getValueResource(): object
+                {
+                    return $this->target;
+                }
+            };
+        }
+        $itemSets = array_map([self::class, 'site'], $itemSetIds);
         $media = array_map(fn (bool $p) => new class ($p) {
             public function __construct(private bool $public)
             {
@@ -172,7 +197,7 @@ final class ReaWriteGuardTest extends TestCase
             }
         }, $mediaPublic);
 
-        return new class ($id, self::member($class), $sites, $values, $public, $ownerId, $media) {
+        return new class ($id, self::member($class), $sites, $values, $public, $ownerId, $media, $itemSets) {
             public function __construct(
                 private ?int $id,
                 private ?object $class,
@@ -180,8 +205,14 @@ final class ReaWriteGuardTest extends TestCase
                 private array $values,
                 private bool $public,
                 private ?int $ownerId,
-                private array $media
+                private array $media,
+                private array $itemSets
             ) {
+            }
+
+            public function getItemSets(): array
+            {
+                return $this->itemSets;
             }
 
             public function getId(): ?int
@@ -247,6 +278,16 @@ final class ReaWriteGuardTest extends TestCase
         };
     }
 
+    /** Site 13 is «Currículo», item set 40 the curriculum and item 50 the set of axes (ADR-0039). */
+    private static function curriculum(): CurriculumProtection
+    {
+        $settings = new Settings();
+        $settings->set(CurriculumSite::SETTING, 13);
+        $settings->set(CurriculumTerms::SCHEME_SETTING, 40);
+        $settings->set(CurriculumSearch::AXIS_SETTING, 50);
+        return new CurriculumProtection($settings);
+    }
+
     private function guard(?int $reaSite = 9, ?ReaStateReader $reader = null): ReaWriteGuard
     {
         $this->scope = new WorkflowScope();
@@ -254,7 +295,14 @@ final class ReaWriteGuardTest extends TestCase
         $reader->method('item')->willReturnCallback(fn (int $id) => $this->states[$id] ?? ReaState::none());
         $site = $this->createStub(ReaSite::class);
         $site->method('governingSiteId')->willReturn($reaSite);
-        return new ReaWriteGuard($reader, $site, $this->scope, fn () => $this->actor, fn (int $id) => self::site($id));
+        return new ReaWriteGuard(
+            $reader,
+            $site,
+            $this->scope,
+            fn () => $this->actor,
+            fn (int $id) => self::site($id),
+            self::curriculum()
+        );
     }
 
     private function hydrate(ReaWriteGuard $guard, object $entity, string $operation): void
@@ -300,6 +348,48 @@ final class ReaWriteGuardTest extends TestCase
         $this->actor = new Actor(Actor::OTHER, 50);
         $this->hydrate($this->guard(), self::entity(null, 'lrmi:LearningResource', [9], [], false, 50), Request::CREATE);
         $this->assertSame('o:resource_class', $this->errors[0][0] ?? null);
+    }
+
+    /** @return array<string, array{0:?string,1:list<int>,2:list<int>,3:?int,4:bool}> */
+    public static function forgedTerms(): array
+    {
+        return [
+            'a cur: class' => ['cur:SaberBasico', [9], [], null, true],
+            'in the «Currículo» site' => ['dctype:Text', [13], [], null, true],
+            'in the curriculum item set' => ['dctype:Text', [9], [40], null, true],
+            'an axis of the REA site' => ['schema:DefinedTerm', [9], [], 50, true],
+            'a REA made an axis' => ['lrmi:LearningResource', [9], [], 50, true],
+            'a term of another set' => ['schema:DefinedTerm', [9], [41], 51, false],
+            'a REA also in the «Currículo» site' => ['lrmi:LearningResource', [13], [], null, false],
+        ];
+    }
+
+    /** ADR-0039: terms and axes come only from an administrator or EducationalCurriculum. */
+    #[\PHPUnit\Framework\Attributes\DataProvider('forgedTerms')]
+    public function testReaRolesCannotForgeATermOrAnAxis(
+        ?string $class,
+        array $sites,
+        array $itemSets,
+        ?int $axesSet,
+        bool $refused
+    ): void {
+        $entity = static fn (?int $id) => self::entity($id, $class, $sites, [], false, 3, [], $itemSets, $axesSet);
+        $expected = $refused ? [['o:resource_class', CurriculumProtection::MESSAGE]] : [];
+        $this->states[10] = 'lrmi:LearningResource' === $class
+            ? new ReaState(10, $class, [9], null, false, 3)
+            : new ReaState(10, 'dctype:Text', [9], null, false, 3);
+        foreach ([Actor::PROPOSER, Actor::CURATOR] as $kind) {
+            $this->actor = new Actor($kind, 3);
+            $this->hydrate($this->guard(), $entity(null), Request::CREATE);
+            $this->assertSame($expected, $this->errors, "{$kind} creates");
+            if ($refused) {
+                $this->hydrate($this->guard(), $entity(10), Request::UPDATE);
+                $this->assertSame($expected, $this->errors, "{$kind} updates");
+            }
+        }
+        $this->actor = new Actor(Actor::ADMIN, 1);
+        $this->hydrate($this->guard(), $entity(null), Request::CREATE);
+        $this->assertSame([], $this->errors);
     }
 
     public function testOtherSitesLearningResourcesAreUntouched(): void

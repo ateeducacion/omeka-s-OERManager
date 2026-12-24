@@ -19,10 +19,9 @@ if (PHP_SAPI !== 'cli') {
  * one existing REA to copy its values; it never writes to the existing REA,
  * users or the curriculum. Every re-cataloguing it applies is undone at once.
  *
- * Isolation: the throwaway users get `limit_to_granted_sites = 0` ON PURPOSE,
- * so the curriculum (in no site until TASK-069) can be searched by a
- * non-administrator. The curriculum search with isolation on is reported as
- * PENDING (TASK-069), not as a failure.
+ * Isolation: ON for the throwaway users (`limit_to_granted_sites = 1`, the
+ * production default). They read the curriculum through a viewer permission
+ * on the configured «Currículo» site (TASK-069), as in docs/deployment.md.
  *
  * Usage (inside the container; the web server answers on localhost:8080):
  *   php /var/www/html/volume/modules/OERManager/test/container/recatalog-rules-check.php [rea_site_id=1]
@@ -186,6 +185,7 @@ $browsers = [];
 
 try {
     $reaSite = $em->find(\Omeka\Entity\Site::class, $reaSiteId);
+    $curriculumSiteId = (int) $services->get('Omeka\Settings')->get('oermanager_curriculum_site_id');
     foreach ($accounts as $key => $role) {
         $user = new \Omeka\Entity\User();
         $user->setEmail(sprintf('t035-%s-%s@example.invalid', $key, $suffix));
@@ -201,16 +201,21 @@ try {
             $permission->setUser($user);
             $permission->setRole('editor');
             $em->persist($permission);
+            foreach (array_filter([$curriculumSiteId]) as $viewerSiteId) {
+                $viewer = new \Omeka\Entity\SitePermission();
+                $viewer->setSite($em->find(\Omeka\Entity\Site::class, $viewerSiteId));
+                $viewer->setUser($user);
+                $viewer->setRole('viewer');
+                $em->persist($viewer);
+            }
         }
         $em->flush();
-        // Explicit: off so the curriculum (in no site, TASK-069) can be searched.
         $userSettings->setTargetId($user->getId());
-        $userSettings->set('limit_to_granted_sites', 0);
+        $userSettings->set('limit_to_granted_sites', 1);
         $users[$key] = ['email' => $user->getEmail(), 'password' => $password, 'id' => (int) $user->getId()];
         $created['users'][] = (int) $user->getId();
     }
     check('throwaway users created (2 proposers, 1 curator, 1 global_admin)', 4 === count($created['users']));
-    echo "  NOTE: limit_to_granted_sites = 0 for these users (curriculum search before TASK-069)\n";
 
     // A complete REA to copy (read only), with at least one alignment value.
     $checker = $services->get(IntegrityChecker::class);
@@ -315,9 +320,12 @@ try {
         $p->post('propose', ['id' => $id, 'csrf' => $pFlow,
             'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
     }
-    $c->post('reject-proposal', ['id' => $rejected, 'csrf' => $cFlow, 'reason' => 'T035']);
+    // The first term of each reason list (TASK-039); free text without one.
+    $reasons = $services->get(\OERManager\Service\Workflow\ReasonVocabularies::class);
+    $reasonOf = static fn (string $kind): string => (string) (array_values($reasons->terms($kind) ?? [])[0] ?? 'T035');
+    $c->post('reject-proposal', ['id' => $rejected, 'csrf' => $cFlow, 'reason' => $reasonOf('reject')]);
     $r = $c->post('publish-proposal', ['id' => $published, 'csrf' => $cFlow]);
-    $c->post('discard', ['id' => $discarded, 'csrf' => $cFlow, 'reason' => 'T035']);
+    $c->post('discard', ['id' => $discarded, 'csrf' => $cFlow, 'reason' => $reasonOf('discard')]);
     check('states: A Borrador, B Rechazado, C Propuesto, D Publicado, E Descartado, F Borrador',
         null === $statusOf($draft) && 'Rechazado' === $statusOf($rejected) && 'Propuesto' === $statusOf($proposed)
         && 'Publicado' === $statusOf($published) && 'Descartado' === $statusOf($discarded) && null === $statusOf($foreign),
@@ -452,7 +460,7 @@ try {
     }
     [$termsStatus, $termsBody] = $p->request('GET', '/admin/oer-manager/search-terms?dimension=etapa&q=a');
     $etapas = json_decode($termsBody, true)['results'] ?? null;
-    check('proposer searches the curriculum (limit_to_granted_sites = 0)', 200 === $termsStatus && is_array($etapas) && [] !== $etapas,
+    check('proposer searches the curriculum (isolation on, viewer of «Currículo»)', 200 === $termsStatus && is_array($etapas) && [] !== $etapas,
         $termsStatus . ' ' . substr($termsBody, 0, 120));
     $about = $linked($draft);
     $subjects = [];
@@ -466,7 +474,6 @@ try {
     [$treeStatus, $treeBody] = $p->request('GET', '/admin/oer-manager/curriculum-tree?' . http_build_query(['about' => $subjects]));
     check('proposer loads the knowledge/criteria tree', 200 === $treeStatus && is_array(json_decode($treeBody, true)['trees'] ?? null),
         $treeStatus . ' ' . substr($treeBody, 0, 120));
-    $pending[] = 'curriculum search by a non-administrator WITH isolation on (limit_to_granted_sites = 1): TASK-069';
 } catch (\Throwable $e) {
     check('harness ran to the end', false, get_class($e) . ': ' . $e->getMessage() . ' @' . $e->getLine());
 } finally {

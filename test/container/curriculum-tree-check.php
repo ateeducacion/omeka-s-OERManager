@@ -217,7 +217,9 @@ check('no subject: no tree', [] === $data['trees'] && [] === $data['invalid']);
 
 echo "\n3. ACL\n";
 $acl = $services->get('Omeka\Acl');
-foreach (['editor' => true, 'reviewer' => true, 'site_admin' => true, 'author' => false, 'researcher' => false] as $role => $allowed) {
+// TASK-067: only the REA roles; the proposer reads the tree since TASK-035/077.
+foreach (['rea_curador' => true, 'rea_proponente' => true, 'editor' => false, 'reviewer' => false,
+    'site_admin' => false, 'author' => false, 'researcher' => false] as $role => $allowed) {
     check(
         "$role " . ($allowed ? 'may' : 'may not') . ' read the tree',
         $allowed === $acl->isAllowed($role, IndexController::class, 'curriculum-tree')

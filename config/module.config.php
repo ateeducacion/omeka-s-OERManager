@@ -30,9 +30,6 @@ return [
                     $container->get(Service\CurriculumSearch::class),
                     $container->get(Service\RecatalogService::class),
                     $container->get('Omeka\Logger'),
-                    $container->get(Service\Ai\AiCataloguer::class),
-                    $container->get(Service\Content\MediaSourceInterface::class),
-                    $container->get(Service\Ai\EvaluationScorer::class),
                     $container->get('Omeka\Settings'),
                     $container->get('Omeka\Job\Dispatcher'),
                     $container->get(Service\Ai\ProposalStore::class),
@@ -212,13 +209,17 @@ return [
             Service\Workflow\ReaStateReader::class => fn ($container) => new Service\Workflow\ReaStateReader(
                 $container->get('Omeka\Connection')
             ),
+            // ADR-0039: the curriculum is read only for the REA roles.
+            Service\Curriculum\CurriculumProtection::class => fn ($container) =>
+                new Service\Curriculum\CurriculumProtection($container->get('Omeka\Settings')),
             // ADR-0026 layer 1. The actor is resolved on every call, not now:
             // the ACL is built at bootstrap, before login.
             Permissions\ReaWriteAssertion::class => fn ($container) => new Permissions\ReaWriteAssertion(
                 $container->get(Service\Workflow\ReaStateReader::class),
                 $container->get(Service\ReaSite::class),
                 $container->get(Service\Workflow\WorkflowScope::class),
-                Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService'))
+                Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
+                $container->get(Service\Curriculum\CurriculumProtection::class)
             ),
             // ADR-0026 layer 2, for every role.
             Listener\ReaWriteGate::class => fn ($container) => new Listener\ReaWriteGate(
@@ -226,6 +227,7 @@ return [
                 $container->get(Service\ReaSite::class),
                 $container->get(Service\Workflow\WorkflowScope::class),
                 Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
+                $container->get(Service\Curriculum\CurriculumProtection::class),
                 $container->get('Omeka\Logger')
             ),
             // ADR-0026 layer 3, on api.hydrate.post.
@@ -235,6 +237,7 @@ return [
                 $container->get(Service\Workflow\WorkflowScope::class),
                 Service\Workflow\Actor::resolver($container->get('Omeka\AuthenticationService')),
                 fn (int $id) => $container->get('Omeka\EntityManager')->getReference(\Omeka\Entity\Site::class, $id),
+                $container->get(Service\Curriculum\CurriculumProtection::class),
                 $container->get('Omeka\Logger')
             ),
             // `oermanager_governed=1` on item searches (spec §10).

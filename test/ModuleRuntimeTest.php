@@ -41,7 +41,8 @@ class ModuleRuntimeTest extends TestCase
                 new \stdClass()
             ),
             new WorkflowScope(),
-            fn () => new \OERManager\Service\Workflow\Actor(\OERManager\Service\Workflow\Actor::OTHER, null)
+            fn () => new \OERManager\Service\Workflow\Actor(\OERManager\Service\Workflow\Actor::OTHER, null),
+            $this->createStub(\OERManager\Service\Curriculum\CurriculumProtection::class)
         );
         $module = $this->module([
             'Omeka\Acl' => $acl,

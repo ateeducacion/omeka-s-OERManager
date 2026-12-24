@@ -180,8 +180,8 @@ if (!$items) {
     $sample = $items[0];
     $data = $panelData->forItem($sample);
     check(
-        'trae exactamente las cuatro claves identity/record/alignment/media',
-        ['identity', 'record', 'alignment', 'media'] === array_keys($data),
+        'trae exactamente las cinco claves identity/record/alignment/current/media',
+        ['identity', 'record', 'alignment', 'current', 'media'] === array_keys($data),
         'claves: ' . implode(', ', array_keys($data))
     );
     check(
