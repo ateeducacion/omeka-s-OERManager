@@ -93,4 +93,5 @@ jobs:
           fail_on_unmatched_files: true
           body_path: ${{ runner.temp }}/notes.md
           draft: false
-          prerelease: false
+          # v1.0.0-rc.1 is a candidate: GitHub never offers it as the latest release.
+          prerelease: ${{ contains(github.ref_name, '-') }}
