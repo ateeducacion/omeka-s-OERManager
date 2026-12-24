@@ -3,7 +3,7 @@
 ## Estado
 
 **Aceptado (2026-12-24)**, taken by Claude (Opus 5.6) under the owner's mandate of that date to take the decisions
-that release 1.0 needs. For the owner to confirm in the review of the pull request. Extends ADR-0026 to items that are not REA.
+that release 1.0 needs, and confirmed by the owner the same day (PR #170). Extends ADR-0026 to items that are not REA.
 
 ## Contexto
 
