@@ -226,7 +226,7 @@ $recatalogAttr = $escape((string) json_encode(
     JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
 ));
 ?>
-<div class="oer-detail-panel" data-integrity="<?php echo $escape($rail); ?>">
+<div class="oer-detail-panel" data-item-id="<?php echo null === $panel ? '' : (int) $panel['identity']['id']; ?>" data-integrity="<?php echo $escape($rail); ?>">
 <?php if (null === $panel): ?>
     <p class="oer-drawer-empty"><?php echo $escape($translate(PanelAreas::PANEL_ERROR_TEXT)); ?></p>
     <div class="oer-anchor-slot"></div>

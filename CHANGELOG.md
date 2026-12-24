@@ -12,7 +12,7 @@ First version. It manages the `lrmi:LearningResource` items (REA) of an Omeka S 
 ### Catalogue
 
 - Master view of the REA with its own configurable columns, quick filters, advanced search and filter
-  chips. (TASK-003, TASK-028, TASK-045)
+  chips. (TASK-003, TASK-028, TASK-045, TASK-096)
 - Detail drawer with four tabs: curriculum, governance, resource and history. When it leaves a REA that
   was changed in it, the row of the table shows the change. (TASK-034, TASK-090, TASK-094)
 - Integrity check of each REA: required fields, licence, curricular anchoring, links and downloadable

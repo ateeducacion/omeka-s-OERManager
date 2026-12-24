@@ -49,13 +49,21 @@ function unmarkRow() {
  * (aplicar o deshacer): el sidebar ya está abierto, así que basta con repoblarlo
  * —no hay conmutador que desambiguar, que era la trampa de `openDrawer` cuando
  * el panel era una fila.
+ *
+ * Nothing to load if the write answers when the drawer is closed or already on
+ * another REA: its content would be shown, and saved, under the other's id.
  */
 export function reopenDrawer(itemId) {
+    const panel = sidebar();
+    if (!panel || !panel.classList.contains('active')
+        || !lastOpener || lastOpener.dataset.itemId !== String(itemId)) {
+        return;
+    }
     const opener = document.querySelector(`.oer-open-drawer[data-item-id="${itemId}"]`);
     if (!opener) {
         return;
     }
-    Omeka.populateSidebarContent($(sidebar()), opener.dataset.sidebarContentUrl);
+    Omeka.populateSidebarContent($(panel), opener.dataset.sidebarContentUrl);
 }
 
 export function initDrawer(config) {
@@ -86,10 +94,18 @@ export function initDrawer(config) {
             return;
         }
 
+        // Two REA opened in a row can answer in the other order. The late one
+        // must not pass for the REA that is open, so that one is asked for again.
+        const rendered = content.querySelector('.oer-detail-panel');
+        const renderedId = rendered && rendered.dataset.itemId;
+        if (renderedId && renderedId !== itemId) {
+            reopenDrawer(itemId);
+            return;
+        }
+
         // El riel sube del panel al canto del sidebar (ADR-0014 §4). El valor lo
         // calcula el servidor y lo escribe el partial; aquí solo se propaga,
         // para no colgar la regla CSS de `:has()`.
-        const rendered = content.querySelector('.oer-detail-panel');
         panel.dataset.integrity = (rendered && rendered.dataset.integrity) || 'ok';
 
         // Con el detalle despegado de la tabla, saber a qué fila pertenece
