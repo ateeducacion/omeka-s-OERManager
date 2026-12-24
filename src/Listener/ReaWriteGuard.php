@@ -58,15 +58,6 @@ final class ReaWriteGuard
         $actor = ($this->actor)();
         $class = StatusGuard::term($entity->getResourceClass());
 
-        // 0. A REA role never creates a term of the curriculum, nor turns an item into one (ADR-0039).
-        if ($this->curriculum->deniesClass($class, $actor)) {
-            if (null === $errors) {
-                throw new \Omeka\Api\Exception\PermissionDeniedException(CurriculumProtection::MESSAGE);
-            }
-            $errors->addError('o:resource_class', CurriculumProtection::MESSAGE);
-            return;
-        }
-
         // 1. REA site on create (spec §9.3).
         if (
             $isCreate && null !== $reaSiteId && GovernedRea::CLASS_TERM === $class
@@ -77,6 +68,15 @@ final class ReaWriteGuard
         }
 
         $after = $this->hydrated($entity, $id, $class);
+        // A REA role never creates a term or an axis, nor turns an item into one (ADR-0039).
+        if ($this->curriculum->deniesResult($entity, $after, $actor, $reaSiteId)) {
+            if (null === $errors) {
+                throw new \Omeka\Api\Exception\PermissionDeniedException(CurriculumProtection::MESSAGE);
+            }
+            $errors->addError('o:resource_class', CurriculumProtection::MESSAGE);
+            return;
+        }
+
         $governedBefore = $before->governed($reaSiteId);
         $governedAfter = GovernedRea::is($after->classTerm, $after->siteIds, null !== $after->status, $reaSiteId);
         if (!$governedBefore && !$governedAfter) {

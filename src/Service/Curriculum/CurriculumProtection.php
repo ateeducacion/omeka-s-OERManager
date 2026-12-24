@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace OERManager\Service\Curriculum;
 
+use OERManager\Service\CurriculumSearch;
 use OERManager\Service\GovernanceSettings;
 use OERManager\Service\Workflow\Actor;
+use OERManager\Service\Workflow\GovernedRea;
 use OERManager\Service\Workflow\ReaState;
+use OERManager\Service\Workflow\StatusGuard;
 use Omeka\Settings\Settings;
 
 /**
@@ -35,21 +38,67 @@ class CurriculumProtection
     /** Whether this actor may not change or delete the item in this stored state. */
     public function denies(ReaState $state, Actor $actor, ?int $reaSiteId): bool
     {
-        if (!in_array($actor->kind, [Actor::PROPOSER, Actor::CURATOR], true) || $state->governed($reaSiteId)) {
-            return false;
-        }
-        if ($this->deniesClass($state->classTerm, $actor)) {
-            return true;
-        }
         // The axes have a class of schema.org: their site tells them apart.
-        $siteId = GovernanceSettings::parseId($this->settings->get(CurriculumSite::SETTING));
-        return null !== $siteId && in_array($siteId, $state->siteIds, true);
+        return self::restricts($actor)
+            && !$state->governed($reaSiteId)
+            && (self::isTermClass($state->classTerm) || $this->inSite($state->siteIds));
     }
 
-    /** Whether this actor may not give an item this class: nobody forges a term of the curriculum. */
-    public function deniesClass(?string $classTerm, Actor $actor): bool
+    /**
+     * Whether this actor may not leave an item like this: nobody forges a term
+     * or an axis. The module finds the terms by their item set, and the axes by
+     * the set they point to, in whatever site they are.
+     *
+     * @param object $item the hydrated Omeka\Entity\Item
+     */
+    public function deniesResult(object $item, ReaState $after, Actor $actor, ?int $reaSiteId): bool
     {
-        return in_array($actor->kind, [Actor::PROPOSER, Actor::CURATOR], true)
-            && null !== $classTerm && str_starts_with($classTerm, self::CLASS_PREFIX);
+        if (!self::restricts($actor)) {
+            return false;
+        }
+        // Not ReaState::governed(): a new item has no id yet.
+        $governed = GovernedRea::is($after->classTerm, $after->siteIds, null !== $after->status, $reaSiteId);
+        if (self::isTermClass($after->classTerm) || (!$governed && $this->inSite($after->siteIds))) {
+            return true;
+        }
+        $scheme = $this->id(CurriculumTerms::SCHEME_SETTING);
+        foreach (null === $scheme ? [] : $item->getItemSets() as $set) {
+            if ($scheme === (int) $set->getId()) {
+                return true;
+            }
+        }
+        $axes = $this->id(CurriculumSearch::AXIS_SETTING);
+        foreach (null === $axes ? [] : $item->getValues() as $value) {
+            $target = $value->getValueResource();
+            if (
+                $target && $axes === (int) $target->getId()
+                && CurriculumSearch::IN_TERMSET_TERM === StatusGuard::term($value->getProperty())
+            ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function restricts(Actor $actor): bool
+    {
+        return in_array($actor->kind, [Actor::PROPOSER, Actor::CURATOR], true);
+    }
+
+    private static function isTermClass(?string $classTerm): bool
+    {
+        return null !== $classTerm && str_starts_with($classTerm, self::CLASS_PREFIX);
+    }
+
+    /** @param list<int> $siteIds */
+    private function inSite(array $siteIds): bool
+    {
+        $siteId = $this->id(CurriculumSite::SETTING);
+        return null !== $siteId && in_array($siteId, $siteIds, true);
+    }
+
+    private function id(string $setting): ?int
+    {
+        return GovernanceSettings::parseId($this->settings->get($setting));
     }
 }

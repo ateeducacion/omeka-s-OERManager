@@ -98,6 +98,35 @@ try {
             'o:resource_class' => ['o:id' => $curClassId], 'o:site' => [['o:id' => $reaSiteId]],
         ]));
         $check("{$role} cannot create a term of the curriculum", 'ValidationException' === $result, $result);
+        $axesId = (int) $settings->get('oermanager_axis_termset_item_id');
+        $schemeId = (int) $settings->get('oermanager_curriculum_item_set_id');
+        $forged = ['an item in the «Currículo» site' => ['o:site' => [['o:id' => $siteId]]]];
+        if ($schemeId) {
+            $forged['an item in the curriculum item set'] = [
+                'o:site' => [['o:id' => $reaSiteId]], 'o:item_set' => [['o:id' => $schemeId]],
+            ];
+        }
+        if ($axesId) {
+            $forged['an axis'] = ['o:site' => [['o:id' => $reaSiteId]], 'schema:inDefinedTermSet' => [[
+                'type' => 'resource:item', 'property_id' => $property('schema:inDefinedTermSet'),
+                'value_resource_id' => $axesId,
+            ]]];
+        }
+        foreach ($forged as $name => $data) {
+            // The core drops a site or an item set the user may not assign: then the item is
+            // written, but not in the curriculum.
+            $id = null;
+            $result = $outcome(static function () use ($api, $literal, $data, &$id): void {
+                $id = $api->create('items', $literal('dcterms:title') + $data)->getContent()->id();
+            });
+            $inside = null === $id ? 0 : (int) $connection->fetchOne(
+                'SELECT (SELECT COUNT(*) FROM item_site WHERE item_id = ? AND site_id = ?)
+                    + (SELECT COUNT(*) FROM item_item_set WHERE item_id = ? AND item_set_id = ?)
+                    + (SELECT COUNT(*) FROM value WHERE resource_id = ? AND value_resource_id = ?)',
+                [$id, $siteId, $id, $schemeId, $id, $axesId]
+            );
+            $check("{$role} cannot create {$name}", 'ValidationException' === $result || ($id && !$inside), $result);
+        }
         $result = $outcome(static fn () => $api->create('items', $literal('dcterms:title') + [
             'o:site' => [['o:id' => $reaSiteId]],
         ]));
