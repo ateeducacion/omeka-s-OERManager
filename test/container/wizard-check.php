@@ -434,16 +434,12 @@ try {
     $after = $manyItem ? $api->read('items', (int) $many['id'])->getContent()->media() : [];
     $check(1 === count($after) && 'uno.zip' === $after[0]->source(), 'only the kept media remains');
 
-    $section('A link is a media; a web page Omeka refuses is named, and the draft stays');
+    $section('A link is refused: the wizard only takes files');
     $linked = $a->save(['values' => ['dcterms:title' => [$marker . ' Enlace']], 'alignment' => [], 'resources' => [
-        ['key' => 'l1', 'kind' => 'url', 'url' => 'https://www3.gobiernodecanarias.org/medusa/ecoescuela/recursosdigitales/'],
+        ['key' => 'l1', 'kind' => 'url', 'url' => 'https://example.org/recurso.pdf'],
     ]]);
-    $check('media' === ($linked['error'] ?? '') && 'l1' === ($linked['failed'][0]['key'] ?? '') && ($linked['id'] ?? 0) > 0,
-        'Omeka\'s url ingester refuses a web page (text/html not allowed): the answer names the link', json_encode($linked));
-    $asAdmin();
-    $linkItem = !empty($linked['id']) ? $api->read('items', (int) $linked['id'])->getContent() : null;
-    $check(null !== $linkItem && [] === $linkItem->media() && null === $linkItem->value('schema:url'),
-        'the draft is kept without that media, and nothing is written to schema:url');
+    $check('link_refused' === ($linked['error'] ?? '') && 'l1' === ($linked['key'] ?? '') && !isset($linked['id']),
+        'the answer names the link, and no draft is created', json_encode($linked));
 
     $section('Duplicates (filtered by the API ACL)');
     $other = $c->save(['values' => ['dcterms:title' => [$title]], 'resources' => [], 'alignment' => []]);

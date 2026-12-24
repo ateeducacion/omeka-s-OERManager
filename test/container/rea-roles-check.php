@@ -20,9 +20,8 @@ if (PHP_SAPI !== 'cli') {
  * REA site for the run and restores the previous value.
  *
  * Isolation stays ON for the throwaway users (limit_to_granted_sites = 1, the
- * production default). Searching the curriculum as a non-administrator
- * depends on TASK-069 (the curriculum belongs to no site): that check is
- * reported as PENDING, not as a failure.
+ * production default). They search the curriculum through a viewer permission
+ * on the configured «Currículo» site (TASK-069).
  *
  * Usage (inside the container; the web server answers on localhost:8080):
  *   php /var/www/html/volume/modules/OERManager/test/container/rea-roles-check.php [rea_site_id=1] [other_site_id=2]
@@ -179,6 +178,7 @@ $users = [];
 
 try {
     $reaSite = $em->find(\Omeka\Entity\Site::class, $reaSiteId);
+    $curriculumSiteId = (int) $settings->get('oermanager_curriculum_site_id');
     foreach ($roles as $role) {
         $user = new \Omeka\Entity\User();
         $user->setEmail(sprintf('t067-%s-%s@example.invalid', str_replace('_', '-', $role), $suffix));
@@ -193,6 +193,13 @@ try {
         $permission->setUser($user);
         $permission->setRole('editor');
         $em->persist($permission);
+        foreach (array_filter([$curriculumSiteId]) as $viewerSiteId) {
+            $viewer = new \Omeka\Entity\SitePermission();
+            $viewer->setSite($em->find(\Omeka\Entity\Site::class, $viewerSiteId));
+            $viewer->setUser($user);
+            $viewer->setRole('viewer');
+            $em->persist($viewer);
+        }
         $em->flush();
         $userSettings->setTargetId($user->getId());
         $userSettings->set('limit_to_granted_sites', 1);
@@ -363,10 +370,9 @@ try {
     $item = $read($r1);
     check('re-proposing cleared the old reason', null === $item->value('curation:note'));
 
-    $pending[] = 'curriculum search as a non-administrator (search-terms/curriculum-tree): depends on TASK-069';
     [$searchStatus, $searchBody] = $c->request('GET', '/admin/oer-manager/search-terms?dimension=etapa&q=a');
-    printf("  [PEND] curator search-terms answered %d with %d results (isolation on; TASK-069)\n",
-        $searchStatus, count(json_decode($searchBody, true)['results'] ?? []));
+    check('curator searches the curriculum (isolation on, viewer of «Currículo», TASK-069)',
+        200 === $searchStatus && [] !== (json_decode($searchBody, true)['results'] ?? []), $searchStatus . ' ' . $searchBody);
 
     // Confirmar y publicar: a failing re-cataloguing publishes nothing.
     $r = $c->post('publish-proposal', ['id' => $r1, 'csrf' => $cCsrf, 'alignment' => ['lrmi:teaches' => [$r2]]]);
@@ -610,7 +616,7 @@ try {
     $as('rea_curador');
     $job = $services->get('Omeka\Job\Dispatcher')->dispatch(
         \OERManager\Job\GovernanceBatchJob::class,
-        ['ids' => [$other, $r1], 'raw' => ['dcterms:rightsHolder' => ['T067 ' . $suffix]], 'mode' => 'fill',
+        ['ids' => [$other, $r1], 'raw' => ['dcterms:rightsHolder' => ['T067 ' . $suffix]], 'mode' => 'replace',
             'contributor' => 'T067'],
         new \Omeka\Job\DispatchStrategy\Synchronous($services)
     );

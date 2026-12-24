@@ -47,7 +47,9 @@ $expectedIndex = [
         'curriculum-tree' => true, 'propose' => true],
     'rea_curador' => ['index' => true, 'recatalog-apply' => true, 'recatalog-undo' => true, 'config' => false,
         'curriculum-tree' => true, 'propose' => true],
-    'rea_proponente' => ['propose' => true] + $none,
+    // TASK-035, TASK-077: re-catalogues its own drafts; RecatalogRule decides which.
+    'rea_proponente' => ['propose' => true, 'recatalog-apply' => true, 'recatalog-undo' => true,
+        'curriculum-tree' => true] + $none,
     'site_admin' => $none,
     'editor' => $none,
     // site_editor (IsolatedSites, parent editor) gets nothing from OERManager.

@@ -82,6 +82,7 @@ if (!$classes) {
 $classId = (int) $classes[0]->id();
 $pid = static fn (string $term): int => (int) $api->search('properties', ['term' => $term])->getContent()[0]->id();
 
+$reaSiteId = $services->get(\OERManager\Service\ReaSite::class)->governingSiteId();
 $fixtures = [];
 $seeded = [];
 $canary = [];
@@ -137,6 +138,8 @@ try {
         $data = [
             'o:is_public' => false,
             'o:resource_class' => ['o:id' => $classId],
+            // ADR-0026: the selection only takes governed REA, those of the REA site.
+            'o:site' => $reaSiteId ? [['o:id' => $reaSiteId]] : [],
             'dcterms:title' => [['type' => 'literal', 'property_id' => $pid('dcterms:title'),
                 '@value' => "governance-batch-check fixture $i (safe to delete)"]],
             'dcterms:description' => [['type' => 'literal', 'property_id' => $pid('dcterms:description'),
