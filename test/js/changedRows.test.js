@@ -36,8 +36,9 @@ test('the request carries the filters of the page, not its page number', () => {
 
 // Every write of the drawer has to say so, or its row stays stale.
 test('every module that writes from the drawer announces the change', () => {
-    ['recatalog', 'governance', 'workflowDrawer', 'aiPropose'].forEach((name) => {
-        assert.match(read(`asset/js/ui/${name}.js`), /announceChange\(/, name);
+    // The re-cataloguer writes twice: apply and undo.
+    Object.entries({ recatalog: 2, governance: 1, workflowDrawer: 1, aiPropose: 1 }).forEach(([name, writes]) => {
+        assert.equal(read(`asset/js/ui/${name}.js`).match(/announceChange\(/g)?.length, writes, name);
     });
 });
 

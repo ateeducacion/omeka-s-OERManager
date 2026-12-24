@@ -6,6 +6,7 @@
  * Whoever writes from the drawer calls `announceChange()`; the row is asked for
  * once, when the drawer closes (button or Escape: the core triggers
  * `o:sidebar-closed` for both) or another row opens («Siguiente» clicks it too).
+ * An answer that arrives when the drawer has already left the REA asks for it at once.
  * Nothing changed, nothing requested.
  */
 import { createChangedRows, rowRequestUrl } from '../core/changedRows.js';
@@ -92,6 +93,8 @@ export function initRowRefresh(config) {
         return;
     }
     const changed = createChangedRows();
+    // The REA the drawer stays on, or null when it is closed.
+    let openId = null;
     // The last request of each row: an earlier answer that arrives late is dropped.
     const latest = new Map();
 
@@ -122,12 +125,23 @@ export function initRowRefresh(config) {
             });
     }
 
-    document.addEventListener(REA_CHANGED, (event) => changed.mark(event.detail.itemId));
-    $(panel).on('o:sidebar-closed', () => changed.take().forEach(refresh));
+    function refreshLeft() {
+        changed.take(openId).forEach(refresh);
+    }
+
+    document.addEventListener(REA_CHANGED, (event) => {
+        changed.mark(event.detail.itemId);
+        refreshLeft();
+    });
+    $(panel).on('o:sidebar-closed', () => {
+        openId = null;
+        refreshLeft();
+    });
     document.addEventListener('click', (event) => {
         const opener = event.target.closest('.oer-open-drawer');
         if (opener) {
-            changed.take(opener.dataset.itemId).forEach(refresh);
+            openId = opener.dataset.itemId;
+            refreshLeft();
         }
     });
 }

@@ -67,6 +67,8 @@ class IndexControllerTest extends TestCase
     private ?object $owner = null;
     /** @var list<array<string,mixed>> */
     private array $searches = [];
+    /** The search finds nothing: no item matches the filters. */
+    private bool $nothingFound = false;
     private bool $applyWrites = false;
     /** TASK-011: texts of the item's `curation:data` values. */
     private array $dataValues = [];
@@ -119,7 +121,7 @@ class IndexControllerTest extends TestCase
         });
         $this->api->method('search')->willReturnCallback(function ($resource, $query = []) {
             $this->searches[] = $query;
-            return new Response([$this->item], 1);
+            return $this->nothingFound ? new Response([], 0) : new Response([$this->item], 1);
         });
         $this->api->method('update')->willReturnCallback(function ($resource = null, $id = null, $data = []) {
             if ($this->denyWrite) {
@@ -983,6 +985,13 @@ class IndexControllerTest extends TestCase
     public function testTheRowSaysWhetherTheReaStillMatchesTheFilters(): void
     {
         $this->controller->plugins['identity'] = $this->user(3, 'rea_curador');
+        $filters = [];
+        $this->dependencies['masterViewQuery']->method('buildSearchParams')->willReturnCallback(
+            function (array $query) use (&$filters): array {
+                $filters = $query;
+                return [];
+            }
+        );
         $this->params->query = ['id' => '7', 'title' => 'Course', 'page' => '4', 'sort_by' => 'created'];
         $view = $this->controller->rowAction();
         $this->assertSame('oer-manager/admin/index/row', $view->getTemplate());
@@ -990,8 +999,15 @@ class IndexControllerTest extends TestCase
         $this->assertSame($this->item, $view->getVariable('item'));
         $this->assertSame('ok', $view->getVariable('integrityStatus'));
         $this->assertTrue($view->getVariable('matchesFilter'));
-        // The filters, narrowed to the one REA.
+        // The filters, narrowed to the one REA, wherever it falls in the list.
         $this->assertSame([7], end($this->searches)['id']);
+        $this->assertSame('Course', $filters['title']);
+        $this->assertSame([], array_intersect_key($filters, ['page' => 1, 'sort_by' => 1, 'sort_order' => 1]));
+
+        // The filters the search itself applies: title, status, licence...
+        $this->nothingFound = true;
+        $this->assertFalse($this->controller->rowAction()->getVariable('matchesFilter'));
+        $this->nothingFound = false;
 
         // A computed filter: the REA has no issues left.
         $this->params->query = ['id' => '7', 'integrity' => 'warning'];
