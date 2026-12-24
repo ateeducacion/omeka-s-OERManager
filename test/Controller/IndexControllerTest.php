@@ -3,13 +3,7 @@
 namespace OERManager\Test\Controller;
 
 use OERManager\Controller\Admin\IndexController;
-use OERManager\Service\Ai\AiCataloguer;
-use OERManager\Service\Ai\ContextDistiller;
-use OERManager\Service\Ai\PromptBuilder;
 use OERManager\Service\Ai\ProposalStore;
-use OERManager\Service\Ai\EvaluationScorer;
-use OERManager\Service\Content\ContentExtractor;
-use OERManager\Service\Content\MediaVisionExtractor;
 use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\Curation\UndoRouter;
 use OERManager\Service\Curriculum\CurriculumTerms;
@@ -20,8 +14,6 @@ use OERManager\Service\Workflow\ReasonVocabularies;
 use OERManager\Service\Workflow\RecatalogRule;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
-use OERManager\Test\Service\Ai\FakeClassifier;
-use OERManager\Test\Service\Ai\FakeLlmClient;
 use Omeka\Api\Manager;
 use Omeka\Api\Response;
 use Omeka\Api\Representation\ItemRepresentation;
@@ -141,18 +133,8 @@ class IndexControllerTest extends TestCase
             }
             return new Response($this->item);
         });
-        $prompt = new PromptBuilder();
-        $cataloguer = new AiCataloguer(
-            new ContentExtractor(),
-            new MediaVisionExtractor(new FakeLlmClient(), $prompt, false),
-            new ContextDistiller(new FakeLlmClient(['Summary']), $prompt),
-            new FakeClassifier([]),
-            new FakeClassifier([])
-        );
         $real = [
-            'aiCataloguer' => $cataloguer,
             'settings' => new Settings(),
-            'scorer' => new EvaluationScorer(),
             'proposalStore' => new ProposalStore($this->dir),
             'workflowService' => new WorkflowService($this->api, new CurationWriter($this->api)),
             'computedFilter' => new \OERManager\Service\ComputedFilter(),
@@ -192,8 +174,6 @@ class IndexControllerTest extends TestCase
         $this->dependencies['masterViewQuery']->method('buildSearchParams')->willReturn([]);
         $this->dependencies['masterViewQuery']->method('learningResourceItemSets')->willReturn([3 => 'Primaria']);
         $this->dependencies['resourceTypeVocab']->method('values')->willReturnCallback(fn (): array => $this->typeValues);
-        $this->dependencies['mediaSource']->method('filesFor')->willReturn([]);
-        $this->dependencies['mediaSource']->method('imagesFor')->willReturn([]);
         $this->controller = new IndexController(...$arguments);
         $this->params = new class {
             public array $post = ['id' => 7, 'csrf' => 'valid', 'reason' => 'Revise',
@@ -906,17 +886,17 @@ class IndexControllerTest extends TestCase
         }
     }
 
-    public function testEvaluationRequiresConfiguredAiAndItemIds(): void
+    /**
+     * `ai-evaluate` made up to 50 paid proposals on a GET without a CSRF token,
+     * so a link could spend the budget. The measure lives in the CLI harness
+     * test/container/evaluation-set.php.
+     */
+    public function testNoActionCallsTheLlmOnAGetRequest(): void
     {
-        $this->assertSame('disabled', $this->data('aiEvaluate')['error']);
-        $this->dependencies['settings']->set(LlmSettings::ENABLED, true);
-        $this->dependencies['settings']->set(LlmSettings::MODEL, 'model');
-        $this->assertSame('ids', $this->data('aiEvaluate')['error']);
-        $this->params->query = ['ids' => '7,7,0'];
-        $result = $this->data('aiEvaluate');
-        $this->assertSame(1, $result['evaluated']);
-        $this->assertCount(5, $result['summary']);
+        $this->assertFalse(method_exists(IndexController::class, 'aiEvaluateAction'));
+        $this->assertFalse(property_exists(IndexController::class, 'aiCataloguer'));
     }
+
     public function testConfigGetAndValidAndInvalidSubmissions(): void
     {
         $form = $this->getMockBuilder(\OERManager\Form\ConfigForm::class)->onlyMethods(['isValid'])->getMock();

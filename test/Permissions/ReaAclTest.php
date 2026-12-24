@@ -53,7 +53,7 @@ final class ReaAclTest extends TestCase
                 'index', 'row', 'search', 'search-terms', 'curriculum-tree', 'set-visibility',
                 'recatalog-preview', 'recatalog-apply', 'governance-apply', 'recatalog-last-event',
                 'drawer-details', 'drawer-history', 'recatalog-undo',
-                'ai-propose', 'ai-propose-status', 'ai-propose-cancel', 'ai-evaluate', 'ai-proposal-discard',
+                'ai-propose', 'ai-propose-status', 'ai-propose-cancel', 'ai-proposal-discard',
                 'propose', 'reject-proposal', 'publish-proposal', 'discard', 'unpublish', 'reopen', 'withdraw-proposal',
                 // TASK-077: curators gain «Mis propuestas».
                 'my-proposals', 'my-proposals-row',

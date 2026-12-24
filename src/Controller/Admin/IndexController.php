@@ -10,8 +10,6 @@ use Laminas\Validator\Csrf;
 use Laminas\View\Model\JsonModel;
 use Laminas\View\Model\ViewModel;
 use OERManager\Form\ConfigForm;
-use OERManager\Service\Ai\AiCataloguer;
-use OERManager\Service\Ai\EvaluationScorer;
 use OERManager\Service\Ai\ProposalStore;
 use OERManager\Service\Ai\StoredProposal;
 use OERManager\Service\Ai\StoredProposals;
@@ -20,7 +18,6 @@ use OERManager\Service\ComputedPredicates;
 use OERManager\Service\ConfigChoices;
 use OERManager\Service\ConfigPayload;
 use OERManager\Service\CurationEvent;
-use OERManager\Service\Content\MediaSourceInterface;
 use OERManager\Service\Curation\UndoRouter;
 use OERManager\Service\Governance\BatchJobLookup;
 use OERManager\Service\CurriculumSearch;
@@ -70,9 +67,6 @@ class IndexController extends AbstractActionController
     public const CSRF_NAME = 'oer_recatalog';
     public const CSRF_SALT = 'oermanager';
 
-    /** Tope de items por evaluación síncrona de accuracy (acota coste de tokens). */
-    private const MAX_EVALUATE_ITEMS = 50;
-
     /** Course subjects per tree request (a REA rarely has more than a few). */
     private const MAX_TREE_SUBJECTS = 10;
 
@@ -100,9 +94,6 @@ class IndexController extends AbstractActionController
     private CurriculumSearch $curriculumSearch;
     private RecatalogService $recatalogService;
     private LoggerInterface $logger;
-    private AiCataloguer $aiCataloguer;
-    private MediaSourceInterface $mediaSource;
-    private EvaluationScorer $scorer;
     private Settings $settings;
     private Dispatcher $jobDispatcher;
     private ProposalStore $proposalStore;
@@ -128,9 +119,6 @@ class IndexController extends AbstractActionController
         CurriculumSearch $curriculumSearch,
         RecatalogService $recatalogService,
         LoggerInterface $logger,
-        AiCataloguer $aiCataloguer,
-        MediaSourceInterface $mediaSource,
-        EvaluationScorer $scorer,
         Settings $settings,
         Dispatcher $jobDispatcher,
         ProposalStore $proposalStore,
@@ -159,9 +147,6 @@ class IndexController extends AbstractActionController
         $this->curriculumSearch = $curriculumSearch;
         $this->recatalogService = $recatalogService;
         $this->logger = $logger;
-        $this->aiCataloguer = $aiCataloguer;
-        $this->mediaSource = $mediaSource;
-        $this->scorer = $scorer;
         $this->settings = $settings;
         $this->jobDispatcher = $jobDispatcher;
         $this->proposalStore = $proposalStore;
@@ -1453,70 +1438,6 @@ class IndexController extends AbstractActionController
     }
 
     /**
-     * Evaluación de accuracy (NFR-008): ejecuta la propuesta IA sobre REAs ya
-     * catalogados (verdad-terreno = su alineamiento actual) y reporta métricas por
-     * dimensión. Herramienta de iteración de prompts; solo lectura (sin CSRF).
-     * GET ?ids=1,2,3
-     */
-    public function aiEvaluateAction()
-    {
-        if (!$this->aiEnabled()) {
-            return new JsonModel(['error' => 'disabled']);
-        }
-        $ids = array_values(array_unique(array_filter(
-            array_map('intval', explode(',', (string) $this->params()->fromQuery('ids', ''))),
-            static fn (int $i): bool => $i > 0
-        )));
-        if (!$ids) {
-            return new JsonModel(['error' => 'ids']);
-        }
-        // Acota el coste de tokens del LLM: la evaluación es síncrona (revisión
-        // adversaria). El lote grande es RF-011 (Job en segundo plano, TASK-011).
-        $ids = array_slice($ids, 0, self::MAX_EVALUATE_ITEMS);
-
-        $dimensions = ['lrmi:educationalLevel', 'schema:about', 'lrmi:teaches', 'lrmi:assesses', 'dcterms:relation'];
-        $perDimension = array_fill_keys($dimensions, []);
-        $perItem = [];
-
-        foreach ($ids as $id) {
-            try {
-                $item = $this->api()->read('items', $id)->getContent();
-            } catch (\Exception $e) {
-                continue;
-            }
-            $truth = $this->currentAlignment($item, $dimensions);
-            try {
-                $proposal = $this->aiCataloguer->propose(
-                    $this->itemMetadataText($item),
-                    $this->mediaSource->filesFor($id),
-                    $this->mediaSource->imagesFor($id)
-                );
-            } catch (\Exception $e) {
-                continue;
-            }
-            $proposed = $proposal['alignment'];
-            $itemScores = [];
-            foreach ($dimensions as $dimension) {
-                $score = $this->scorer->score($proposed[$dimension] ?? [], $truth[$dimension] ?? []);
-                $perDimension[$dimension][] = $score;
-                $itemScores[$dimension] = [
-                    'precision' => $score['precision'],
-                    'recall' => $score['recall'],
-                    'f1' => $score['f1'],
-                    'exact' => $score['exact'],
-                ];
-            }
-            $perItem[$id] = $itemScores;
-        }
-
-        $summary = [];
-        foreach ($dimensions as $dimension) {
-            $summary[$dimension] = $this->scorer->macroAverage($perDimension[$dimension]);
-        }
-        return new JsonModel(['summary' => $summary, 'items' => $perItem, 'evaluated' => count($perItem)]);
-    }
-
-    /**
      * ¿La asistencia IA está activa y CONFIGURADA de forma completa? Toggle +
      * modelo, y además base URL cuando el proveedor OpenAI-compatible la exige
      * (revisión adversaria, finding #5: no mostrar el botón si la llamada va a
@@ -1538,55 +1459,6 @@ class IndexController extends AbstractActionController
             return false;
         }
         return true;
-    }
-
-    /**
-     * Texto de metadatos del item para la IA: título + todos los valores
-     * literales (no resource values, que son el propio alineamiento), sin
-     * duplicados.
-     */
-    private function itemMetadataText(ItemRepresentation $item): string
-    {
-        $parts = [];
-        $title = trim((string) $item->displayTitle(''));
-        if ('' !== $title) {
-            $parts[] = $title;
-        }
-        foreach ($item->values() as $info) {
-            foreach ($info['values'] as $value) {
-                if ('literal' !== $value->type()) {
-                    continue;
-                }
-                $text = trim((string) $value->value());
-                if ('' !== $text) {
-                    $parts[] = $text;
-                }
-            }
-        }
-        return implode("\n", array_values(array_unique($parts)));
-    }
-
-
-    /**
-     * Alineamiento curricular/tags actual del item (verdad-terreno de evaluación).
-     *
-     * @param string[] $dimensions
-     * @return array<string,int[]>
-     */
-    private function currentAlignment(ItemRepresentation $item, array $dimensions): array
-    {
-        $out = [];
-        foreach ($dimensions as $term) {
-            $ids = [];
-            foreach ($item->value($term, ['all' => true, 'default' => []]) as $value) {
-                $resource = $value->valueResource();
-                if ($resource) {
-                    $ids[] = $resource->id();
-                }
-            }
-            $out[$term] = $ids;
-        }
-        return $out;
     }
 
     /**
