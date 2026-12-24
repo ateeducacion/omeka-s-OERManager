@@ -1,5 +1,9 @@
 name: Release
 
+# Publishes the ZIP of a version when its tag is pushed. The tag must be a commit
+# of main, with a dated section in CHANGELOG.md; the tests, the lint and the
+# dependency audit pass first (TASK-073).
+
 on:
   push:
     tags:
@@ -9,66 +13,84 @@ permissions:
   contents: read
 
 jobs:
-  build_and_upload:
+  verify:
     runs-on: ubuntu-latest
-    # Privilegio minimo: solo este job necesita escribir (crear la Release)
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # to know whether the tag is in main
+          persist-credentials: false
+
+      - name: Require a commit of main and its changelog
+        run: |
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main \
+            || { echo "The tag is not a commit of main" >&2; exit 1; }
+          tools/release-notes.sh "${GITHUB_REF_NAME#v}" > /dev/null
+
+      - name: PHP setup
+        # Actions are referenced by version tag (AGENTS.md); Dependabot updates them.
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip
+          tools: composer
+
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Audit dependencies
+        run: composer audit --no-interaction --locked
+
+      - name: Lint and test
+        run: |
+          make lint
+          make test
+          make test-js
+
+  build_and_upload:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Least privilege: only this job writes, to create the release.
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0  # Required to get full history for release notes
+          persist-credentials: false
 
       - name: PHP setup
-        # Acciones de terceros ancladas a SHA completo (supply-chain, NFR-009);
-        # Dependabot (.github/dependabot.yml) mantiene los pines al dia.
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
+          coverage: none
           extensions: mbstring, intl, curl, dom, json, pdo, mysql, xml, zip
           tools: composer
 
       - name: Install dependencies (no dev)
         run: composer install --no-interaction --prefer-dist --no-dev
 
-      - name: Set environment variables
+      - name: Build and check the package
         run: |
-          # Omeka espera la version sin el prefijo 'v' en module.ini / nombre del ZIP
-          echo "RELEASE_TAG=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV
+          # Omeka expects the version without the «v» in module.ini and in the ZIP's name.
+          version=${GITHUB_REF_NAME#v}
+          {
+            tools/release-notes.sh "$version"
+            printf '\n### Installation\n\nExtract OERManager-%s.zip into the modules/ directory of Omeka S.\n' "$version"
+          } > "$RUNNER_TEMP/notes.md"
+          make package VERSION="$version"
+          tools/check-package.sh "OERManager-$version.zip" "$version"
+          sha256sum "OERManager-$version.zip" > "OERManager-$version.zip.sha256"
 
-      - name: Generate Release Notes
-        id: notes
-        run: |
-          PREVIOUS_TAG=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || echo "")
-          if [ -z "$PREVIOUS_TAG" ]; then
-            NOTES=$(git log --pretty=format:"- %s (%h)" HEAD | head -20)
-          else
-            NOTES=$(git log --pretty=format:"- %s (%h)" ${PREVIOUS_TAG}..HEAD)
-          fi
-          echo "notes<<EOF" >> $GITHUB_OUTPUT
-          echo "$NOTES" >> $GITHUB_OUTPUT
-          echo "EOF" >> $GITHUB_OUTPUT
-
-      - name: Create package using the Makefile
-        run: make package VERSION=${RELEASE_TAG}
-
-      - name: Check the package before publishing it
-        run: tools/check-package.sh "OERManager-${RELEASE_TAG}.zip" "${RELEASE_TAG}"
-
-      - name: Create Release and Upload ZIP
+      - name: Create the release and upload the ZIP
         uses: softprops/action-gh-release@v3
         with:
-          files: OERManager-${{ env.RELEASE_TAG }}.zip
-          tag_name: ${{ github.ref_name }}
-          name: Release ${{ github.ref_name }}
-          body: |
-            ## 📦 Changes in ${{ github.ref_name }}
-
-            ${{ steps.notes.outputs.notes }}
-
-            ## 📥 Installation
-            Download the ZIP file and extract it to your Omeka S modules directory.
+          files: |
+            OERManager-*.zip
+            OERManager-*.zip.sha256
+          fail_on_unmatched_files: true
+          body_path: ${{ runner.temp }}/notes.md
           draft: false
           prerelease: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

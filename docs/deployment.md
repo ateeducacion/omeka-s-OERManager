@@ -1,7 +1,8 @@
 # Production deployment of OERManager 1.0
 
-Runbook of TASK-071. **State: written from the code and the decisions (2026-12-23), not yet rehearsed.** It is
-rehearsed end to end on a copy of the mediateca first; whatever fails there is corrected here before production.
+Runbook of TASK-071. **State: followed once on an empty Omeka S 4.3.0 with PHP 8.4 (2026-12-24), without AI, import
+or public site; not yet on a copy of the mediateca.** That rehearsal comes first; whatever fails there is corrected here
+before production.
 
 Work in order: each step needs the ones before it. Every step says how to check it and how to go back. Steps
 marked **[input]** wait for something this repository does not hold (list at the end).
@@ -46,10 +47,12 @@ Rollback: restore the previous PHP and web server configuration.
 ## 2. Modules
 
 1. IsolatedSites and CustomVocab must be active. IsolatedSites **before** OERManager: the REA roles inherit from
-   its `site_editor`.
-2. Install EducationalCurriculum from its release ZIP.
+   its `site_editor`. IsolatedSites 1.0.9 needs Common and Log.
+2. Install EducationalCurriculum from its release ZIP. On 2026-12-24 it had no published release. **[input]**
 3. Install OERManager from **its release ZIP**, not from a copy of the repository: extract it into `modules/`
    as `OERManager/` and install it in Admin › Modules.
+4. Restart PHP after adding or replacing a module if `opcache.validate_timestamps` is off (`php -i`): it would keep
+   running the old code.
 
 Check: both appear active; `modules/OERManager/vendor/autoload.php` exists (without it no PDF text is read, and
 nothing warns); «OER Manager» is in the menu of a global administrator.
@@ -62,10 +65,11 @@ and the settings stay.
 1. RDF vocabularies, with these prefixes: `lrmi` (`http://purl.org/dcx/lrmi-terms/`), `schema`
    (`https://schema.org/`), `curation` (`https://omeka.org/s/vocabs/curation/`) and `skos`. EducationalCurriculum
    installs `skos` if it is missing, and the Access module brings `curation`; without Access, import it from
-   Access's `data/vocabularies/curation.ttl`. Do not import a second copy of one that already exists.
+   Access's `data/vocabularies/curation.ttl`. Do not import a second copy of one that already exists. The sources of
+   `lrmi` and `schema` are in `blueprint.json` of the repository.
 2. Create the «Currículo» site, **unpublished**, and choose it in Modules › EducationalCurriculum › Configure.
 3. On the **Curriculum** page upload `curriculo.json`, `curriculo.json.sha256` and `cur.ttl` of the current
-   release, review the report and apply it (about 2 minutes in development).
+   release, review the report and apply it (about 2 and a half minutes for 15 438 items).
 
 Check: `curation` has `status`, `note` and `data`; the page shows the loaded version and no term outside the
 site. If there are any, run «Add the curriculum to the site».
@@ -113,6 +117,9 @@ Rollback: unmark the field; it stops blocking at once.
    educativos» (`rea_curador`). A curator can also propose. Other roles, `site_admin` included, get nothing from
    this module.
 2. Give each one a permission on the REA site, and a **viewer** permission on the «Currículo» site.
+   **Give nobody else a permission on the «Currículo» site.** IsolatedSites does not look at the role of that
+   permission: any other user who holds one, viewer included, can edit and delete the curriculum. OERManager
+   prevents it only for its own two roles (ADR-0039).
 3. **Save the permissions page**: adding a user to the list saves nothing by itself.
 
 Check, with a real person of each role and never as a global administrator (it hides permission faults): the
@@ -193,6 +200,7 @@ earlier state of the data, restore the backup of step 0.
 | --- | --- | --- |
 | Copy of the mediateca, for the rehearsal | owner | all |
 | Image or server with glibc and `zip` | owner | 1 |
+| Published release of EducationalCurriculum | owner | 2 |
 | Resource types, reasons, axes with definitions and subjects | content team | 4 |
 | REA site, and the template's required fields | owner, content team | 5 |
 | Final text of the responsible declaration (it is in the code) | content team, legal services | before the release |

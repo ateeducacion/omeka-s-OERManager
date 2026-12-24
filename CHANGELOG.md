@@ -42,6 +42,9 @@ First version. It manages the `lrmi:LearningResource` items (REA) of an Omeka S 
 - Responsible declaration, accepted and recorded with each proposal. (TASK-088)
 - Reasons to reject and discard from controlled lists. (TASK-039, TASK-083)
 
+- The curriculum and the thematic axes are read only for proposers and curators, although they hold a
+  permission on the site that shows them. (TASK-097)
+
 ### AI assistance (optional, off without a configured model)
 
 - Proposal of the curricular anchoring and the axes from the REA's metadata and files, with a reason for

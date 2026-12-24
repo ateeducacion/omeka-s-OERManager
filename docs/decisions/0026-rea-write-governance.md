@@ -176,6 +176,10 @@ These refine or depart from the spec and are recorded here, with the cost if wro
   HTTP 500 (GlobalLandingPage, known since TASK-067); `enter-public` is `global_admin` only, which is
   how the initial import of TASK-072 runs; curators who used to delete now «Descartar».
 
+## Nota (2026-12-24)
+
+ADR-0039 extends the three layers to the curriculum and the axes, which are not REA, for the module's two roles.
+
 ## Fuentes
 
 - Spec `docs/superpowers/specs/2026-11-27-rea-write-governance-design.md`: facts F1–F15, §4–§12, the

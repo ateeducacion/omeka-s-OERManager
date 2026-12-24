@@ -1,13 +1,7 @@
 name: Dependency Review
 
-# Revision de seguridad de dependencias Composer (NFR-009).
-#
-# Se usa `composer audit` en lugar de la `dependency-review-action` de GitHub:
-# este repo es PRIVADO y la dependency-review-action exigiria GitHub Advanced
-# Security. `composer audit` consulta la base de advisories de PHP y funciona
-# sin GHAS. Si el repo pasa a publico (o se habilita Advanced Security), puede
-# anadirse ademas un job con `actions/dependency-review-action@v4` sobre el
-# evento pull_request.
+# Security review of the Composer dependencies (NFR-009), with `composer audit`:
+# on a change of dependencies, every Monday, and before each release (release.yml).
 
 on:
   pull_request:
@@ -15,7 +9,7 @@ on:
       - 'composer.json'
       - 'composer.lock'
   schedule:
-    # Lunes a las 06:00 UTC: deteccion continua de advisories nuevos
+    # Mondays at 06:00 UTC: advisories published since the last change
     - cron: '0 6 * * 1'
   workflow_dispatch:
 
@@ -27,9 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: PHP setup
-        # Accion de terceros anclada a SHA (supply-chain, NFR-009); Dependabot la actualiza
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
