@@ -143,7 +143,7 @@ final class Browser
     }
 
     /**
-     * Re-cataloguing CSRF, from the table configuration of «Mis propuestas»
+     * Re-cataloguing CSRF, from the table configuration of «Mis recursos educativos»
      * (a proposer) or of the master view (a curator, who may own no REA).
      */
     public function recatalogCsrf(string $page = 'my-proposals'): string
@@ -312,7 +312,7 @@ try {
     foreach ($browsers as $key => $browser) {
         $csrf[$key] = $browser->recatalogCsrf(in_array($key, ['curator', 'admin'], true) ? '' : 'my-proposals');
     }
-    check('re-cataloguing CSRF read from «Mis propuestas» (proposers) and the master view (curators)',
+    check('re-cataloguing CSRF read from «Mis recursos educativos» (proposers) and the master view (curators)',
         4 === count(array_filter($csrf)));
 
     // ------------------------------------------------------------ states through the real flow
@@ -442,15 +442,15 @@ try {
     check('the curator can', true === ($r['updated'] ?? null), json_encode($r));
 
     // ------------------------------------------------------------ proposer access
-    section('Proposer access: «Mis propuestas» and nothing else');
+    section('Proposer access: «Mis recursos educativos» and nothing else');
     [, $mine] = $p->request('GET', '/admin/oer-manager/my-proposals');
     // Omeka escapes script URLs as HTML entities: compare decoded.
     $mine = html_entity_decode($mine, ENT_QUOTES | ENT_HTML5, 'UTF-8');
     $missing = array_filter(
-        ['oer-open-drawer', 'Catalogar', 'OERManager/asset/js/main.js', 'id="oer-detail-sidebar"', 'data-ai-enabled="0"', 'data-recatalog-csrf'],
+        ['oer-open-drawer', 'Siguiente paso', 'OERManager/asset/js/main.js', 'id="oer-detail-sidebar"', 'data-ai-enabled="0"', 'data-recatalog-csrf'],
         static fn (string $needle): bool => !str_contains($mine, $needle)
     );
-    check('«Mis propuestas» opens the panel («Catalogar» + main.js + sidebar)', [] === $missing, implode(', ', $missing));
+    check('«Mis recursos educativos» opens the panel (title + main.js + sidebar)', [] === $missing, implode(', ', $missing));
     $denied = $p->request('GET', '/admin/oer-manager')[0];
     check('proposer is denied the master view (HTTP ' . $denied . ')', 200 !== $denied);
     foreach (['ai-propose', 'governance-apply', 'set-visibility', 'publish-proposal', 'reject-proposal'] as $action) {

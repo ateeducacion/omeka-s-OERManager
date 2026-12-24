@@ -1,20 +1,18 @@
 <?php
 /**
- * «Mis propuestas» (TASK-067, ADR-0023 §3): the proposer's own REA with their
- * workflow status and the last reason (rejection, discard or unpublication).
- * Proposing again happens on the native item page, which the title links to.
+ * «Mis recursos educativos» (TASK-067, TASK-099, ADR-0042): the user's own REA,
+ * with what each state means for them, its anchoring and one next step.
  *
- * TASK-035 §3: «Catalogar» opens the master view's detail panel in a sidebar,
- * with the same `asset/js/main.js` and configuration (`panel-config`), so the
- * proposer re-catalogues their own Borrador or Rechazado REA there. The panel
- * says why when the state does not allow it; no AI, batches or visibility.
+ * The title opens the master view's detail panel in a sidebar, with the same
+ * `asset/js/main.js` and configuration (`panel-config`): there the owner reads
+ * the resource and, when the state allows it, re-catalogues it (TASK-035 §3),
+ * proposes it or withdraws it.
  *
  * @var \Laminas\View\Renderer\PhpRenderer $this
  * @var \Omeka\Api\Representation\ItemRepresentation[] $items
  * @var int $total
  * @var string $recatalogCsrf
- * @var array<int, bool> $canEdit ReaWritePolicy: the proposer may change this REA
- * @var array<int, bool> $canWithdraw the REA is a proposal still in the queue
+ * @var array<int, array{mayEdit:bool, mayWithdraw:bool, continueUrl:?string, siteUrl:?string}> $rights by item id
  */
 
 $translate = $this->plugin('translate');
@@ -32,7 +30,7 @@ $canWizard = $this->userIsAllowed(\OERManager\Controller\Admin\ReaWizardControll
 $highlight = (int) ($this->params()->fromQuery('highlight') ?? 0);
 $this->htmlElement('body')->appendAttribute('class', 'oer-manager my-proposals');
 ?>
-<?php echo $this->pageTitle($translate('Mis propuestas'), 1, $translate('OER Manager')); ?>
+<?php echo $this->pageTitle($translate('Mis recursos educativos'), 1, $translate('OER Manager')); ?>
 
 <?php if ($canWizard): ?>
 <div id="page-actions">
@@ -53,22 +51,20 @@ $this->htmlElement('body')->appendAttribute('class', 'oer-manager my-proposals')
 ]); ?>>
     <thead>
         <tr>
-            <th><?php echo $translate('Título'); ?></th>
+            <th class="oer-column-title"><?php echo $translate('Recurso'); ?></th>
             <th><?php echo $translate('Estado'); ?></th>
-            <th><?php echo $translate('Motivo'); ?></th>
-            <th><?php echo $translate('Modificado'); ?></th>
-            <th><?php echo $translate('Anclaje curricular'); ?></th>
+            <th class="oer-owner-anchor"><?php echo $translate('Anclaje curricular'); ?></th>
+            <th class="oer-owner-date"><?php echo $translate('Modificado'); ?></th>
+            <th class="oer-owner-step"><?php echo $translate('Siguiente paso'); ?></th>
         </tr>
     </thead>
     <tbody>
     <?php foreach ($items as $item): ?>
         <?php echo $this->partial('oer-manager/admin/index/my-proposals-row', [
             'item' => $item,
-            'mayEdit' => $canEdit[(int) $item->id()] ?? false,
-            'mayWithdraw' => $canWithdraw[(int) $item->id()] ?? false,
             'highlight' => $highlight === (int) $item->id(),
             'recatalogCsrf' => $recatalogCsrf ?? '',
-        ]); ?>
+        ] + $rights[(int) $item->id()]); ?>
     <?php endforeach; ?>
     </tbody>
 </table>

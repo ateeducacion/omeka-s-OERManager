@@ -148,6 +148,22 @@
     margin-right: auto;
 }
 
+/* TASK-099: what the state means for its proposer, and the declaration they accept. */
+#oer-detail-sidebar .oer-owner-explanation {
+    flex: 1 1 20em;
+    margin: 0;
+    line-height: 1.45;
+}
+
+#oer-detail-sidebar .oer-drawer-declaration-text {
+    max-width: 75ch;
+    max-height: 40vh;
+    margin: 6px 0 10px;
+    overflow-y: auto;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+
 #oer-detail-sidebar .oer-dr-primary,
 #oer-detail-sidebar .oer-dr-quiet {
     min-height: 38px;

@@ -1,49 +1,49 @@
 <?php
 /**
- * One row of «Mis propuestas». The page renders every row with it, and
- * `my-proposals-row` one alone, to replace the row of a REA changed in the
- * drawer (TASK-094).
+ * One row of «Mis recursos educativos» (TASK-099, ADR-0042). The page renders
+ * every row with it, and `my-proposals-row` one alone, to replace the row of a
+ * REA changed in the drawer (TASK-094).
  *
  * @var \Laminas\View\Renderer\PhpRenderer $this
  * @var \Omeka\Api\Representation\ItemRepresentation $item
- * @var bool $mayEdit ReaWritePolicy: the user may change this REA
  * @var bool $mayWithdraw the REA is a proposal still in the queue
+ * @var string|null $continueUrl the wizard on this REA, when its owner may correct and propose it
+ * @var string|null $siteUrl its public page, when anyone can see it
  * @var bool|null $highlight the REA the wizard has just saved
  * @var string $recatalogCsrf
  */
 
+use OERManager\ColumnType\Curricular;
 use OERManager\Service\Governance\GovernanceFields;
 use OERManager\Service\Seal\ReaSealState;
-use OERManager\Service\Workflow\ReaWritePolicy;
+use OERManager\Service\Workflow\OwnerView;
 use OERManager\Service\Workflow\WorkflowStatus;
 
 $translate = $this->plugin('translate');
 $escape = $this->plugin('escapeHtml');
+$itemId = (int) $item->id();
+$title = trim((string) $item->displayTitle(''));
+$name = '' === $title ? $translate('(sin título)') : $title;
 $drawerDetailsUrl = $this->url('admin/oer-manager', ['action' => 'drawer-details']);
 $withdrawUrl = $this->url('admin/oer-manager', ['action' => 'withdraw-proposal']);
-$wizardUrl = $this->url(\OERManager\Controller\Admin\ReaWizardController::ROUTE);
-$canWizard = $this->userIsAllowed(\OERManager\Controller\Admin\ReaWizardController::class, 'index');
-?>
-<?php
-$statusValue = $item->value(WorkflowStatus::STATUS_TERM);
-$status = null === $statusValue ? null : WorkflowStatus::normalize((string) $statusValue->value());
+
+$status = WorkflowStatus::normalize($item->value(WorkflowStatus::STATUS_TERM)?->value());
+$badge = WorkflowStatus::pageBadge($status, (bool) $item->isPublic());
 // TASK-039: the reason and, if any, its detail.
-$notes = array_map(
+$note = implode(' — ', array_map(
     static fn ($value): string => (string) $value->value(),
     $item->value(WorkflowStatus::NOTE_TERM, ['all' => true, 'default' => []])
-);
-$badge = WorkflowStatus::pageBadge($status, (bool) $item->isPublic());
+));
 // ADR-0037: the curator's warning, as on the item page.
 $warning = $item->value(GovernanceFields::ACCESSIBILITY);
-$itemId = (int) $item->id();
 ?>
-<?php
-// «Continuar»: the wizard resumes a private Borrador or Rechazado REA (ReaWizardController::resumable()).
-$canContinue = $canWizard && WorkflowStatus::canPropose($status, (bool) $item->isPublic())
-    && $item->userIsAllowed('update');
-?>
-<tr data-resource-id="<?php echo (int) $item->id(); ?>"<?php echo !empty($highlight) ? ' class="oer-just-saved"' : ''; ?>>
-    <td><?php echo $item->link($item->displayTitle()); ?>
+<tr data-resource-id="<?php echo $itemId; ?>"<?php echo !empty($highlight) ? ' class="oer-just-saved"' : ''; ?>>
+    <td class="oer-column-title">
+        <?php // The native trigger of the sidebar (ADR-0017 §1), in every state: the server gives an owner the panel of any REA of theirs. ?>
+        <a href="#" class="oer-open-drawer sidebar-content<?php echo '' === $title ? ' oer-title-missing' : ''; ?>"
+           data-item-id="<?php echo $itemId; ?>"
+           data-sidebar-selector="#oer-detail-sidebar"
+           data-sidebar-content-url="<?php echo $escape($drawerDetailsUrl . '?id=' . $itemId); ?>"><?php echo $escape($name); ?></a>
         <?php if (ReaSealState::stored($item)): ?>
             <?php echo $this->partial('oer-manager/common/rea-seal-icon'); ?>
         <?php endif; ?>
@@ -54,30 +54,39 @@ $canContinue = $canWizard && WorkflowStatus::canPropose($status, (bool) $item->i
         <?php else: ?>
             <?php echo $escape((string) $status); ?>
         <?php endif; ?>
+        <span class="oer-owner-state"><?php
+        if ('' === $note):
+            echo $escape($translate(OwnerView::brief($badge)));
+        elseif ('draft' === $badge):
+            // «Propuesta retirada…»: a fact, not a reason.
+            echo $escape($note);
+        else:
+            ?><b><?php echo $escape($translate('Motivo:')); ?></b> <?php echo $escape($note);
+        endif;
+        ?></span>
         <?php if ($warning): ?>
             <?php echo $this->partial('oer-manager/common/accessibility-warning', ['text' => (string) $warning->value()]); ?>
         <?php endif; ?>
     </td>
-    <td><?php echo $escape(implode(' — ', $notes)); ?></td>
+    <td class="oer-owner-anchor"><?php echo (string) (new Curricular())->renderContent($this, $item, []); ?></td>
     <td><?php echo $escape($this->i18n()->dateFormat($item->modified() ?? $item->created())); ?></td>
-    <td>
-    <?php if ($mayEdit): ?>
-        <a href="#" class="oer-open-drawer sidebar-content"
-           data-item-id="<?php echo $itemId; ?>"
-           data-sidebar-selector="#oer-detail-sidebar"
-           data-sidebar-content-url="<?php echo $escape($drawerDetailsUrl . '?id=' . $itemId); ?>"
-           aria-label="<?php echo $escape(sprintf($translate('Catalogar «%s»'), $item->displayTitle())); ?>"><?php echo $escape($translate('Catalogar')); ?></a>
-        <?php if ($canContinue): ?>
-        · <a class="oer-wizard-continue" href="<?php echo $escape($wizardUrl . '?id=' . (int) $item->id()); ?>"
-           aria-label="<?php echo $escape(sprintf($translate('Continuar «%s» en el asistente'), $item->displayTitle())); ?>"><?php echo $escape($translate('Continuar')); ?></a>
-        <?php endif; ?>
+    <td class="oer-owner-step">
+    <?php if (null !== $continueUrl): ?>
+        <?php $label = WorkflowStatus::REJECTED === $status ? $translate('Corregir') : $translate('Continuar'); ?>
+        <a class="button green oer-wizard-continue" href="<?php echo $escape($continueUrl); ?>"
+           aria-label="<?php echo $escape($label . ': ' . $name); ?>"><?php echo $escape($label); ?></a>
     <?php elseif ($mayWithdraw): ?>
-        <p class="oer-workflow-reason-help"><?php echo $escape($translate(ReaWritePolicy::message(ReaWritePolicy::PROPOSED))); ?></p>
         <form method="post" action="<?php echo $escape($withdrawUrl); ?>" class="oer-workflow-form">
             <input type="hidden" name="csrf" value="<?php echo $escape($recatalogCsrf ?? ''); ?>">
             <input type="hidden" name="id" value="<?php echo $itemId; ?>">
-            <button type="submit" class="button"><?php echo $translate('Retirar propuesta'); ?></button>
+            <input type="hidden" name="back" value="my-proposals">
+            <button type="submit" class="button" aria-label="<?php echo $escape($translate('Retirar propuesta') . ': ' . $name); ?>"><?php echo $escape($translate('Retirar propuesta')); ?></button>
         </form>
+    <?php elseif (null !== $siteUrl): ?>
+        <a class="button" href="<?php echo $escape($siteUrl); ?>" target="_blank" rel="noopener"
+           aria-label="<?php echo $escape($translate('Ver en el sitio') . ': ' . $name); ?>"><?php echo $escape($translate('Ver en el sitio')); ?></a>
+    <?php else: ?>
+        <span class="oer-owner-state"><?php echo $escape($translate('Nada pendiente')); ?></span>
     <?php endif; ?>
     </td>
 </tr>

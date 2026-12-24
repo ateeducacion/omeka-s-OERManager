@@ -966,9 +966,9 @@ return [
                     ],
                 ],
             ],
-            // «Mis propuestas» (TASK-067): the proposer's own entry.
+            // «Mis recursos educativos» (TASK-067, TASK-099): the proposer's own entry.
             [
-                'label' => 'Mis propuestas', // @translate
+                'label' => 'Mis recursos educativos', // @translate
                 'route' => 'admin/oer-manager',
                 'action' => 'my-proposals',
                 'resource' => Controller\Admin\IndexController::class,

@@ -229,7 +229,7 @@ class IndexControllerTest extends TestCase
             }
             public function fromRoute($route, $params = [])
             {
-                return $route . '/' . $params['action'];
+                return isset($params['action']) ? $route . '/' . $params['action'] : $route;
             }
         };
         $this->controller->plugins = [
@@ -958,13 +958,13 @@ class IndexControllerTest extends TestCase
         };
         $this->workflowStatus = WorkflowStatus::REJECTED;
         $view = $this->controller->myProposalsAction();
-        $this->assertSame([7 => true], $view->getVariable('canEdit'));
-        $this->assertSame([7 => false], $view->getVariable('canWithdraw'));
+        $this->assertSame(true, $view->getVariable('rights')[7]['mayEdit']);
+        $this->assertSame(false, $view->getVariable('rights')[7]['mayWithdraw']);
         // A proposal still in the queue is not editable by its proposer: they withdraw it.
         $this->workflowStatus = WorkflowStatus::PROPOSED;
         $view = $this->controller->myProposalsAction();
-        $this->assertSame([7 => false], $view->getVariable('canEdit'));
-        $this->assertSame([7 => true], $view->getVariable('canWithdraw'));
+        $this->assertSame(false, $view->getVariable('rights')[7]['mayEdit']);
+        $this->assertSame(true, $view->getVariable('rights')[7]['mayWithdraw']);
         $this->workflowStatus = WorkflowStatus::REJECTED;
         $view = $this->controller->myProposalsAction();
         $this->assertSame('oer-manager/admin/index/my-proposals', $view->getTemplate());
@@ -1240,6 +1240,44 @@ class IndexControllerTest extends TestCase
         $this->params->post = [CurriculumTerms::SCHEME_SETTING => '46259'];
         $this->controller->configAction();
         $this->assertSame(46259, $settings->get(CurriculumTerms::SCHEME_SETTING));
+    }
+
+    /** TASK-099: only the owner gets their actions in the drawer, those the state allows. */
+    public function testTheDrawerGivesTheOwnerTheirOwnActions(): void
+    {
+        $this->params->query = ['id' => 7];
+        $this->dependencies['itemPanelData']->method('forItem')->willReturn([]);
+        $this->dependencies['acl']->method('userIsAllowed')->willReturn(true);
+        $this->controller->plugins['identity'] = $this->user(9, 'rea_curador');
+        $this->assertNull($this->controller->drawerDetailsAction()->getVariable('owner'));
+
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = new class {
+            public function id()
+            {
+                return 3;
+            }
+        };
+        $this->workflowStatus = WorkflowStatus::REJECTED;
+        $owner = $this->controller->drawerDetailsAction()->getVariable('owner');
+        $this->assertTrue($owner['isProposer']);
+        $this->assertTrue($owner['canPropose']);
+        $this->assertFalse($owner['canWithdraw']);
+        $this->assertStringEndsWith('?id=7', $owner['continueUrl']);
+        $this->assertSame('Declaro que tengo los derechos.', $owner['declaration']['text']);
+
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $owner = $this->controller->drawerDetailsAction()->getVariable('owner');
+        $this->assertFalse($owner['canPropose']);
+        $this->assertTrue($owner['canWithdraw']);
+        $this->assertNull($owner['continueUrl']);
+
+        // Published, but on no public site: there is no page to visit.
+        $this->workflowStatus = WorkflowStatus::PUBLISHED;
+        $this->isPublic = true;
+        $owner = $this->controller->drawerDetailsAction()->getVariable('owner');
+        $this->assertFalse($owner['canPropose'] || $owner['canWithdraw']);
+        $this->assertNull($owner['siteUrl']);
     }
 
     public function testDrawerDetailsHandlesUnavailableAndReadableItems(): void

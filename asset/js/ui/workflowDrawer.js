@@ -73,7 +73,7 @@ function setReason(section, id) {
         button.setAttribute('aria-expanded', button.getAttribute('aria-controls') === id ? 'true' : 'false');
     });
     if (id) {
-        const field = section.querySelector(`#${id} [name="reason"]`);
+        const field = section.querySelector(`#${id} [name="reason"], #${id} [name="declaration"]`);
         if (field) {
             field.focus();
         }

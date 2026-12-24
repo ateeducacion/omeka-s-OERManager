@@ -99,11 +99,6 @@
     height: auto;
 }
 
-/* El estado que reclama al curador lleva el acento del anfitrión (ADR-0014 regla 2). */
-#page-actions .oer-workflow-badge[data-status="out_of_flow"] {
-    color: #a91919;
-}
-
 @media (prefers-reduced-motion: no-preference) {
     .oer-workflow-reason[open] > .oer-workflow-reason-panel {
         animation: oer-workflow-reason-open 120ms ease-out;
