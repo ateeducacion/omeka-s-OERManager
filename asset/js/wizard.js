@@ -984,11 +984,13 @@ function stepReview() {
 /** Whether a declaration is still to be accepted; none is asked without a configured text (ADR-0040). */
 const mustAccept = () => Boolean(cfg.declaration) && !ui.accepted;
 
-/** TASK-088: the text comes from the server and is recorded as shown, so it is not translated. */
+/** TASK-088: the text comes from the server, already cleaned (DeclarationHtml), and is not translated. */
 function declarationBlock() {
+  const text = h('div', { class: 'oer-wz-declaration-text' });
+  text.innerHTML = cfg.declaration.html;
   return h('div', { class: 'oer-wz-record oer-wz-declaration' }, h('section', {},
     h('div', { class: 'oer-wz-record-body' }, h('h3', {}, t('Declaración responsable')),
-      h('div', { class: 'oer-wz-declaration-text' }, cfg.declaration.text),
+      text,
       h('label', { class: 'oer-wz-choice' },
         h('input', { type: 'checkbox', checked: ui.accepted, onchange: (e) => { ui.accepted = e.target.checked; paintPropose(); } }),
         h('span', { class: 'oer-wz-choice-title' }, t('He leído la declaración y la acepto.'))))));

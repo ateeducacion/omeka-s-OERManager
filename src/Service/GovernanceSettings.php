@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OERManager\Service;
 
+use OERManager\Service\Workflow\DeclarationHtml;
+
 /**
  * Claves de configuración de la gobernanza del catálogo (ADR-0013).
  *
@@ -104,11 +106,16 @@ final class GovernanceSettings
         return mb_substr(trim((string) $raw), 0, self::MAX_RIGHTS_HOLDER_LEN);
     }
 
-    /** The declaration as written, with the line breaks of any browser made equal: its version depends on them. */
+    /**
+     * The declaration to store: plain text as written, with the line breaks of any browser made equal, or HTML
+     * with only the allowed tags (ADR-0043). Its version depends on both.
+     */
     public static function parseDeclaration(mixed $raw): string
     {
         return is_string($raw)
-            ? mb_substr(trim(str_replace(["\r\n", "\r"], "\n", $raw)), 0, self::MAX_DECLARATION_LEN)
+            ? DeclarationHtml::clean(
+                mb_substr(trim(str_replace(["\r\n", "\r"], "\n", $raw)), 0, self::MAX_DECLARATION_LEN)
+            )
             : '';
     }
 

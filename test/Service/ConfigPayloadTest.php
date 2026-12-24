@@ -62,6 +62,7 @@ final class ConfigPayloadTest extends TestCase
         $key = GovernanceSettings::DECLARATION_TEXT;
         $this->assertSame("Declaro:\n1. Uno.", ConfigPayload::write([$key => " Declaro:\r\n1. Uno.\n"])[$key]);
         $this->assertSame('', ConfigPayload::write([$key => ['x']])[$key]);
+        $this->assertSame('<p>Uno</p>', ConfigPayload::write([$key => "<p onclick=\"x\">Uno</p>\r\n"])[$key]);
         $this->assertSame('Declaro', ConfigPayload::read(self::reader([$key => 'Declaro']))[$key]);
         $this->assertSame('', ConfigPayload::read(self::reader([]))[$key]);
     }

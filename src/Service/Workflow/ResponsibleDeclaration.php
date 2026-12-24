@@ -16,8 +16,9 @@ use Omeka\Settings\Settings;
  *
  * The version is computed from the text, so it cannot be forgotten: the forms
  * send the version the person read, and the server refuses any other, so
- * nobody accepts a text they did not see. The text is shown and recorded as
- * written, never translated: the record must be what was accepted.
+ * nobody accepts a text they did not see. The text is never translated. It may
+ * carry a little HTML, shown as such and recorded as plain text with the same
+ * words (ADR-0043).
  */
 final class ResponsibleDeclaration
 {
@@ -32,7 +33,10 @@ final class ResponsibleDeclaration
 
     public static function from(Settings $settings): self
     {
-        return new self(GovernanceSettings::parseDeclaration($settings->get(GovernanceSettings::DECLARATION_TEXT)));
+        // Cleaned again on reading: the setting may not come from the configuration page.
+        $text = $settings->get(GovernanceSettings::DECLARATION_TEXT);
+        $text = is_string($text) ? trim(str_replace(["\r\n", "\r"], "\n", $text)) : '';
+        return new self(DeclarationHtml::clean($text));
     }
 
     /** Whether what a form posted lets the proposal go on: the acceptance of this text, or no text to accept. */
@@ -41,18 +45,20 @@ final class ResponsibleDeclaration
         return '' === $this->text || $this->version() === $posted;
     }
 
-    /** The whole accepted text, as it is recorded; null without a text. */
+    /** The whole accepted text without its markup, as it is recorded; null without a text. */
     public function record(): ?string
     {
         return '' === $this->text
             ? null
-            : 'Declaración responsable aceptada (' . $this->version() . ")\n" . $this->text;
+            : 'Declaración responsable aceptada (' . $this->version() . ")\n" . DeclarationHtml::toText($this->text);
     }
 
-    /** @return array{version:string,text:string}|null what the forms show; null without a text */
+    /** @return array{version:string,html:string}|null what the forms show, safe to print; null without a text */
     public function forForm(): ?array
     {
-        return '' === $this->text ? null : ['version' => $this->version(), 'text' => $this->text];
+        return '' === $this->text
+            ? null
+            : ['version' => $this->version(), 'html' => DeclarationHtml::toHtml($this->text)];
     }
 
     private function version(): string

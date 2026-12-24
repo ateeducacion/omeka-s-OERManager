@@ -125,7 +125,7 @@ $hidden = static function () use ($escape, $csrf, $itemId): string {
             class="oer-workflow-form oer-workflow-reason-panel oer-workflow-declaration">
             <?php echo $hidden(); ?>
             <strong><?php echo $escape($translate('Declaración responsable')); ?></strong>
-            <div class="oer-workflow-declaration-text" id="<?php echo $escape($acceptId); ?>-text"><?php echo $escape($declaration['text']); ?></div>
+            <div class="oer-workflow-declaration-text" id="<?php echo $escape($acceptId); ?>-text"><?php echo $declaration['html']; // Safe: DeclarationHtml. ?></div>
             <label for="<?php echo $escape($acceptId); ?>">
                 <input type="checkbox" required name="declaration" id="<?php echo $escape($acceptId); ?>"
                     value="<?php echo $escape($declaration['version']); ?>"
