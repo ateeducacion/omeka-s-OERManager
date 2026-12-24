@@ -7,7 +7,12 @@ What changes for the people who use, install or run OERManager. The format follo
 
 ## [1.0.0] - Unreleased
 
-First version. It manages the `lrmi:LearningResource` items (REA) of an Omeka S catalogue.
+The contents of the last release candidate, once accepted by real users on a copy of the production site.
+
+## [1.0.0-rc.1] - 2026-12-24
+
+Release candidate of the first version, to rehearse the deployment and the acceptance. **Not for production yet.**
+It manages the `lrmi:LearningResource` items (REA) of an Omeka S catalogue.
 
 ### Catalogue
 
@@ -42,7 +47,7 @@ First version. It manages the `lrmi:LearningResource` items (REA) of an Omeka S 
 - «Mis recursos educativos» shows the anchoring and one next step per REA, and its titles open the detail drawer:
   read, propose, withdraw or continue without Omeka's native page. (TASK-099)
 - Responsible declaration, accepted and recorded with each proposal. Its text is written on the configuration
-  page. (TASK-088, TASK-098)
+  page with a visual editor: bold, italics, lists and links. (TASK-088, TASK-098, TASK-100)
 - One REA seal and one state badge on every page. The badge also says the visibility, and warns when both disagree.
   (TASK-098)
 - Reasons to reject and discard from controlled lists. (TASK-039, TASK-083)
