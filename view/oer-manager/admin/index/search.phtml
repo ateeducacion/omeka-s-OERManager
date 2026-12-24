@@ -1,14 +1,19 @@
 <?php
 /**
- * Búsqueda avanzada de la vista maestra (TASK-028, D-5). Con nueve filtros la
- * barra rápida ya iba justa y ADR-0013 añadirá más: aquí van los que no son de
- * uso diario. No filtra nada por sí misma — envía por GET a la vista maestra,
- * que es quien aplica los mismos parámetros.
+ * Búsqueda avanzada de la vista maestra (TASK-028, D-5; rediseñada en TASK-096).
+ * No filtra nada por sí misma: envía por GET a la vista maestra, que aplica los
+ * mismos parámetros. Tiene que ofrecer TODOS los filtros de la barra rápida: el
+ * que faltara se perdería al enviar (test/js/searchForm.test.js).
  *
- * Los cuatro filtros curriculares usan el marcado de ui/termPicker.js, así que
- * se rellenan por autocompletado con su linaje y ya no piden ids a mano.
+ * Las listas cortas y cerradas son desplegables nativos. Solo «Materia», con
+ * cientos de términos, usa autocompletado (ui/searchForm.js).
  *
  * @var array $query
+ * @var array<string,array<int,string>> $courses stage => id => course
+ * @var array<int,string> $axes id => thematic axis
+ * @var array<string,string> $licences URI => label, or [] without a vocabulary
+ * @var array<int,string> $itemSets
+ * @var array<string,string> $resourceFilterTitles title of the term each curricular filter points to
  * @var array $resourceTypeValues términos del CustomVocab, o [] si degrada (D1)
  * @var bool $requiredFieldsAvailable whether the REA template has required properties (TASK-070)
  */
@@ -18,14 +23,110 @@ $escape = $this->plugin('escapeHtml');
 $this->headLink()->appendStylesheet($this->assetUrl('css/oer-master-view.css', 'OERManager'));
 $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'module');
 
-// El autocompletado necesita la misma configuración que la vista maestra; el
-// panel de re-catalogación no se pinta aquí (no hay item que curar).
-$curricular = [
-    'stage' => $translate('Etapa'),
-    'subject' => $translate('Materia'),
-    'project' => $translate('Proyecto'),
-    'axis' => $translate('Eje temático'),
+$current = static fn (string $name): string => (string) ($query[$name] ?? '');
+
+/** One row of the form: its label, its control and an optional hint. */
+$row = function (string $name, string $label, string $control, string $hint = '') use ($escape): void {
+    $id = 'oer-search-' . $name;
+    ?>
+    <div class="field">
+        <div class="field-meta">
+            <label for="<?php echo $id; ?>"><?php echo $escape($label); ?></label>
+        </div>
+        <div class="inputs">
+            <?php echo $control; ?>
+            <?php if ('' !== $hint): ?>
+            <p class="oer-search-hint" id="<?php echo $id; ?>-hint"><?php echo $escape($hint); ?></p>
+            <?php endif; ?>
+        </div>
+    </div>
+    <?php
+};
+
+$text = function (string $name, string $label, string $hint = '') use ($row, $current, $escape): void {
+    $row($name, $label, sprintf(
+        '<input type="text" id="oer-search-%1$s" name="%1$s" value="%2$s"%3$s>',
+        $name,
+        $escape($current($name)),
+        '' === $hint ? '' : sprintf(' aria-describedby="oer-search-%s-hint"', $name)
+    ), $hint);
+};
+
+/**
+ * A drop-down. `$options` is value => label, or group => (value => label).
+ * With `$open`, a value that is not offered (a retired term, an old link with
+ * the label of a licence) stays as one more option, so that sending the form
+ * does not drop it in silence.
+ */
+$select = function (
+    string $name,
+    string $label,
+    array $options,
+    string $all,
+    bool $open = false,
+    ?string $value = null
+) use (
+    $row,
+    $current,
+    $escape,
+    $resourceFilterTitles
+): void {
+    $value ??= $current($name);
+    $offered = false;
+    $option = static function ($key, string $text) use ($escape, $value, &$offered): string {
+        $selected = (string) $key === $value;
+        $offered = $offered || $selected;
+        return sprintf(
+            '<option value="%s"%s>%s</option>',
+            $escape((string) $key),
+            $selected ? ' selected' : '',
+            $escape($text)
+        );
+    };
+    $html = $option('', $all);
+    foreach ($options as $key => $entry) {
+        if (!is_array($entry)) {
+            $html .= $option($key, (string) $entry);
+            continue;
+        }
+        $html .= sprintf('<optgroup label="%s">', $escape((string) $key));
+        foreach ($entry as $id => $title) {
+            $html .= $option($id, (string) $title);
+        }
+        $html .= '</optgroup>';
+    }
+    if ($open && !$offered) {
+        $html .= $option($value, $resourceFilterTitles[$name] ?? $value);
+    }
+    $row($name, $label, sprintf('<select id="oer-search-%1$s" name="%1$s">%2$s</select>', $name, $html));
+};
+
+$ages = [];
+foreach (\OERManager\Service\MasterViewQuery::AGE_DAYS as $days) {
+    $ages[$days] = sprintf($translate('Creado hace más de %d días'), $days);
+}
+
+// Filtros de gobernanza (TASK-028 rebanada 2). Son queries `nex` puras: no
+// pagan el barrido computado del filtro de integridad.
+$missing = (array) ($query['missing'] ?? []);
+$missingLabels = [
+    'licence' => $translate('Sin licencia'),
+    'description' => $translate('Sin descripción'),
+    'title' => $translate('Sin título'),
+    'resource_type' => $translate('Sin tipo de recurso'),
 ];
+// TASK-070: only with a readable REA template (IdConstraintResolver).
+if (!empty($requiredFieldsAvailable)) {
+    $missingLabels['required'] = $translate('Sin campo obligatorio');
+}
+
+// Back to the list as it was: leaving the form changes no filter.
+$backQuery = array_diff_key($query, ['page' => true]);
+$sort = array_filter(
+    ['sort_by' => $current('sort_by'), 'sort_order' => $current('sort_order')],
+    static fn (string $value): bool => '' !== $value
+);
+$subject = $current('subject');
 ?>
 <?php echo $this->pageTitle($translate('Búsqueda avanzada'), 1, $translate('OER Manager')); ?>
 
@@ -34,246 +135,133 @@ $curricular = [
     <?php
     // TASK-070: the sort the curator came with (e.g. «Cola (N)», oldest
     // first) survives the search; the sort selector of the list changes it.
-    foreach (['sort_by', 'sort_order'] as $sortKey):
-        if ('' === (string) ($query[$sortKey] ?? '')) {
-            continue;
-        }
+    foreach ($sort as $sortKey => $sortValue):
         ?>
-    <input type="hidden" name="<?php echo $sortKey; ?>" value="<?php echo $escape((string) $query[$sortKey]); ?>">
+    <input type="hidden" name="<?php echo $sortKey; ?>" value="<?php echo $escape($sortValue); ?>">
     <?php endforeach; ?>
 
+    <div id="page-actions">
+        <?php echo $this->hyperlink(
+            $translate('Volver al catálogo'),
+            $this->url('admin/oer-manager', [], ['query' => $backQuery]),
+            ['class' => 'button']
+        ); ?>
+        <?php echo $this->hyperlink(
+            $translate('Limpiar'),
+            $this->url('admin/oer-manager', ['action' => 'search'], ['query' => $sort]),
+            ['class' => 'button']
+        ); ?>
+        <button type="submit"><?php echo $translate('Buscar'); ?></button>
+    </div>
+
+    <?php // Lo lee readConfig() (config.js): el autocompletado necesita la URL. ?>
     <div id="oer-master-view-table"
         data-search-terms-url="<?php echo $escape($this->url('admin/oer-manager', ['action' => 'search-terms'])); ?>"
         data-ai-enabled="0"></div>
 
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-title"><?php echo $translate('Título'); ?></label>
-        </div>
-        <div class="inputs">
-            <input type="text" id="oer-search-title" name="title"
-                   value="<?php echo $escape($query['title'] ?? ''); ?>">
-        </div>
-    </div>
+    <fieldset class="oer-search-group">
+        <legend><?php echo $translate('Recurso'); ?></legend>
+        <?php
+        $text('title', $translate('Título'), $translate('Encuentra los títulos que contienen este texto.'));
+        if ($itemSets) {
+            $select('item_set_id', $translate('Colección'), $itemSets, $translate('Todas'), true);
+        }
+        if ($resourceTypeValues) {
+            $types = array_combine($resourceTypeValues, $resourceTypeValues);
+            $select('resource_type', $translate('Tipo de recurso'), $types, $translate('Todos'), true);
+        } else {
+            $text(
+                'resource_type',
+                $translate('Tipo de recurso'),
+                $translate('Sin vocabulario de tipos configurado: se busca por texto exacto.')
+            );
+        }
+        if ($licences) {
+            $select('licence', $translate('Licencia'), $licences, $translate('Todas'), true);
+        } else {
+            $text('licence', $translate('Licencia'), $translate('Etiqueta o URI exactas de la licencia'));
+        }
+        $select('seal', $translate('Sello REA'), [
+            'yes' => $translate('Con sello «Recurso educativo abierto»'),
+            'no' => $translate('Sin sello'),
+        ], $translate('Con o sin sello'));
+        ?>
+    </fieldset>
 
-    <?php foreach ($curricular as $key => $label): ?>
-    <?php
-    // `search-terms` entiende dimensiones del currículo, no las claves del
-    // filtro: sin esta traducción responde [] y no sale ninguna sugerencia.
-    $dimension = \OERManager\Service\MasterViewQuery::SEARCHABLE_FILTER_DIMENSIONS[$key] ?? $key;
-    ?>
-    <div class="field">
-        <div class="field-meta">
-            <label><?php echo $escape($label); ?></label>
-        </div>
-        <div class="inputs oer-recatalog">
-            <?php
-            // Un solo valor por dimensión: el filtro acota por un ancestro.
-            $current = (string) ($query[$key] ?? '');
-            ?>
-            <div class="oer-recatalog-dim" data-term="<?php echo $escape($dimension); ?>"
-                 data-dirty="0" data-helper="0">
-                <div class="chosen-container chosen-container-multi" style="width:100%">
-                    <ul class="chosen-choices">
-                        <?php if ('' !== $current): ?>
-                        <li class="search-choice" data-id="<?php echo $escape($current); ?>">
-                            <span><?php echo $escape($resourceFilterTitles[$key] ?? $current); ?></span>
-                            <a class="search-choice-close" href="#" role="button"
-                               aria-label="<?php echo $escape($translate('Quitar')); ?>"></a>
-                        </li>
-                        <?php endif; ?>
-                        <li class="search-field">
-                            <input type="text" class="chosen-search-input oer-term-search"
-                                   autocomplete="off"
-                                   placeholder="<?php echo $escape($translate('Buscar término…')); ?>">
-                        </li>
-                    </ul>
-                    <div class="chosen-drop"><ul class="chosen-results"></ul></div>
-                </div>
+    <fieldset class="oer-search-group">
+        <legend><?php echo $translate('Currículo y temática'); ?></legend>
+        <?php $select('stage', $translate('Curso'), $courses, $translate('Todos'), true); ?>
+        <div class="field">
+            <div class="field-meta">
+                <label for="oer-search-subject"><?php echo $translate('Materia'); ?></label>
             </div>
-            <input type="hidden" name="<?php echo $escape($key); ?>"
-                   value="<?php echo $escape($current); ?>"
-                   class="oer-term-value" data-for="<?php echo $escape($dimension); ?>">
+            <div class="inputs oer-search-term"
+                 data-dimension="<?php echo $escape(\OERManager\Service\MasterViewQuery::SEARCHABLE_FILTER_DIMENSIONS['subject']); ?>"
+                 data-input-id="oer-search-subject"
+                 data-placeholder="<?php echo $escape($translate('Buscar materia…')); ?>">
+                <input type="hidden" name="subject" value="<?php echo $escape($subject); ?>">
+                <p class="oer-search-chosen"<?php echo '' === $subject ? ' hidden' : ''; ?>>
+                    <span class="oer-search-chosen-title" id="oer-search-subject-chosen"><?php echo $escape($resourceFilterTitles['subject'] ?? $subject); ?></span>
+                    <button type="button" class="oer-search-chosen-remove" aria-describedby="oer-search-subject-chosen"><?php echo $translate('Quitar'); ?></button>
+                </p>
+                <p class="oer-search-hint" id="oer-search-subject-hint"><?php echo $translate('Escribe dos letras o más y elige una de la lista. Con un curso elegido, solo salen las suyas.'); ?></p>
+            </div>
         </div>
-    </div>
-    <?php endforeach; ?>
+        <?php
+        $select('axis', $translate('Eje temático'), $axes, $translate('Todos'), true);
+        // «Proyecto» has no list to choose from (`search-terms` has no such
+        // dimension): it is shown only when a link already brings it.
+        if ('' !== $current('project')) {
+            $select('project', $translate('Proyecto'), [], $translate('Todos'), true);
+        }
+        $select('alignment', $translate('Anclaje'), [
+            'complete' => $translate('Completo'),
+            'partial' => $translate('Parcial'),
+            'none' => $translate('Sin alinear'),
+        ], $translate('Todos'));
+        ?>
+    </fieldset>
 
-    <?php if ($itemSets): ?>
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-item-set"><?php echo $translate('Colección'); ?></label>
-        </div>
-        <div class="inputs">
-            <select id="oer-search-item-set" name="item_set_id">
-                <option value=""><?php echo $translate('Colección (todas)'); ?></option>
-                <?php foreach ($itemSets as $itemSetId => $itemSetTitle): ?>
-                <option value="<?php echo (int) $itemSetId; ?>" <?php echo (string) ($query['item_set_id'] ?? '') === (string) $itemSetId ? 'selected' : ''; ?>><?php echo $escape($itemSetTitle); ?></option>
+    <fieldset class="oer-search-group">
+        <legend><?php echo $translate('Revisión y publicación'); ?></legend>
+        <?php
+        $select('status', $translate('Estado'), [
+            'queue' => $translate('En cola'),
+            'draft' => $translate('Borrador'),
+            'proposed' => $translate('Propuesto'),
+            'rejected' => $translate('Rechazado'),
+            'discarded' => $translate('Descartado'),
+            'published' => $translate('Publicado'),
+            'out_of_flow' => $translate('Publicado fuera del flujo'),
+        ], $translate('Todos'), false, $query['status'] ?? (empty($query['proposed']) ? '' : 'proposed'));
+        $select('visibility', $translate('Visibilidad'), [
+            'public' => $translate('Público'),
+            'private' => $translate('Privado'),
+        ], $translate('Todas'));
+        $select('age', $translate('Antigüedad'), $ages, $translate('Cualquier fecha de alta'));
+        $select('ai_proposal', $translate('Propuesta IA'), [
+            'ready' => $translate('Lista'),
+            'none' => $translate('Sin propuesta'),
+        ], $translate('Con o sin propuesta'));
+        $select('integrity', $translate('Integridad'), [
+            'ok' => $translate('Ficha completa'),
+            'warning' => $translate('Con incidencias'),
+        ], $translate('Todas'));
+        ?>
+        <div class="field" role="group" aria-labelledby="oer-search-missing-label" aria-describedby="oer-search-missing-hint">
+            <div class="field-meta">
+                <span class="label" id="oer-search-missing-label"><?php echo $translate('Gobernanza'); ?></span>
+            </div>
+            <div class="inputs">
+                <?php foreach ($missingLabels as $key => $label): ?>
+                <label class="oer-checkbox">
+                    <input type="checkbox" name="missing[]" value="<?php echo $escape($key); ?>"
+                        <?php echo in_array($key, $missing, true) ? 'checked' : ''; ?>>
+                    <?php echo $escape($label); ?>
+                </label>
                 <?php endforeach; ?>
-            </select>
+                <p class="oer-search-hint" id="oer-search-missing-hint"><?php echo $translate('Si marcas varias, salen los recursos que cumplen todas.'); ?></p>
+            </div>
         </div>
-    </div>
-    <?php endif; ?>
-
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-resource-type"><?php echo $translate('Tipo de recurso'); ?></label>
-        </div>
-        <div class="inputs">
-            <?php if ($resourceTypeValues): ?>
-            <select id="oer-search-resource-type" name="resource_type">
-                <option value=""><?php echo $translate('Tipo de recurso (todos)'); ?></option>
-                <?php foreach ($resourceTypeValues as $value): ?>
-                <option value="<?php echo $escape($value); ?>" <?php echo ($query['resource_type'] ?? '') === $value ? 'selected' : ''; ?>><?php echo $escape($value); ?></option>
-                <?php endforeach; ?>
-            </select>
-            <?php else: ?>
-            <input type="text" id="oer-search-resource-type" name="resource_type"
-                   value="<?php echo $escape($query['resource_type'] ?? ''); ?>"
-                   title="<?php echo $escape($translate('Sin vocabulario de tipos configurado: se busca por texto exacto.')); ?>">
-            <?php endif; ?>
-        </div>
-    </div>
-
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-licence"><?php echo $translate('Licencia'); ?></label>
-        </div>
-        <div class="inputs">
-            <input type="text" id="oer-search-licence" name="licence"
-                   value="<?php echo $escape($query['licence'] ?? ''); ?>"
-                   title="<?php echo $escape($translate('Etiqueta o URI exactas de la licencia')); ?>">
-        </div>
-    </div>
-
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-visibility"><?php echo $translate('Visibilidad'); ?></label>
-        </div>
-        <div class="inputs">
-            <select id="oer-search-visibility" name="visibility">
-                <option value=""><?php echo $translate('Visibilidad (todas)'); ?></option>
-                <option value="public" <?php echo ($query['visibility'] ?? '') === 'public' ? 'selected' : ''; ?>><?php echo $translate('Público'); ?></option>
-                <option value="private" <?php echo ($query['visibility'] ?? '') === 'private' ? 'selected' : ''; ?>><?php echo $translate('Privado'); ?></option>
-            </select>
-        </div>
-    </div>
-
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-alignment"><?php echo $translate('Anclaje'); ?></label>
-        </div>
-        <div class="inputs">
-            <select id="oer-search-alignment" name="alignment">
-                <option value=""><?php echo $translate('Anclaje: todos'); ?></option>
-                <option value="complete" <?php echo ($query['alignment'] ?? '') === 'complete' ? 'selected' : ''; ?>><?php echo $translate('Completo'); ?></option>
-                <option value="partial" <?php echo ($query['alignment'] ?? '') === 'partial' ? 'selected' : ''; ?>><?php echo $translate('Parcial'); ?></option>
-                <option value="none" <?php echo ($query['alignment'] ?? '') === 'none' ? 'selected' : ''; ?>><?php echo $translate('Sin alinear'); ?></option>
-            </select>
-        </div>
-    </div>
-
-    <?php
-    // Filtros de gobernanza (TASK-028 rebanada 2). Son queries `nex` puras: no
-    // pagan el barrido computado del filtro de integridad.
-    $missing = (array) ($query['missing'] ?? []);
-    $missingLabels = [
-        'licence' => $translate('Sin licencia'),
-        'description' => $translate('Sin descripción'),
-        'title' => $translate('Sin título'),
-        'resource_type' => $translate('Sin tipo de recurso'),
-    ];
-    // TASK-070: only with a readable REA template (IdConstraintResolver).
-    if (!empty($requiredFieldsAvailable)) {
-        $missingLabels['required'] = $translate('Sin campo obligatorio');
-    }
-    ?>
-    <div class="field">
-        <div class="field-meta">
-            <span class="label"><?php echo $translate('Flujo de propuesta'); ?></span>
-        </div>
-        <div class="inputs">
-            <?php
-            $statusOptions = [
-                'queue' => $translate('En cola'),
-                'draft' => $translate('Borrador'),
-                'proposed' => $translate('Propuesto'),
-                'rejected' => $translate('Rechazado'),
-                'discarded' => $translate('Descartado'),
-                'published' => $translate('Publicado'),
-                'out_of_flow' => $translate('Publicado fuera del flujo'),
-            ];
-            $currentStatus = (string) ($query['status'] ?? (empty($query['proposed']) ? '' : 'proposed'));
-            ?>
-            <select name="status" aria-label="<?php echo $escape($translate('Estado')); ?>">
-                <option value=""><?php echo $translate('Estado: todos'); ?></option>
-                <?php foreach ($statusOptions as $value => $label): ?>
-                <option value="<?php echo $escape($value); ?>" <?php echo $value === $currentStatus ? 'selected' : ''; ?>><?php echo $escape($label); ?></option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-    </div>
-
-    <?php $currentAge = is_scalar($query['age'] ?? '') ? (string) ($query['age'] ?? '') : ''; ?>
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-age"><?php echo $translate('Antigüedad'); ?></label>
-        </div>
-        <div class="inputs">
-            <select id="oer-search-age" name="age">
-                <option value=""><?php echo $translate('Cualquier fecha de alta'); ?></option>
-                <?php foreach (\OERManager\Service\MasterViewQuery::AGE_DAYS as $days): ?>
-                <option value="<?php echo $days; ?>" <?php echo (string) $days === $currentAge ? 'selected' : ''; ?>>
-                    <?php echo $escape(sprintf($translate('Creado hace más de %d días'), $days)); ?>
-                </option>
-                <?php endforeach; ?>
-            </select>
-        </div>
-    </div>
-
-    <?php $currentAiProposal = is_scalar($query['ai_proposal'] ?? '') ? (string) ($query['ai_proposal'] ?? '') : ''; ?>
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-ai-proposal"><?php echo $translate('Propuesta IA'); ?></label>
-        </div>
-        <div class="inputs">
-            <select id="oer-search-ai-proposal" name="ai_proposal">
-                <option value=""><?php echo $translate('Con o sin propuesta'); ?></option>
-                <option value="ready" <?php echo 'ready' === $currentAiProposal ? 'selected' : ''; ?>><?php echo $translate('Lista'); ?></option>
-                <option value="none" <?php echo 'none' === $currentAiProposal ? 'selected' : ''; ?>><?php echo $translate('Sin propuesta'); ?></option>
-            </select>
-        </div>
-    </div>
-
-    <?php // TASK-085: the derived REA seal (MasterViewQuery::SEAL_FILTERS). ?>
-    <?php $currentSeal = is_scalar($query['seal'] ?? '') ? (string) ($query['seal'] ?? '') : ''; ?>
-    <div class="field">
-        <div class="field-meta">
-            <label for="oer-search-seal"><?php echo $translate('Sello REA'); ?></label>
-        </div>
-        <div class="inputs">
-            <select id="oer-search-seal" name="seal">
-                <option value=""><?php echo $translate('Con o sin sello'); ?></option>
-                <option value="yes" <?php echo 'yes' === $currentSeal ? 'selected' : ''; ?>><?php echo $translate('Con sello «Recurso educativo abierto»'); ?></option>
-                <option value="no" <?php echo 'no' === $currentSeal ? 'selected' : ''; ?>><?php echo $translate('Sin sello'); ?></option>
-            </select>
-        </div>
-    </div>
-
-    <div class="field">
-        <div class="field-meta">
-            <span class="label"><?php echo $translate('Gobernanza'); ?></span>
-        </div>
-        <div class="inputs">
-            <?php foreach ($missingLabels as $key => $label): ?>
-            <label class="oer-checkbox">
-                <input type="checkbox" name="missing[]" value="<?php echo $escape($key); ?>"
-                    <?php echo in_array($key, $missing, true) ? 'checked' : ''; ?>>
-                <?php echo $escape($label); ?>
-            </label>
-            <?php endforeach; ?>
-        </div>
-    </div>
-
-    <button type="submit"><?php echo $translate('Buscar'); ?></button>
-    <?php echo $this->hyperlink($translate('Volver al catálogo'), $this->url('admin/oer-manager')); ?>
+    </fieldset>
 </form>

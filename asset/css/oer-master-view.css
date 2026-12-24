@@ -2169,3 +2169,130 @@ body.oer-master-view.sidebar-open footer {
 #oer-master-view-table tr.oer-just-saved > td {
     background: var(--oer-select);
 }
+
+/* ---- Advanced search (TASK-096) ---------------------------------------- */
+
+.oer-search-group {
+    margin: 0 0 24px;
+    padding: 0;
+    border: 0;
+}
+
+.oer-search-group > legend {
+    padding: 0 0 6px;
+    font-size: 1.15em;
+    font-weight: 700;
+}
+
+/* One width for every control: the eye goes down a single column. */
+#oer-advanced-search .inputs {
+    flex: 1 1 18em;
+    max-width: 34em;
+}
+
+#oer-advanced-search .inputs > select,
+#oer-advanced-search .inputs > input[type="text"],
+#oer-advanced-search .oer-term-searchbox-input {
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+}
+
+/* `type="search"`: the admin's stylesheet only dresses text inputs. */
+#oer-advanced-search .oer-term-searchbox-input {
+    height: 36px;
+    padding: 6px;
+    border: 1px solid #dfdfdf;
+    border-radius: 3px;
+    background: #fff;
+    font: inherit;
+}
+
+.oer-search-hint {
+    margin: 4px 0 0;
+    color: var(--oer-muted);
+    font-size: 0.85em;
+    line-height: 1.4;
+}
+
+#oer-advanced-search .oer-checkbox {
+    display: block;
+    padding: 4px 0;
+}
+
+/* The author's `display` wins over the browser's own rule for [hidden]. */
+.oer-search-chosen[hidden] {
+    display: none;
+}
+
+.oer-search-chosen {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin: 0;
+    padding: 0 0 0 6px;
+    border: 1px solid var(--oer-rule);
+    border-radius: 3px;
+    background: #fff;
+}
+
+.oer-search-chosen-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.oer-search-chosen .oer-search-chosen-remove {
+    flex: none;
+    height: 34px;
+    min-height: 0;
+    margin: 0;
+    padding: 0 12px;
+}
+
+#oer-advanced-search .oer-term-searchbox {
+    position: relative;
+}
+
+#oer-advanced-search .oer-term-searchbox-results {
+    position: absolute;
+    z-index: 3;
+    left: 0;
+    right: 0;
+    max-height: 18em;
+    overflow-y: auto;
+    margin: 2px 0 0;
+    padding: 4px;
+    list-style: none;
+    border: 1px solid var(--oer-muted);
+    border-radius: 3px;
+    background: #fff;
+    box-shadow: 0 6px 16px rgba(24, 33, 47, 0.14);
+}
+
+#oer-advanced-search .oer-term-searchbox-result {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 8px 10px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    color: var(--oer-ink);
+    text-align: left;
+    white-space: normal;
+}
+
+#oer-advanced-search .oer-term-searchbox-result:hover,
+#oer-advanced-search .oer-term-searchbox-result:focus {
+    background: var(--oer-select);
+}
+
+/* Chosen's stylesheet leaves this field at 25px and expects its own script to
+   widen it; ui/termPicker.js uses only the markup, so the placeholder was cut. */
+.oer-recatalog-dim .chosen-container-multi .chosen-choices li.search-field input[type="text"] {
+    width: 11em;
+    max-width: 100%;
+}

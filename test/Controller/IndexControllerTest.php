@@ -60,6 +60,8 @@ class IndexControllerTest extends TestCase
     private array $typeValues = [];
     /** @var list<array<string,string>> */
     private array $discardTerms = [];
+    /** @var list<array<string,string>> */
+    private array $licenceEntries = [];
     /** @var array<string,mixed> */
     private array $lastUpdate = [];
     private ?object $owner = null;
@@ -159,7 +161,7 @@ class IndexControllerTest extends TestCase
             // TASK-092: final, a real instance over $this->choiceApi.
             'configChoices' => new \OERManager\Service\ConfigChoices(
                 $this->choiceApi = $this->createMock(Manager::class),
-                new VocabEntries(null, static fn (int $id): array => [])
+                new VocabEntries(43, fn (int $id): array => $this->licenceEntries)
             ),
             'reasonVocabularies' => new ReasonVocabularies(
                 new VocabEntries(41, fn (int $id): array => $this->rejectTerms),
@@ -1578,6 +1580,26 @@ class IndexControllerTest extends TestCase
         $this->dependencies['idConstraintResolver']->method('hasRequiredFields')->willReturn(true);
 
         $this->assertTrue($this->controller->searchAction()->getVariable('requiredFieldsAvailable'));
+    }
+
+    /** TASK-096: short lists are native drop-downs; the licence is chosen, not typed. */
+    public function testTheSearchFormOffersCoursesAxesAndLicences(): void
+    {
+        $row = static fn (int $id, string $title, string $parent): array => [
+            'id' => $id, 'title' => $title, 'parentTitle' => $parent,
+        ];
+        $this->dependencies['curriculumSearch']->method('searchDimension')->willReturn([
+            $row(4, '1º Primaria', 'Educación Primaria'), $row(5, '1º ESO', 'ESO'), $row(6, '2º ESO', 'ESO'),
+        ]);
+        $this->dependencies['curriculumSearch']->method('searchAxes')->willReturn([$row(8, 'Familias', '')]);
+        $this->licenceEntries = [['uri' => 'http://by', 'label' => 'CC BY'], ['uri' => 'http://bare']];
+        $view = $this->controller->searchAction();
+        $this->assertSame(
+            ['Educación Primaria' => [4 => '1º Primaria'], 'ESO' => [5 => '1º ESO', 6 => '2º ESO']],
+            $view->getVariable('courses')
+        );
+        $this->assertSame([8 => 'Familias'], $view->getVariable('axes'));
+        $this->assertSame(['http://by' => 'CC BY', 'http://bare' => 'http://bare'], $view->getVariable('licences'));
     }
 
     /**

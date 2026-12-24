@@ -22,9 +22,10 @@ function lineageOf(result) {
         .join(' · ');
 }
 
-export function buildTermSearch({ config, dimension, label, placeholder, context, onPick }) {
+/** With `inputId`, the page already has the `<label for>` of the input. */
+export function buildTermSearch({ config, dimension, label, inputId, placeholder, context, onPick }) {
     boxSeq += 1;
-    const id = 'oer-term-searchbox-' + boxSeq;
+    const id = inputId || 'oer-term-searchbox-' + boxSeq;
     const $box = $('<div>').addClass('oer-term-searchbox');
     const $input = $('<input>').attr({
         type: 'search',
@@ -119,5 +120,8 @@ export function buildTermSearch({ config, dimension, label, placeholder, context
         }
     });
 
-    return $box.append($('<label>').attr('for', id).text(label), $input, $results, $status);
+    if (!inputId) {
+        $box.append($('<label>').attr('for', id).text(label));
+    }
+    return $box.append($input, $results, $status);
 }

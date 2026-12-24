@@ -84,7 +84,9 @@ Create them in Admin › Custom Vocab. The module reads them by id and never cre
    they are out of date. **[input]**
 4. **Publishers**, optional; without it the publisher is free text.
 5. **Thematic axes**: one `schema:DefinedTermSet` item, and one item per axis that points to it in
-   `schema:inDefinedTermSet`, with its definition in `dcterms:description`. **[input]**
+   `schema:inDefinedTermSet`, with its definition in `dcterms:description`. The 18 themes of the content team
+   (2026-12-23) are in `test/container/provisional-vocabularies.json` of the repository, not in the package; that
+   file also serves point 7 below and the migration of the previous axes.
 6. Add the axes and their set to the «Currículo» site with Omeka's batch edit, *adding* the site.
 7. Link each axis to the `cur:Materia` it groups (ADR-0036), once step 7 has the curriculum item set:
    `omeka-s-cli oer:link-axes axes.json --set <axes set id>` simulates; read the subjects without an axis and the
