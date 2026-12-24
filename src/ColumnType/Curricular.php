@@ -77,7 +77,13 @@ class Curricular implements ColumnTypeInterface
 
         $lines = [];
 
-        $badge = $this->badge($view, $status, $summary['hasLiteral'], [] !== $summary['orphanCourses']);
+        $badge = $this->badge(
+            $view,
+            $status,
+            $summary['hasLiteral'],
+            [] !== $summary['orphanCourses'],
+            [] !== $summary['groups']
+        );
         if ('' !== $badge) {
             $lines[] = $badge;
         }
@@ -120,13 +126,21 @@ class Curricular implements ColumnTypeInterface
      * Marca solo lo accionable (ADR-0014 regla 3). Un anclaje completo y sin
      * literales no produce ningún glifo.
      */
-    private function badge(PhpRenderer $view, string $status, bool $hasLiteral, bool $hasOrphan): string
-    {
+    private function badge(
+        PhpRenderer $view,
+        string $status,
+        bool $hasLiteral,
+        bool $hasOrphan,
+        bool $hasSubject
+    ): string {
         $escape = $view->plugin('escapeHtml');
         $translate = $view->plugin('translate');
 
         if (AlignmentStatusValue::NONE === $status) {
-            $label = $translate('Sin anclar'); // @translate
+            // A subject shown next to «Sin anclar» would contradict it: say what is missing.
+            $label = $hasSubject
+                ? $translate('Sin saberes ni criterios') // @translate
+                : $translate('Sin anclar'); // @translate
             return sprintf(
                 '<span class="oer-anchor-flag oer-anchor-none" title="%s">'
                     . '<span class="oer-visually-hidden">%s</span></span>',

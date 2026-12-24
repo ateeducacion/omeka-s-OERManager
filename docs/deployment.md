@@ -123,7 +123,7 @@ Rollback: unmark the field; it stops blocking at once.
 3. **Save the permissions page**: adding a user to the list saves nothing by itself.
 
 Check, with a real person of each role and never as a global administrator (it hides permission faults): the
-proposer sees «Mis propuestas» and the curriculum stages in the wizard; the curator sees the queue.
+proposer sees «Mis recursos educativos» and the curriculum stages in the wizard; the curator sees the queue.
 
 Rollback: write down the previous role of each user, and give it back.
 
@@ -182,7 +182,7 @@ With real users, never as a global administrator:
 - [ ] A curator rejects it with a reason; the proposer reads the reason, corrects it and proposes it again.
 - [ ] A curator re-catalogues it, undoes it from «Historial», and does it again.
 - [ ] «Proponer con IA» ends and reports the PDF as read.
-- [ ] A curator records an accessibility warning; the proposer sees it in «Mis propuestas».
+- [ ] A curator records an accessibility warning; the proposer sees it in «Mis recursos educativos».
 - [ ] A curator publishes it, and it is seen without a session. «Despublicar» hides it.
 - [ ] The statistics page opens in an acceptable time (about 6 900 queries at 3 000 REA: slow if the database is
       remote).

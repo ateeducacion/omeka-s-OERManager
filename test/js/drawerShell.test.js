@@ -67,7 +67,9 @@ test('«Confirmar y publicar» es la única acción principal de la barra de flu
     assert.match(partial, /<button type="submit" class="button oer-dr-primary"><\?php echo \$escape\(\$translate\('Confirmar y publicar'\)\)/);
     assert.match(partial, /class="button oer-dr-quiet oer-workflow-reason-toggle"/);
     assert.match(partial, /<button type="submit" class="button oer-dr-quiet"><\?php echo \$escape\(\$translate\('Reabrir'\)\)/);
-    assert.equal((partial.match(/oer-dr-primary/g) || []).length, 1, 'one primary action');
+    // TASK-099: «Continuar»/«Corregir» is the owner's. Never both: it needs a private Borrador or
+    // Rechazado, and publishing needs a Propuesto or a public REA (WorkflowStatus).
+    assert.equal((partial.match(/oer-dr-primary/g) || []).length, 2, 'one primary action per state');
 });
 
 test('un desplegable de motivo abierto se distingue', () => {

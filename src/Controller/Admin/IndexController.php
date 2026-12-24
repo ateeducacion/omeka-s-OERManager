@@ -313,8 +313,7 @@ class IndexController extends AbstractActionController
         $identity = $this->identity();
         $items = [];
         $total = 0;
-        $canEdit = [];
-        $canWithdraw = [];
+        $rights = [];
         $params = $this->masterViewQuery->buildSearchParams([]);
         $hasClass = !array_key_exists('resource_class_id', $params) || null !== $params['resource_class_id'];
         if ($identity && $hasClass) {
@@ -327,8 +326,7 @@ class IndexController extends AbstractActionController
             $items = $response->getContent();
             $total = (int) $response->getTotalResults();
             foreach ($items as $item) {
-                $id = (int) $item->id();
-                ['mayEdit' => $canEdit[$id], 'mayWithdraw' => $canWithdraw[$id]] = $this->proposalRights($item);
+                $rights[(int) $item->id()] = $this->proposalRights($item);
             }
         }
         $this->paginator($total);
@@ -336,18 +334,19 @@ class IndexController extends AbstractActionController
         $view = new ViewModel();
         $view->setTemplate('oer-manager/admin/index/my-proposals');
         $view->setVariable('items', $items);
-        $view->setVariable('canEdit', $canEdit);
-        $view->setVariable('canWithdraw', $canWithdraw);
+        $view->setVariable('rights', $rights);
         $view->setVariable('total', $total);
         $view->setVariable('recatalogCsrf', $this->csrfValidator()->getHash());
         return $view;
     }
 
     /**
-     * What the owner may do with a row of «Mis propuestas». ADR-0026 §8: a
-     * proposal in the queue is not editable by its proposer, who withdraws it.
+     * What the owner may do with a REA of theirs, in the list and in the drawer
+     * (TASK-099). ADR-0026 §8: a proposal in the queue is not editable by its
+     * proposer, who withdraws it. `continueUrl` is the wizard, which resumes a
+     * private Borrador or Rechazado REA (ReaWizardController::resumable()).
      *
-     * @return array{mayEdit:bool, mayWithdraw:bool}
+     * @return array{mayEdit:bool, mayWithdraw:bool, continueUrl:?string, siteUrl:?string}
      */
     private function proposalRights(ItemRepresentation $item): array
     {
@@ -362,9 +361,55 @@ class IndexController extends AbstractActionController
             $item->owner()?->id()
         );
         $actor = Actor::fromRole((string) $identity->getRole(), (int) $identity->getId());
+        $canContinue = WorkflowStatus::canPropose($status, (bool) $item->isPublic())
+            && $item->userIsAllowed('update')
+            && $this->acl->userIsAllowed(ReaWizardController::class, 'index');
         return [
             'mayEdit' => null === ReaWritePolicy::denial(ReaWritePolicy::EDIT, $state, $actor),
             'mayWithdraw' => WorkflowStatus::canWithdraw($status),
+            'continueUrl' => $canContinue
+                ? $this->url()->fromRoute(ReaWizardController::ROUTE) . '?id=' . (int) $item->id()
+                : null,
+            'siteUrl' => $this->publicUrl($item),
+        ];
+    }
+
+    /** The page of a public REA on the REA site, or null when a visitor would not reach it. */
+    private function publicUrl(ItemRepresentation $item): ?string
+    {
+        $site = $item->isPublic() ? ($item->sites()[$this->reaSite->governingSiteId()] ?? null) : null;
+        return null !== $site && $site->isPublic() ? (string) $item->siteUrl($site->slug()) : null;
+    }
+
+    /**
+     * The drawer for the REA's own owner (TASK-099, ADR-0042), or null for
+     * anyone else. `profile` tells a proposer, whose drawer starts with the
+     * resource, from a curator looking at a REA of their own.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function ownerPanel(ItemRepresentation $item, ?string $status): ?array
+    {
+        if (!$this->isOwner($item)) {
+            return null;
+        }
+        $may = fn (string $privilege): bool => (bool) $this->acl->userIsAllowed(self::class, $privilege);
+        $rights = $this->proposalRights($item);
+        return [
+            'isProposer' => RecatalogRule::PROPOSER === RecatalogRule::profile((string) $this->identity()->getRole()),
+            'mayEdit' => $rights['mayEdit'],
+            'continueUrl' => $rights['continueUrl'],
+            'siteUrl' => $rights['siteUrl'],
+            'canPropose' => WorkflowStatus::canPropose($status, (bool) $item->isPublic())
+                && $item->userIsAllowed('update') && $may('propose'),
+            'canWithdraw' => $rights['mayWithdraw'] && $may('withdraw-proposal'),
+            'proposeUrl' => $this->url()->fromRoute('admin/oer-manager', ['action' => 'propose']),
+            'withdrawUrl' => $this->url()->fromRoute('admin/oer-manager', ['action' => 'withdraw-proposal']),
+            'declaration' => ResponsibleDeclaration::from($this->settings)->forForm(),
+            'note' => implode(' — ', array_map(
+                static fn ($value): string => (string) $value->value(),
+                $item->value(WorkflowStatus::NOTE_TERM, ['all' => true, 'default' => []])
+            )),
         ];
     }
 
@@ -1005,6 +1050,7 @@ class IndexController extends AbstractActionController
                 'panel' => null,
                 'integrity' => null,
                 'governance' => null,
+                'owner' => null,
                 'areas' => PanelAreas::build(null, null),
                 'rail' => 'ok',
                 'workflowStatus' => null,
@@ -1061,6 +1107,7 @@ class IndexController extends AbstractActionController
             'panel' => $panel,
             'integrity' => $integrity,
             'governance' => $governance,
+            'owner' => $this->ownerPanel($item, $status),
             'areas' => PanelAreas::build($panel, $integrity, $governance),
             // El riel del canto del sidebar (ADR-0014 §4). Lo escribe el
             // servidor, que ya conoce el estado: el cliente no tiene que
@@ -1939,6 +1986,10 @@ class IndexController extends AbstractActionController
             $this->messenger()->addSuccess($messages['ok']);
         } else {
             $this->messenger()->addError($refusal);
+        }
+        // TASK-099: the list's own form goes back to the list.
+        if ('my-proposals' === $this->params()->fromPost('back')) {
+            return $this->redirect()->toRoute('admin/oer-manager', ['action' => 'my-proposals']);
         }
         return $this->redirectToItem($id);
     }

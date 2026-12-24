@@ -43,6 +43,7 @@
  * @var string $reopenUrl
  * @var list<string>|null $rejectReasons TASK-039; null = free text
  * @var list<string>|null $discardReasons TASK-039; null = free text
+ * @var array|null $owner the actions and texts of the REA's own owner (TASK-099), null for anyone else
  * @var string $governanceApplyUrl POST target for the edit form (Task 11)
  * @var array{allowed:bool, reason:string, current:array} $recatalog TASK-035
  */
@@ -54,6 +55,7 @@ use OERManager\Service\Governance\ValueText;
 use OERManager\Service\Seal\ReaSeal;
 use OERManager\Service\PanelAreas;
 use OERManager\Service\PanelIssues;
+use OERManager\Service\Workflow\OwnerView;
 use OERManager\Service\Workflow\WorkflowStatus;
 
 $translate = $this->plugin('translate');
@@ -233,6 +235,8 @@ $recatalogAttr = $escape((string) json_encode(
     <div class="oer-anchor-bar"></div>
 <?php else: ?>
     <?php $identity = $panel['identity']; ?>
+    <?php $owner = $owner ?? null; ?>
+    <?php $isProposer = !empty($owner['isProposer']); ?>
     <?php
     // El título va SOLO y primero, como `<h3>` directo del sidebar: el admin le
     // da a `.sidebar h3` una banda de cabecera propia (un `::after` gris a
@@ -280,7 +284,7 @@ $recatalogAttr = $escape((string) json_encode(
                     : $translate('Integridad no verificada')); ?>
             </span>
             <?php endif; ?>
-            <?php if ($identity['editUrl']): ?>
+            <?php if ($identity['editUrl'] && (!$isProposer || $owner['mayEdit'])): ?>
             <a class="oer-drawer-edit-link" href="<?php echo $escape($identity['editUrl']); ?>">
                 <?php echo $escape($translate('Abrir en el editor de Omeka')); ?>
             </a>
@@ -311,7 +315,7 @@ $recatalogAttr = $escape((string) json_encode(
         'discard' => [$canDiscard, $discardUrl, $translate('Descartar…'), $translate('Motivo del descarte'), $translate('Descartar'), $discardReasons ?? null],
         'unpublish' => [$canUnpublish, $unpublishUrl, $translate('Despublicar…'), $translate('Motivo para despublicar'), $translate('Despublicar'), false],
     ];
-    $hasActions = $canReject || $canPublish || $canDiscard || $canUnpublish || $canReopen;
+    $hasActions = $canReject || $canPublish || $canDiscard || $canUnpublish || $canReopen || null !== $owner;
     ?>
     <?php if ($hasActions || $panelIssues['flow']): ?>
     <section class="oer-panel-workflow" data-status="<?php echo $escape((string) $workflowStatus); ?>">
@@ -320,6 +324,22 @@ $recatalogAttr = $escape((string) json_encode(
                 <span class="oer-visually-hidden"><?php echo $escape($translate('Estado del flujo:')); ?></span>
                 <?php echo $this->partial('oer-manager/common/workflow-badge', ['badge' => $badge]); ?>
             </span>
+            <?php if ($isProposer): ?>
+            <p class="oer-owner-explanation"><?php echo $escape($translate(OwnerView::explanation($badge, '' !== $owner['note']))); ?><?php
+            if ('' !== $owner['note'] && 'draft' !== $badge):
+                ?> <b><?php echo $escape($translate('Motivo:')); ?></b> <?php echo $escape($owner['note']);
+            endif; ?></p>
+            <?php endif; ?>
+            <?php if (isset($owner['siteUrl'])): ?>
+            <a class="button oer-dr-quiet" href="<?php echo $escape($owner['siteUrl']); ?>" target="_blank" rel="noopener"><?php echo $escape($translate('Ver en el sitio')); ?></a>
+            <?php endif; ?>
+            <?php if (!empty($owner['canWithdraw'])): ?>
+            <form method="post" action="<?php echo $escape($owner['withdrawUrl']); ?>" class="oer-workflow-form oer-drawer-workflow-form">
+                <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
+                <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
+                <button type="submit" class="button oer-dr-quiet"><?php echo $escape($translate('Retirar propuesta')); ?></button>
+            </form>
+            <?php endif; ?>
             <?php if ($canReopen): ?>
             <form method="post" action="<?php echo $escape($reopenUrl); ?>" class="oer-workflow-form oer-drawer-workflow-form">
                 <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
@@ -333,6 +353,20 @@ $recatalogAttr = $escape((string) json_encode(
                     aria-controls="oer-workflow-reason-<?php echo $escape($key); ?>"><?php echo $escape($toggle); ?></button>
             <?php endif; ?>
             <?php endforeach; ?>
+            <?php if (!empty($owner['canPropose']) && null === $owner['declaration']): ?>
+            <form method="post" action="<?php echo $escape($owner['proposeUrl']); ?>" class="oer-workflow-form oer-drawer-workflow-form">
+                <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
+                <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
+                <button type="submit" class="button oer-dr-quiet"><?php echo $escape($translate('Proponer para revisión')); ?></button>
+            </form>
+            <?php elseif (!empty($owner['canPropose'])): ?>
+            <button type="button" class="button oer-dr-quiet oer-workflow-reason-toggle" aria-expanded="false"
+                    aria-controls="oer-workflow-reason-propose"><?php echo $escape($translate('Proponer para revisión…')); ?></button>
+            <?php endif; ?>
+            <?php if (isset($owner['continueUrl'])): ?>
+            <a class="button oer-dr-primary" href="<?php echo $escape($owner['continueUrl']); ?>"><?php
+                echo $escape($translate(OwnerView::step($badge, '' !== $owner['note']))); ?></a>
+            <?php endif; ?>
             <?php if ($canPublish): ?>
             <?php
             // TASK-090: last in the markup as on screen, so the Tab order
@@ -368,6 +402,25 @@ $recatalogAttr = $escape((string) json_encode(
         </form>
         <?php endif; ?>
         <?php endforeach; ?>
+        <?php // TASK-088: the same declaration as on the item page and in the wizard. ?>
+        <?php if (!empty($owner['canPropose']) && null !== $owner['declaration']): ?>
+        <form method="post" action="<?php echo $escape($owner['proposeUrl']); ?>" hidden id="oer-workflow-reason-propose"
+              class="oer-workflow-form oer-drawer-workflow-form oer-workflow-reason oer-drawer-declaration">
+            <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
+            <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
+            <strong><?php echo $escape($translate('Declaración responsable')); ?></strong>
+            <div class="oer-drawer-declaration-text" id="oer-drawer-declaration-text"><?php echo $escape($owner['declaration']['text']); ?></div>
+            <label>
+                <input type="checkbox" required name="declaration" value="<?php echo $escape($owner['declaration']['version']); ?>"
+                       aria-describedby="oer-drawer-declaration-text">
+                <?php echo $escape($translate('He leído la declaración y la acepto.')); ?>
+            </label>
+            <span class="oer-workflow-reason-actions">
+                <button type="submit" class="button"><?php echo $escape($translate('Proponer')); ?></button>
+                <button type="button" class="button oer-workflow-reason-cancel"><?php echo $escape($translate('Cancelar')); ?></button>
+            </span>
+        </form>
+        <?php endif; ?>
         <?php if ($panelIssues['flow']): ?>
         <ul class="oer-integrity-issues oer-workflow-notes">
             <?php foreach ($panelIssues['flow'] as $line): ?>
@@ -387,15 +440,25 @@ $recatalogAttr = $escape((string) json_encode(
     // is rendered here; `ui/panelTabs.js` switches them (ARIA tabs: roving
     // tabindex, arrows, Home/End) and remembers the choice. The core binds its
     // own `.section-nav` script on page load only, so it never sees these.
-    // Currículo is open until the script runs, so nothing jumps without JS.
+    // The first one is open until the script runs, so nothing jumps without JS.
     $panelTabs = [
         'curriculum' => $translate('Currículo'),
         'governance' => $translate('Gobernanza'),
         'resource' => $translate('Recurso'),
         'history' => $translate('Historial'),
     ];
-    $tabAttrs = static function (string $key) use ($escape): string {
-        $on = 'curriculum' === $key;
+    // TASK-099 (ADR-0042): a proposer comes to see their resource; a curator, its anchoring.
+    if ($isProposer) {
+        $panelTabs = [
+            'resource' => $panelTabs['resource'],
+            'curriculum' => $panelTabs['curriculum'],
+            'governance' => $translate('Licencia y autoría'),
+            'history' => $panelTabs['history'],
+        ];
+    }
+    $firstTab = array_key_first($panelTabs);
+    $tabAttrs = static function (string $key) use ($escape, $firstTab): string {
+        $on = $firstTab === $key;
         return sprintf(
             'href="#oer-panel-tabpanel-%1$s" role="tab" id="oer-panel-tab-%1$s" data-tab="%1$s"'
             . ' aria-controls="oer-panel-tabpanel-%1$s" aria-selected="%2$s" tabindex="%3$s"',
@@ -404,12 +467,12 @@ $recatalogAttr = $escape((string) json_encode(
             $on ? '0' : '-1'
         );
     };
-    $panelAttrs = static function (string $key) use ($escape): string {
+    $panelAttrs = static function (string $key) use ($escape, $firstTab): string {
         return sprintf(
             'class="oer-panel-tabpanel" role="tabpanel" id="oer-panel-tabpanel-%1$s"'
             . ' aria-labelledby="oer-panel-tab-%1$s" tabindex="0"%2$s',
             $escape($key),
-            'curriculum' === $key ? '' : ' hidden'
+            $firstTab === $key ? '' : ' hidden'
         );
     };
     ?>
@@ -417,7 +480,7 @@ $recatalogAttr = $escape((string) json_encode(
     <ul role="tablist">
         <?php foreach ($panelTabs as $key => $label): ?>
         <?php $tabCount = $panelIssues['counts'][$key] ?? []; ?>
-        <li role="presentation"<?php echo 'curriculum' === $key ? ' class="active"' : ''; ?>><a <?php echo $tabAttrs($key); ?>><?php echo $escape($label); ?><?php
+        <li role="presentation"<?php echo $firstTab === $key ? ' class="active"' : ''; ?>><a <?php echo $tabAttrs($key); ?>><?php echo $escape($label); ?><?php
         if ($tabCount):
             $tabTotal = array_sum($tabCount);
             $tabSeverity = isset($tabCount['error']) ? 'error' : 'warning';

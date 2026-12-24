@@ -301,7 +301,7 @@ try {
     section('ACL over HTTP (allowed and denied)');
     $routes = [
         '/admin/oer-manager' => ['rea_curador'],
-        // TASK-077: curators gain «Mis propuestas», and both roles the wizard.
+        // TASK-077: curators gain «Mis recursos educativos», and both roles the wizard.
         '/admin/oer-manager/my-proposals' => ['rea_curador', 'rea_proponente'],
         '/admin/oer-manager/wizard' => ['rea_curador', 'rea_proponente'],
         '/admin/oer-manager/stats' => ['rea_curador'],
@@ -309,7 +309,7 @@ try {
         '/admin/oer-manager/config' => [],
         // TASK-035: the proposer opens the panel of their own REA (R1 is theirs).
         '/admin/oer-manager/drawer-details?id=' . $r1 => ['rea_curador', 'rea_proponente'],
-        // TASK-094: one row of each page; that of «Mis propuestas», for its owner.
+        // TASK-094: one row of each page; that of «Mis recursos educativos», for its owner.
         '/admin/oer-manager/row?id=' . $r1 => ['rea_curador'],
     ];
     foreach ($routes as $path => $allowed) {
@@ -321,16 +321,16 @@ try {
     }
     check('the proposer gets the row of their own REA',
         200 === $browsers['rea_proponente']->status('/admin/oer-manager/my-proposals-row?id=' . $r1));
-    check('the curator gets no «Mis propuestas» row of a REA of another owner (404)',
+    check('the curator gets no «Mis recursos educativos» row of a REA of another owner (404)',
         404 === $browsers['rea_curador']->status('/admin/oer-manager/my-proposals-row?id=' . $r1));
-    // Navigation: OER Manager for the curator, Mis propuestas for the proposer.
+    // Navigation: OER Manager for the curator, Mis recursos educativos for the proposer.
     [, $curatorHome] = $c->request('GET', '/admin');
     [, $proposerHome] = $p->request('GET', '/admin');
     [, $editorHome] = $browsers['editor']->request('GET', '/admin');
     check('curator navigation shows «Cola (N)»', 1 === preg_match('/Cola \((\d+)\)/', $curatorHome, $navCount));
-    check('proposer navigation shows «Mis propuestas» and no «OER Manager»',
-        str_contains($proposerHome, 'Mis propuestas') && !str_contains($proposerHome, 'Cola ('));
-    check('editor navigation shows neither', !str_contains($editorHome, 'Mis propuestas') && !str_contains($editorHome, 'Cola ('));
+    check('proposer navigation shows «Mis recursos educativos» and no «OER Manager»',
+        str_contains($proposerHome, 'Mis recursos educativos') && !str_contains($proposerHome, 'Cola ('));
+    check('editor navigation shows neither', !str_contains($editorHome, 'Mis recursos educativos') && !str_contains($editorHome, 'Cola ('));
 
     // ------------------------------------------------------------ item page buttons
     section('Item page buttons follow each privilege');
@@ -364,9 +364,9 @@ try {
     $r = $c->post('reject-proposal', ['id' => $r1, 'csrf' => $cCsrf, 'reason' => 'Falta revisar la licencia ' . $suffix]);
     check('curator rejects R1 with a reason', 'Rechazado' === ($r['status'] ?? null), json_encode($r));
     [, $mine] = $p->request('GET', '/admin/oer-manager/my-proposals');
-    check('«Mis propuestas» lists R1 with its reason',
+    check('«Mis recursos educativos» lists R1 with its reason',
         str_contains($mine, TAG . ' R1') && str_contains($mine, 'Falta revisar la licencia ' . $suffix));
-    check('«Mis propuestas» lists only the proposer\'s REA', !str_contains($mine, (string) $source?->displayTitle()));
+    check('«Mis recursos educativos» lists only the proposer\'s REA', !str_contains($mine, (string) $source?->displayTitle()));
     $r = $p->post('propose', ['id' => $r1, 'csrf' => $pCsrf,
         'declaration' => $declaration]);
     check('proposer proposes R1 again', 'Propuesto' === ($r['status'] ?? null), json_encode($r));
@@ -487,7 +487,7 @@ try {
         && 'literal' === $notes[1]->type() && 'falta la licencia del vídeo 2' === (string) $notes[1]->value()
         && !$notes[0]->isPublic() && !$notes[1]->isPublic());
     [, $mine] = $p->request('GET', '/admin/oer-manager/my-proposals');
-    check('«Mis propuestas» shows reason — detail',
+    check('«Mis recursos educativos» shows reason — detail',
         str_contains($mine, 'Licencia ausente o incompatible — falta la licencia del vídeo 2'));
 
     $r = $c->post('discard', ['id' => $r5, 'csrf' => $cCsrf, 'reason' => 'Licencia ausente o incompatible']);

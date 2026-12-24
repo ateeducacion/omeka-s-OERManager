@@ -1241,7 +1241,10 @@
 .oer-curricular-pill .oer-curricular-stage {
     display: block;
     flex: 0 1 auto;
-    min-width: 0;
+    /* Never cut inside a word («Bachillerat/o»). */
+    min-width: min-content;
+    overflow-wrap: normal;
+    word-break: normal;
     padding: 0.1em 0.6em;
     align-self: center;
 }
@@ -2266,4 +2269,57 @@ body.oer-master-view.sidebar-open footer {
 .oer-recatalog-dim .chosen-container-multi .chosen-choices li.search-field input[type="text"] {
     width: 11em;
     max-width: 100%;
+}
+
+/* TASK-099: «Mis recursos educativos». What the state means, under its badge. */
+.oer-owner-state {
+    display: block;
+    margin-top: 4px;
+    color: var(--oer-muted);
+    font-size: 0.9em;
+    line-height: 1.4;
+}
+
+.oer-owner-state b {
+    color: var(--oer-ink);
+}
+
+.oer-owner-step .button {
+    white-space: nowrap;
+}
+
+/* The proposer reads the state of the anchoring in words, not only its glyph. */
+.oer-owner-anchor .oer-anchor-flag .oer-visually-hidden {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0 0 0 0.25em;
+    clip: auto;
+    white-space: normal;
+}
+
+@media screen and (min-width: 641px) {
+    .my-proposals #oer-master-view-table .oer-column-title {
+        width: 27%;
+    }
+
+    .my-proposals #oer-master-view-table .oer-owner-anchor {
+        width: 27%;
+    }
+
+    .my-proposals #oer-master-view-table .oer-owner-date {
+        width: 7.25rem;
+    }
+
+    .my-proposals #oer-master-view-table .oer-owner-step {
+        width: 10.5rem;
+    }
+}
+
+.oer-owner-step .button {
+    font-size: 0.95rem;
+}
+
+.my-proposals .oer-workflow-badge[data-status="draft"] {
+    padding-inline-start: 0;
 }

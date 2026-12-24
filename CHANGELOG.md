@@ -37,8 +37,10 @@ First version. It manages the `lrmi:LearningResource` items (REA) of an Omeka S 
   Publicado. The visibility and the writes of a REA follow them on every path, Omeka's own form and API
   included. (TASK-067, TASK-078, TASK-079)
 - Curation queue with its counter, and the next REA one click away. (TASK-070)
-- «Mis propuestas» and a guided wizard to add a REA from its files. It offers the anchoring that an
+- «Mis recursos educativos» and a guided wizard to add a REA from its files. It offers the anchoring that an
   eXeLearning package declares and suggests the resource type. (TASK-077, TASK-080, TASK-082)
+- «Mis recursos educativos» shows the anchoring and one next step per REA, and its titles open the detail drawer:
+  read, propose, withdraw or continue without Omeka's native page. (TASK-099)
 - Responsible declaration, accepted and recorded with each proposal. Its text is written on the configuration
   page. (TASK-088, TASK-098)
 - One REA seal and one state badge on every page. The badge also says the visibility, and warns when both disagree.

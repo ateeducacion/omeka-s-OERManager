@@ -197,12 +197,12 @@ if (null !== $config) {
     $this->headScript()->appendFile($this->assetUrl('js/wizard.js', 'OERManager'), 'module');
 }
 ?>
-<?php echo $this->pageTitle($pageTitle, 1, $translate('Mis propuestas'), $resumed ? $translate('Continuar') : null); ?>
+<?php echo $this->pageTitle($pageTitle, 1, $translate('Mis recursos educativos'), $resumed ? $translate('Continuar') : null); ?>
 
 <div class="oer-wizard" id="oer-wizard">
     <div id="page-actions">
         <?php if (null === $config): ?>
-        <a class="button" href="<?php echo $escapeAttr($myProposalsUrl); ?>"><?php echo $escape($translate('Volver a Mis propuestas')); ?></a>
+        <a class="button" href="<?php echo $escapeAttr($myProposalsUrl); ?>"><?php echo $escape($translate('Volver a Mis recursos educativos')); ?></a>
         <?php else: ?>
         <span data-wz-actions></span>
         <?php endif; ?>
