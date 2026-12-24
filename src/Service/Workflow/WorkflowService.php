@@ -48,21 +48,19 @@ final class WorkflowService
      * motivo de un rechazo previo no sobreviva a una nueva propuesta (spec §4
      * de TASK-037). No toca la visibilidad.
      *
-     * TASK-088: `$declaration` is the version of the responsible declaration
-     * the person accepted, recorded with the transition. The caller requires
-     * it from people; the lot import proposes without one, and none is recorded.
+     * TASK-088: `$declaration` is the text of the responsible declaration the
+     * person accepted (ResponsibleDeclaration::record()), recorded with the
+     * transition. The caller requires it from people; the lot import proposes
+     * without one, and none is recorded.
      *
      * @return array{updated:bool, status?:string, error?:string}
      */
     public function propose(ItemRepresentation $item, string $contributor, ?string $declaration = null): array
     {
-        if (null !== $declaration && !ResponsibleDeclaration::accepts($declaration)) {
-            return ['updated' => false, 'error' => ResponsibleDeclaration::ERROR];
-        }
         if (!WorkflowStatus::canPropose($this->statusOf($item), (bool) $item->isPublic())) {
             return self::invalid();
         }
-        return $this->transition($item, WorkflowStatus::PROPOSED, null, null, $contributor, null !== $declaration);
+        return $this->transition($item, WorkflowStatus::PROPOSED, null, null, $contributor, $declaration);
     }
 
     public const WITHDRAWN_NOTE = 'Propuesta retirada por quien la propuso.'; // @translate
@@ -178,7 +176,7 @@ final class WorkflowService
      *
      * @param WorkflowReason|null $note null = clear `curation:note`
      * @param bool|null $isPublic null = no tocar la visibilidad
-     * @param bool $declared records the acceptance of the responsible declaration (TASK-088)
+     * @param string|null $declaration the accepted responsible declaration, recorded (TASK-088)
      * @return array{updated:bool, status?:string, error?:string}
      */
     private function transition(
@@ -187,7 +185,7 @@ final class WorkflowService
         ?WorkflowReason $note,
         ?bool $isPublic,
         string $contributor,
-        bool $declared = false
+        ?string $declaration = null
     ): array {
         $statusPropertyId = $this->writer->propertyId(WorkflowStatus::STATUS_TERM);
         if (null === $statusPropertyId) {
@@ -195,8 +193,8 @@ final class WorkflowService
             // item a medias (mismo criterio que CurationWriter::eventValue()).
             return ['updated' => false, 'error' => 'missing_property'];
         }
-        $provenancePropertyId = $declared ? $this->writer->propertyId('dcterms:provenance') : null;
-        if ($declared && null === $provenancePropertyId) {
+        $provenancePropertyId = null !== $declaration ? $this->writer->propertyId('dcterms:provenance') : null;
+        if (null !== $declaration && null === $provenancePropertyId) {
             return ['updated' => false, 'error' => 'missing_property'];
         }
         $now = $this->writer->stamp();
@@ -216,7 +214,7 @@ final class WorkflowService
         if (null !== $provenancePropertyId) {
             // Appended, never cleared: the status annotation goes with the next
             // transition, and each new proposal keeps its own acceptance.
-            $record = $this->literal($provenancePropertyId, ResponsibleDeclaration::record());
+            $record = $this->literal($provenancePropertyId, $declaration);
             $record['@annotation'] = $this->writer->annotation($contributor, $now, ResponsibleDeclaration::MARKER);
             $data['dcterms:provenance'] = [$record];
         }

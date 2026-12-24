@@ -124,16 +124,8 @@
     overflow-y: auto;
 }
 
-.oer-workflow-declaration-text p {
+/* Shown as written on the configuration page (ADR-0040). */
+.oer-workflow-declaration-text {
     margin: 0 0 6px;
-}
-
-.oer-workflow-declaration-text li + li {
-    margin-top: 4px;
-}
-
-.oer-workflow-declaration-text ol {
-    margin: 0 0 6px;
-    padding-left: 1.5em;
-    list-style: decimal;
+    white-space: pre-line;
 }

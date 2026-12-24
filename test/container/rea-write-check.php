@@ -47,6 +47,9 @@ $reaSiteId = (int) ($argv[1] ?? 1);
 $application = \Omeka\Mvc\Application::init(require 'application/config/application.config.php');
 $services = $application->getServiceManager();
 $api = $services->get('Omeka\ApiManager');
+// The configured declaration's version; empty when none is asked (ADR-0040).
+$declaration = \OERManager\Service\Workflow\ResponsibleDeclaration::from($services->get('Omeka\Settings'))
+    ->forForm()['version'] ?? '';
 $em = $services->get('Omeka\EntityManager');
 $settings = $services->get('Omeka\Settings');
 $auth = $services->get('Omeka\AuthenticationService');
@@ -490,7 +493,7 @@ try {
     foreach ([
         35 => ['discard', ['id' => $lrF, 'reason' => $discardTerms[0] ?? 'motivo de prueba']],
         36 => ['unpublish', ['id' => $lrF, 'reason' => 'motivo de prueba']],
-        37 => ['propose', ['id' => $lrF, 'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]],
+        37 => ['propose', ['id' => $lrF, 'declaration' => $declaration]],
     ] as $n => [$action, $fields]) {
         $r = $post('C', $action, $fields);
         $row($n, "C posts «{$action}» on F's LR item in S2", null === $r['error']
@@ -501,12 +504,12 @@ try {
     }
     $draftOfA = $rea('Borrador');
     $r = $post('B', 'propose', ['id' => $draftOfA,
-        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
+        'declaration' => $declaration]);
     $row(38, 'B posts «propose» on A\'s Borrador', null === $r['error'] && 403 === $r['status']
         && 'not_owner' === ($r['vars']['error'] ?? null) && '[]' === $storedStatus($draftOfA) && 0 === $storedPublic($draftOfA),
         'HTTP 403 not_owner; no status; still private', $answer($r) . '; status ' . $storedStatus($draftOfA));
     $r = $post('A', 'propose', ['id' => $draftOfA,
-        'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
+        'declaration' => $declaration]);
     $row(39, 'A posts «propose» on own Borrador (control)', null === $r['error'] && true === ($r['vars']['updated'] ?? null)
         && 'Propuesto' === $workflow->statusOf($read($draftOfA)), 'updated, Propuesto', $answer($r));
 

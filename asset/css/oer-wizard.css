@@ -1307,21 +1307,8 @@
 /* TASK-088: the responsible declaration, one more card of the review. */
 .oer-wizard .oer-wz-declaration-text {
     max-width: 75ch;
-}
-
-.oer-wizard .oer-wz-declaration-text ol {
-    margin: 10px 0;
-    padding-left: 24px;
-    list-style: decimal;
-}
-
-.oer-wizard .oer-wz-declaration-text li {
-    display: list-item;
-    padding-left: 4px;
-}
-
-.oer-wizard .oer-wz-declaration-text li + li {
-    margin-top: 6px;
+    /* Shown as written on the configuration page (ADR-0040). */
+    white-space: pre-line;
 }
 
 .oer-wizard .oer-wz-declaration .oer-wz-choice {

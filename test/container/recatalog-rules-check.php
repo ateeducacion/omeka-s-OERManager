@@ -44,6 +44,9 @@ $reaSiteId = (int) ($argv[1] ?? 1);
 $application = \Omeka\Mvc\Application::init(require 'application/config/application.config.php');
 $services = $application->getServiceManager();
 $api = $services->get('Omeka\ApiManager');
+// The configured declaration's version; empty when none is asked (ADR-0040).
+$declaration = \OERManager\Service\Workflow\ResponsibleDeclaration::from($services->get('Omeka\Settings'))
+    ->forForm()['version'] ?? '';
 $em = $services->get('Omeka\EntityManager');
 $auth = $services->get('Omeka\AuthenticationService');
 $userSettings = $services->get('Omeka\Settings\User');
@@ -318,7 +321,7 @@ try {
     $cFlow = $c->csrf('/admin/oer-manager/drawer-details?id=' . $draft);
     foreach ([$rejected, $proposed, $published, $discarded] as $id) {
         $p->post('propose', ['id' => $id, 'csrf' => $pFlow,
-            'declaration' => \OERManager\Service\Workflow\ResponsibleDeclaration::VERSION]);
+            'declaration' => $declaration]);
     }
     // The first term of each reason list (TASK-039); free text without one.
     $reasons = $services->get(\OERManager\Service\Workflow\ReasonVocabularies::class);

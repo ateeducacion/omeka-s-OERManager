@@ -11,7 +11,6 @@ use OERManager\Service\ReaTemplateFields;
 use OERManager\Service\RecatalogService;
 use OERManager\Service\Wizard\ReaWizardSave;
 use OERManager\Service\Wizard\WizardUploadStore;
-use OERManager\Service\Workflow\ResponsibleDeclaration;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Test\Support\RepresentationFactory;
 use Omeka\Api\Exception\ValidationException;
@@ -93,6 +92,7 @@ final class ReaWizardSaveTest extends TestCase
         $this->template->method('requiredTerms')->willReturnCallback(fn () => $this->required);
         $this->settings = new Settings();
         $this->settings->set('oermanager_rea_template_id', 12);
+        $this->settings->set('oermanager_declaration_text', 'Declaro que tengo los derechos.');
     }
 
     protected function tearDown(): void
@@ -150,7 +150,7 @@ final class ReaWizardSaveTest extends TestCase
             'resources' => [['key' => 'r1', 'kind' => 'upload', 'token' => $this->token()]],
             'alignment' => ['lrmi:educationalLevel' => [11], 'schema:about' => [21], 'lrmi:teaches' => [31]],
             'propose' => false,
-            'declaration' => ResponsibleDeclaration::VERSION,
+            'declaration' => '437c73d697f2',
         ];
     }
 

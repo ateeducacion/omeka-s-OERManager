@@ -634,7 +634,7 @@ class Module extends AbstractModule implements InitProviderInterface
         echo $view->partial('oer-manager/common/workflow-actions', $buttons + [
             'rejectReasons' => $reasons->terms(Service\Workflow\ReasonVocabularies::REJECT),
             'discardReasons' => $reasons->terms(Service\Workflow\ReasonVocabularies::DISCARD),
-            'declaration' => Service\Workflow\ResponsibleDeclaration::forForm(),
+            'declaration' => Service\Workflow\ResponsibleDeclaration::from($services->get('Omeka\Settings'))->forForm(),
             'itemId' => (int) $item->id(),
             'csrf' => $csrf->getHash(),
             'proposeUrl' => $view->url('admin/oer-manager', ['action' => 'propose']),

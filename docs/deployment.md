@@ -134,6 +134,7 @@ Rollback: write down the previous role of each user, and give it back.
    its type does not fit: licences need URIs, and the reasons need plain terms.
    Fill in «Tipo de recurso sugerido según el fichero», one line per type (`pdf, odt, docx = Documento`): empty,
    the wizard suggests none (ADR-0038).
+   Write the text of the «Declaración responsable» (ADR-0040): empty, proposing asks for none. **[input]**
 2. AI, optional: provider, base URL, models and key. The key is written there and never exported. «Activar
    visión» sends the files of the resources to the provider: switch it on only if that is authorised. The
    reference values are those of development, measured in `docs/evaluations/`.
@@ -203,4 +204,4 @@ earlier state of the data, restore the backup of step 0.
 | Published release of EducationalCurriculum | owner | 2 |
 | Resource types, reasons, axes with definitions and subjects | content team | 4 |
 | REA site, and the template's required fields | owner, content team | 5 |
-| Final text of the responsible declaration (it is in the code) | content team, legal services | before the release |
+| Final text of the responsible declaration | content team, legal services | 7 |

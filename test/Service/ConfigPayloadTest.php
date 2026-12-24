@@ -57,6 +57,15 @@ final class ConfigPayloadTest extends TestCase
         $this->assertSame('', ConfigPayload::read(self::reader([]))[$key]);
     }
 
+    public function testTheDeclarationIsKeptAsText(): void
+    {
+        $key = GovernanceSettings::DECLARATION_TEXT;
+        $this->assertSame("Declaro:\n1. Uno.", ConfigPayload::write([$key => " Declaro:\r\n1. Uno.\n"])[$key]);
+        $this->assertSame('', ConfigPayload::write([$key => ['x']])[$key]);
+        $this->assertSame('Declaro', ConfigPayload::read(self::reader([$key => 'Declaro']))[$key]);
+        $this->assertSame('', ConfigPayload::read(self::reader([]))[$key]);
+    }
+
     public function testANewKeyIsSaved(): void
     {
         $settings = ConfigPayload::write([LlmSettings::API_KEY => 'sk-nueva']);

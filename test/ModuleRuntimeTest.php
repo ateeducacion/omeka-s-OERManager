@@ -355,6 +355,7 @@ class ModuleRuntimeTest extends TestCase
                 }
             },
             WorkflowService::class => new WorkflowService($api, new \OERManager\Service\Curation\CurationWriter($api)),
+            'Omeka\Settings' => new \Omeka\Settings\Settings(),
             // TASK-039: a vocabulary for reject, none for discard.
             \OERManager\Service\Workflow\ReasonVocabularies::class => new \OERManager\Service\Workflow\ReasonVocabularies(
                 new \OERManager\Service\Governance\VocabEntries(41, static fn (): array => [['value' => 'Otro motivo']]),

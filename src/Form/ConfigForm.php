@@ -188,6 +188,21 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'Sin configurar' // @translate
         );
 
+        // TASK-098, ADR-0040: the module holds no text of its own.
+        $this->add([
+            'name' => GovernanceSettings::DECLARATION_TEXT,
+            'type' => 'Textarea',
+            'options' => [
+                'label' => 'Declaración responsable', // @translate
+                'info' => 'El texto que debe aceptar quien propone un recurso educativo. Se muestra tal como se escribe aquí, con sus saltos de línea, y se guarda en cada recurso propuesto. Si lo cambias, las propuestas siguientes aceptan el nuevo; las anteriores conservan el suyo. Vacío: no se pide ninguna declaración.', // @translate
+            ],
+            'attributes' => [
+                'id' => GovernanceSettings::DECLARATION_TEXT,
+                'rows' => 14,
+                'maxlength' => GovernanceSettings::MAX_DECLARATION_LEN,
+            ],
+        ]);
+
         $this->addChoice(
             GovernanceSettings::REA_TEMPLATE_ID,
             'Plantilla de los recursos educativos', // @translate

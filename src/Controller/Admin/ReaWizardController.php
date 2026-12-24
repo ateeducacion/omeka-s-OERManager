@@ -357,8 +357,8 @@ class ReaWizardController extends AbstractActionController
                 static fn (array $p) => $p['required'] ? (string) $p['term'] : null,
                 (array) ($this->templateProperties)()
             ))),
-            // TASK-088: shown and accepted in step ④.
-            'declaration' => ResponsibleDeclaration::forForm(),
+            // TASK-088: shown and accepted in step ④; null without a configured text (ADR-0040).
+            'declaration' => ResponsibleDeclaration::from($this->settings)->forForm(),
             'defaultLicence' => GovernanceSettings::parseDefaultLicence(
                 $this->settings->get(GovernanceSettings::DEFAULT_LICENCE)
             ),

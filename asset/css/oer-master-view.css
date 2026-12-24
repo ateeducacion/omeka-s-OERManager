@@ -110,8 +110,14 @@
     line-height: 32px;
 }
 
+/* Room for the arrow the core draws at the right end of every select. */
+.oer-filter-row select {
+    max-width: 12em;
+    padding-right: 22px;
+}
+
 .oer-filter-row input[type="text"] {
-    flex: 1 1 14em;
+    flex: 1 1 11em;
     min-width: 10em;
     max-width: 24em;
 }

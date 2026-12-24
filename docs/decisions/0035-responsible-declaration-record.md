@@ -31,6 +31,10 @@ acceptance written there would be lost when the REA is published. The text is pr
 - Who answers for the resources loaded by lot is still open and belongs to TASK-072.
 - The text has no legal validation yet (T-612 of `memoria-rea-ate`, D13 and D14).
 
+## Nota (2026-12-24)
+
+ADR-0040 replaces §3 and the way the version of §2 is set: the text is a setting.
+
 ---
 
 *Append-only record: ADRs are not deleted or rewritten. To change a decision, create a new ADR and mark this

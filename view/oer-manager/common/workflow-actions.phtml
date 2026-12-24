@@ -29,7 +29,7 @@
  * @var bool $canUnpublish
  * @var bool $canReopen
  * @var bool $canWithdraw
- * @var array{version:string,intro:string,points:list<string>,closing:string} $declaration TASK-088
+ * @var array{version:string,text:string}|null $declaration TASK-088; null: nothing to accept (ADR-0040)
  * @var string $proposeUrl
  * @var string $rejectUrl
  * @var string $publishUrl
@@ -112,6 +112,12 @@ $hidden = static function () use ($escape, $csrf, $itemId): string {
     </form>
 <?php endif; ?>
 <?php if ($canPropose): ?>
+<?php if (null === $declaration): ?>
+    <form method="post" action="<?php echo $escape($proposeUrl); ?>" class="oer-workflow-form">
+        <?php echo $hidden(); ?>
+        <button type="submit" class="button green"><?php echo $escape($translate('Proponer para revisión')); ?></button>
+    </form>
+<?php else: ?>
 <?php $acceptId = 'oer-workflow-declaration-' . (int) $itemId; ?>
     <details class="oer-workflow-reason">
         <summary class="button green"><?php echo $escape($translate('Proponer para revisión…')); ?></summary>
@@ -119,15 +125,7 @@ $hidden = static function () use ($escape, $csrf, $itemId): string {
             class="oer-workflow-form oer-workflow-reason-panel oer-workflow-declaration">
             <?php echo $hidden(); ?>
             <strong><?php echo $escape($translate('Declaración responsable')); ?></strong>
-            <div class="oer-workflow-declaration-text" id="<?php echo $escape($acceptId); ?>-text" lang="es">
-                <p><?php echo $escape($declaration['intro']); ?></p>
-                <ol>
-<?php foreach ($declaration['points'] as $point): ?>
-                    <li><?php echo $escape($point); ?></li>
-<?php endforeach; ?>
-                </ol>
-                <p><?php echo $escape($declaration['closing']); ?></p>
-            </div>
+            <div class="oer-workflow-declaration-text" id="<?php echo $escape($acceptId); ?>-text"><?php echo $escape($declaration['text']); ?></div>
             <label for="<?php echo $escape($acceptId); ?>">
                 <input type="checkbox" required name="declaration" id="<?php echo $escape($acceptId); ?>"
                     value="<?php echo $escape($declaration['version']); ?>"
@@ -140,6 +138,7 @@ $hidden = static function () use ($escape, $csrf, $itemId): string {
             </div>
         </form>
     </details>
+<?php endif; ?>
 <?php endif; ?>
 <?php if ($canPublish): ?>
     <form method="post" action="<?php echo $escape($publishUrl); ?>" class="oer-workflow-form">
