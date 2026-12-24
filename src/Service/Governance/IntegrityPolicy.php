@@ -224,7 +224,7 @@ final class IntegrityPolicy
                 'code' => 'published_out_of_flow',
                 'field' => WorkflowStatus::STATUS_TERM,
                 // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-                'message' => 'Publicado fuera del flujo: el recurso educativo es público sin el estado Publicado.', // @translate
+                'message' => 'Público sin publicar: el recurso educativo es público sin el estado Publicado.', // @translate
             ];
         }
 

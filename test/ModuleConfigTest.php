@@ -138,7 +138,7 @@ final class ModuleConfigTest extends TestCase
     {
         $columns = $this->config['column_defaults']['admin']['oer_items'] ?? null;
         $this->assertIsArray($columns, 'Faltan las columnas por defecto de oer_items');
-        $this->assertCount(6, $columns, 'Anclaje y Curricular se funden en una sola columna');
+        $this->assertCount(5, $columns, 'Anclaje y Curricular se funden en una sola columna');
         $registered = array_merge(
             array_keys($this->config['column_types']['invokables'] ?? []),
             array_keys($this->config['column_types']['factories'] ?? [])
@@ -173,16 +173,16 @@ final class ModuleConfigTest extends TestCase
         $config = include __DIR__ . '/../config/module.config.php';
         $defaults = $config['column_defaults']['admin']['oer_items'] ?? [];
 
-        // Seis: `oerAlignmentStatus` sale del juego por defecto porque
+        // ADR-0041: `oerIsPublic` tampoco; la insignia del estado ya lo dice.
+        // Cinco: `oerAlignmentStatus` sale del juego por defecto porque
         // `oerCurricular` absorbe su señal («Anclaje curricular»). Sigue
         // registrada y su statusFor() alimenta el filtro, que no cambia.
-        $this->assertCount(6, $defaults);
+        $this->assertCount(5, $defaults);
         $this->assertSame([
             'oerIntegrity',
             'oerCurricular',
             GovernanceColumns::RESOURCE_TYPE,
             GovernanceColumns::LICENCE,
-            'oerIsPublic',
             'oerModified',
         ], array_column($defaults, 'type'));
     }

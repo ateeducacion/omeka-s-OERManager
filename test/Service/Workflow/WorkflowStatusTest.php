@@ -91,7 +91,9 @@ final class WorkflowStatusTest extends TestCase
         $this->assertSame('published', WorkflowStatus::pageBadge(WorkflowStatus::PUBLISHED, true));
         $this->assertSame('proposed', WorkflowStatus::pageBadge(WorkflowStatus::PROPOSED, false));
         $this->assertSame('discarded', WorkflowStatus::pageBadge(WorkflowStatus::DISCARDED, false));
-        $this->assertNull(WorkflowStatus::pageBadge(null, false));
+        $this->assertSame('draft', WorkflowStatus::pageBadge(null, false));
+        $this->assertSame('published_private', WorkflowStatus::pageBadge(WorkflowStatus::PUBLISHED, false));
+        $this->assertNull(WorkflowStatus::pageBadge('propuesto', false));
     }
 
     public function testOnlyAProposedReaCanBeWithdrawn(): void

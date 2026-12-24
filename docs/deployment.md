@@ -153,7 +153,7 @@ earlier copy.
 3. On the configuration page, «Recalcular los valores derivados…» (or `omeka-s-cli oer:resync-derived`). Repeat
    it after each curriculum release.
 
-A public REA with no state shows «Publicado fuera del flujo». It is expected: curators regularise them from the
+A public REA with no state shows «Público sin publicar». It is expected: curators regularise them from the
 queue.
 
 ## 9. Import, lot by lot

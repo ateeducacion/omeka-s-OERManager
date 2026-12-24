@@ -107,7 +107,7 @@ final class WorkflowService
 
     /**
      * Descartado: no publicable como REA. Pasa a privado, para no quedarse
-     * como «Publicado fuera del flujo» para siempre.
+     * como «Público sin publicar» para siempre.
      *
      * @return array{updated:bool, status?:string, error?:string}
      */

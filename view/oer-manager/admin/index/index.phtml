@@ -31,12 +31,6 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
     <div class="oer-filter-row">
         <label class="oer-visually-hidden" for="oer-filter-title"><?php echo $translate('Título'); ?></label>
         <input type="text" id="oer-filter-title" name="title" value="<?php echo $escape($query['title'] ?? ''); ?>" placeholder="<?php echo $escape($translate('Buscar por título')); /* @translate */ ?>">
-        <label class="oer-visually-hidden" for="oer-filter-visibility"><?php echo $translate('Visibilidad'); ?></label>
-        <select id="oer-filter-visibility" name="visibility">
-            <option value=""><?php echo $translate('Visibilidad (todas)'); ?></option>
-            <option value="public" <?php echo ($query['visibility'] ?? '') === 'public' ? 'selected' : ''; ?>><?php echo $translate('Público'); ?></option>
-            <option value="private" <?php echo ($query['visibility'] ?? '') === 'private' ? 'selected' : ''; ?>><?php echo $translate('Privado'); ?></option>
-        </select>
         <label class="oer-visually-hidden" for="oer-filter-alignment"><?php echo $translate('Anclaje'); ?></label>
         <select id="oer-filter-alignment" name="alignment">
             <option value=""><?php echo $translate('Anclaje: todos'); ?></option>
@@ -63,7 +57,7 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
             'rejected' => $translate('Rechazado'),
             'discarded' => $translate('Descartado'),
             'published' => $translate('Publicado'),
-            'out_of_flow' => $translate('Publicado fuera del flujo'),
+            'out_of_flow' => $translate('Público sin publicar'),
         ];
         $currentStatus = (string) ($query['status'] ?? (empty($query['proposed']) ? '' : 'proposed'));
         ?>
@@ -97,7 +91,7 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
     // barra rápida borraría en silencio lo que el curador acotó en la otra
     // pantalla. Se quitan desde su chip. TASK-070: the sort travels too, or
     // refining «Cola (N)» would lose its oldest-first order.
-    $carried = ['stage', 'subject', 'project', 'axis', 'resource_type', 'licence', 'item_set_id', 'age', 'seal', 'sort_by', 'sort_order'];
+    $carried = ['stage', 'subject', 'project', 'axis', 'resource_type', 'licence', 'item_set_id', 'age', 'seal', 'visibility', 'sort_by', 'sort_order'];
     foreach ($carried as $advanced):
         // A single-valued filter sent as an array (`age[]=7`) is ignored by
         // the search, as by the chips: carrying it would send back `Array`.

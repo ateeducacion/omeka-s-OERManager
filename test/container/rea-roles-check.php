@@ -594,7 +594,7 @@ try {
     $codes = static function (int $id) use (&$checker, $api): array {
         return array_column($checker->check($api->read('items', $id)->getContent(), false)->getIssues(), 'code');
     };
-    check('R3 (public, no status) is «Publicado fuera del flujo»', in_array('published_out_of_flow', $codes($r3), true));
+    check('R3 (public, no status) is «Público sin publicar»', in_array('published_out_of_flow', $codes($r3), true));
     check('R4 (no site) is «REA sin sitio REA»', in_array('missing_rea_site', $codes($r4), true));
     check('R1 (in the REA site, private) has neither', [] === array_intersect(['published_out_of_flow', 'missing_rea_site'], $codes($r1)));
     $settings->set(ReaSite::SETTING, null);
@@ -607,7 +607,7 @@ try {
     $settings->set(ReaSite::SETTING, $reaSiteId);
     $as(null);
     [, $drawer] = $c->request('GET', '/admin/oer-manager/drawer-details?id=' . $r3);
-    check('the panel shows «Publicado fuera del flujo» to the curator', str_contains($drawer, 'Publicado fuera del flujo'));
+    check('the panel shows «Público sin publicar» to the curator', str_contains($drawer, 'Público sin publicar'));
 
     // ------------------------------------------------------------ isolation and jobs
     section('Isolation and Jobs');

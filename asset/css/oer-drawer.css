@@ -578,10 +578,6 @@
     background: var(--ae-accent-soft);
 }
 
-#oer-detail-sidebar .oer-seal-label {
-    font-weight: 700;
-}
-
 #oer-detail-sidebar .oer-seal-fix {
     margin-left: auto;
     border-radius: 6px;

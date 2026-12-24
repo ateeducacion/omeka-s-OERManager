@@ -47,9 +47,10 @@ $matchAttribute = isset($matchesFilter) ? ' data-matches-filter="' . ($matchesFi
             <?php
             // RF-017: la insignia sale del valor que la representación
             // de la fila ya trae cargado; ninguna consulta por fila.
-            $workflowBadge = WorkflowStatus::badge(WorkflowStatus::normalize(
-                $item->value(WorkflowStatus::STATUS_TERM)?->value()
-            ));
+            $workflowBadge = WorkflowStatus::pageBadge(
+                WorkflowStatus::normalize($item->value(WorkflowStatus::STATUS_TERM)?->value()),
+                (bool) $item->isPublic()
+            );
             ?>
             <ul class="actions">
                 <?php if (null !== $workflowBadge): ?>
