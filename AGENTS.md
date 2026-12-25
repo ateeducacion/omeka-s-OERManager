@@ -48,6 +48,7 @@ fixture environment; a normal verification request does not authorize writes to 
 | `rdf-curation` | RDF writes, recataloging, annotations, history and undo |
 | `ai-proposals` | Content extraction, classifier providers, job proposals and review |
 | `github-actions-hardening` | CI/workflow changes |
+| `verify` | Broad verification of the module: gates, architecture, quality, security and behavior |
 
 ## Agent skills and automation
 
