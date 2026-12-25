@@ -26,7 +26,7 @@ the curriculum (`cur:`), thematic axes and a complete REA.
 | `wizard-check --write` | Two failures on «declared anchoring»: they need the `elpx` extension allowed. Any other is real |
 | `config-page-check --write` | «el formulario valida» fails: the harness sends `oermanager_llm_decision_enabled` empty and a browser omits it. Save the page by hand instead |
 | `rea-roles-check 1 2`, `recatalog-rules-check 1` | Need IsolatedSites and a complete, aligned REA |
-| `rea-write-check` | Stops at row 3 with a foreign key error (seen on 2026-12-25 with MariaDB and SQLite, cause unknown). Withdrawing over HTTP works. Not a pass: ADR-0026 stays unverified by it |
+| `rea-write-check` | Stops at row 3 with a foreign key error. It is a real fault of the module without IsolatedSites (diagnosed on 2026-12-25): the proposer then inherits from `author`, cannot see the private annotation a curator left on the status, and Omeka cannot delete the value. Until it is fixed, the rest of the harness needs IsolatedSites |
 | `cur-*`, `curriculum-*` except the site one, `columns-check`, `stats-check`, `import-lot-check`, `materia-multi-curso-check`, `retired-term-check`, `subject-derivation-check`, `classifier-cur-check`, `detail-panel-check`, `collection-filter-check`, `advanced-search-check` | Need the curriculum: SKIP |
 
 To cover the rest, put IsolatedSites (with Common and Log), CustomVocab and EducationalCurriculum in the instance and load
