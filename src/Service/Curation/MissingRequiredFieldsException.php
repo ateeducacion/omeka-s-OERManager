@@ -60,14 +60,16 @@ class MissingRequiredFieldsException extends ValidationException
 
     /**
      * The panel saves one field at a time, so with two or more missing only
-     * Omeka's editor can fill them together.
+     * Omeka's editor can fill them together. The text for one says it too:
+     * filling the first of two in the panel is refused naming only the second.
      *
      * @param list<string> $fields
      */
     private static function text(array $fields): string
     {
         $text = 1 === count($fields)
-            ? 'Falta un campo obligatorio: %s. Complétalo y vuelve a intentarlo.' // @translate
+            // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+            ? 'Falta un campo obligatorio: %s. Complétalo y vuelve a intentarlo; si te faltan varios, rellénalos a la vez en el editor de Omeka.' // @translate
             // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
             : 'Faltan campos obligatorios: %s. Complétalos a la vez en el editor de Omeka y vuelve a intentarlo.'; // @translate
         return sprintf($text, implode(', ', $fields));

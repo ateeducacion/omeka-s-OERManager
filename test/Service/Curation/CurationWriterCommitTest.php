@@ -23,10 +23,9 @@ final class CurationWriterCommitTest extends TestCase
 
         self::assertInstanceOf(MissingRequiredFieldsException::class, $thrown);
         self::assertSame(['Licencia'], $thrown->fields());
-        self::assertSame(
-            'Falta un campo obligatorio: Licencia. Complétalo y vuelve a intentarlo.',
-            $thrown->getMessage()
-        );
+        self::assertStringStartsWith('Falta un campo obligatorio: Licencia.', $thrown->getMessage());
+        // Filling the first of two in the panel is refused naming only the second: it must show the way out.
+        self::assertStringContainsString('editor de Omeka', $thrown->getMessage());
         self::assertSame($refusal->getErrorStore(), $thrown->getErrorStore());
         self::assertSame($refusal, $thrown->getPrevious());
     }
