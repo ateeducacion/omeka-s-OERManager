@@ -18,6 +18,7 @@ use OERManager\Service\ComputedPredicates;
 use OERManager\Service\ConfigChoices;
 use OERManager\Service\ConfigPayload;
 use OERManager\Service\CurationEvent;
+use OERManager\Service\Curation\MissingRequiredFieldsException;
 use OERManager\Service\Curation\UndoRouter;
 use OERManager\Service\Governance\BatchJobLookup;
 use OERManager\Service\CurriculumSearch;
@@ -747,6 +748,8 @@ class IndexController extends AbstractActionController
             $result = $this->recatalogService->apply($id, $alignment, $contributor, $justifications);
         } catch (PermissionDeniedException $e) {
             return new JsonModel(['updated' => false, 'error' => 'denied']);
+        } catch (MissingRequiredFieldsException $e) {
+            return $this->missingRequired($e);
         } catch (\RuntimeException $e) {
             // Excepción de dominio (destinos inválidos): mensaje seguro y útil.
             return new JsonModel(['updated' => false, 'error' => $e->getMessage()]);
@@ -794,6 +797,8 @@ class IndexController extends AbstractActionController
             $result = $this->governanceService->apply($id, $raw, $contributor);
         } catch (PermissionDeniedException $e) {
             return new JsonModel(['updated' => false, 'error' => 'denied']);
+        } catch (MissingRequiredFieldsException $e) {
+            return $this->missingRequired($e);
         } catch (\RuntimeException $e) {
             // Excepción de dominio: mensaje seguro y útil.
             return new JsonModel(['updated' => false, 'error' => $e->getMessage()]);
@@ -1350,6 +1355,8 @@ class IndexController extends AbstractActionController
             $result = $this->undoRouter->undo($id, $contributor, $force);
         } catch (PermissionDeniedException $e) {
             return new JsonModel(['updated' => false, 'error' => 'denied']);
+        } catch (MissingRequiredFieldsException $e) {
+            return $this->missingRequired($e);
         } catch (\RuntimeException $e) {
             return new JsonModel(['updated' => false, 'error' => $e->getMessage()]);
         } catch (\Exception $e) {
@@ -1962,6 +1969,8 @@ class IndexController extends AbstractActionController
             $result = $write();
         } catch (PermissionDeniedException $e) {
             return $this->workflowFailure($ajax, $id, 'denied', $messages['denied']);
+        } catch (MissingRequiredFieldsException $e) {
+            return $this->workflowFailure($ajax, $id, MissingRequiredFieldsException::CODE, $e->getMessage());
         }
         $ok = (bool) ($result['updated'] ?? false);
         if (ReaWritePolicy::NOT_OWNER === ($result['error'] ?? null)) {
@@ -2003,6 +2012,16 @@ class IndexController extends AbstractActionController
     private function inQueue(ItemRepresentation $item): bool
     {
         return WorkflowStatus::inQueue($this->workflowService->statusOf($item), (bool) $item->isPublic());
+    }
+
+    /** TASK-102: the panel shows the message, which names the fields. */
+    private function missingRequired(MissingRequiredFieldsException $e): JsonModel
+    {
+        return new JsonModel([
+            'updated' => false,
+            'error' => MissingRequiredFieldsException::CODE,
+            'message' => $e->getMessage(),
+        ]);
     }
 
     private function workflowFailure(bool $ajax, int $id, string $error, string $message)

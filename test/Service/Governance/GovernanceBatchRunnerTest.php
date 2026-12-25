@@ -5,9 +5,13 @@ declare(strict_types=1);
 namespace OERManager\Test\Service\Governance;
 
 use OERManager\Service\Ai\ProgressReporter;
+use OERManager\Service\Curation\MissingRequiredFieldsException;
 use OERManager\Service\Governance\GovernanceBatchRunner;
 use Omeka\Api\Exception\NotFoundException;
+use Omeka\Api\Exception\ValidationException;
 use Omeka\Permissions\Exception\PermissionDeniedException;
+use Omeka\Stdlib\ErrorStore;
+use Omeka\Stdlib\Message;
 use PHPUnit\Framework\TestCase;
 
 final class GovernanceBatchRunnerTest extends TestCase
@@ -75,6 +79,29 @@ final class GovernanceBatchRunnerTest extends TestCase
         $this->assertFalse($result['stopped']);
         $this->assertCount(1, $logged);
         $this->assertStringContainsString('secret detail', $logged[0]);
+    }
+
+    /** TASK-102: the curator is told which field, and the log is not filled with it. */
+    public function testAMissingRequiredFieldIsReportedByName(): void
+    {
+        $store = new ErrorStore();
+        $store->addError('o:resource_template_property', new Message('%1$s %2$s', 'REA', 'Licencia'));
+        $refusal = new ValidationException();
+        $refusal->setErrorStore($store);
+        $logged = [];
+
+        $result = (new GovernanceBatchRunner())->run(
+            [1],
+            static fn (int $id): array => throw MissingRequiredFieldsException::from($refusal),
+            $this->progress(),
+            null,
+            function (string $message) use (&$logged): void {
+                $logged[] = $message;
+            }
+        );
+
+        $this->assertSame([['id' => 1, 'code' => 'missing_required', 'fields' => ['Licencia']]], $result['failed']);
+        $this->assertSame([], $logged);
     }
 
     public function testReportsProgressFlushesAndStopsBetweenItems(): void

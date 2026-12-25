@@ -3,6 +3,7 @@
 namespace OERManager\Service\Curation;
 
 use OERManager\Service\CurationEvent;
+use Omeka\Api\Exception\ValidationException;
 use Omeka\Api\Manager as ApiManager;
 
 /**
@@ -142,10 +143,15 @@ class CurationWriter
      *
      * @param list<int> $clearPropertyIds
      * @param array<string,mixed> $data
+     * @throws MissingRequiredFieldsException when the item's template requires a field it would not have
      */
     public function commit(int $itemId, array $clearPropertyIds, array $data): void
     {
         $data['clear_property_values'] = $clearPropertyIds;
-        $this->api->update('items', $itemId, $data, [], ['isPartial' => true, 'collectionAction' => 'append']);
+        try {
+            $this->api->update('items', $itemId, $data, [], ['isPartial' => true, 'collectionAction' => 'append']);
+        } catch (ValidationException $e) {
+            throw MissingRequiredFieldsException::from($e) ?? $e;
+        }
     }
 }

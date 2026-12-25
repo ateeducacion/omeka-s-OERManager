@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Service\Governance;
 
 use OERManager\Service\Ai\ProgressReporter;
+use OERManager\Service\Curation\MissingRequiredFieldsException;
 use Omeka\Api\Exception\NotFoundException;
 use Omeka\Permissions\Exception\PermissionDeniedException;
 
@@ -76,6 +77,14 @@ final class GovernanceBatchRunner
             return $tallies;
         } catch (NotFoundException $e) {
             $tallies['failed'][] = ['id' => $id, 'code' => 'not_found'];
+            return $tallies;
+        } catch (MissingRequiredFieldsException $e) {
+            // The curator can solve it, so it says which fields and is no error of the log.
+            $tallies['failed'][] = [
+                'id' => $id,
+                'code' => MissingRequiredFieldsException::CODE,
+                'fields' => $e->fields(),
+            ];
             return $tallies;
         } catch (\Throwable $e) {
             if (null !== $log) {

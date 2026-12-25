@@ -66,6 +66,7 @@ const FAILURE_TEXT = {
     denied: 'sin permiso',
     not_found: 'ya no existe',
     invalid: 'valor no válido',
+    missing_required: 'falta un campo obligatorio',
     unexpected: 'error inesperado'
 };
 
@@ -77,6 +78,7 @@ const REVIEW_TEXT = {
     denied: 'sin permiso',
     not_found: 'ya no existe',
     invalid: 'valor no válido',
+    missing_required: 'falta un campo obligatorio',
     unexpected: 'error inesperado'
 };
 
@@ -89,6 +91,12 @@ let onSelectionChange = null;
 
 function t(text) {
     return Omeka.jsTranslate(text);
+}
+
+/** Why a resource failed, with the fields it lacks when the server names them (TASK-102). */
+function failureText(texts, code, fields) {
+    const text = t(texts[code] || texts.unexpected);
+    return fields && fields.length ? `${text}: ${fields.join(', ')}` : text;
 }
 
 function safeStorage(action) {
@@ -341,13 +349,13 @@ function renderProgress(root, state, urls, csrf, kind = 'batch') {
     }
     if (model.failed.length) {
         const list = document.createElement('ul');
-        model.failed.forEach(({ id, code }) => {
+        model.failed.forEach(({ id, code, fields }) => {
             const li = document.createElement('li');
             const link = document.createElement('a');
             link.href = urls.item.replace('__ID__', String(id));
             link.target = '_blank';
             link.textContent = `#${id}`;
-            li.append(link, ` — ${t(FAILURE_TEXT[code] || FAILURE_TEXT.unexpected)}`);
+            li.append(link, ` — ${failureText(FAILURE_TEXT, code, fields)}`);
             list.appendChild(li);
         });
         box.appendChild(list);
@@ -403,13 +411,13 @@ function renderUndoProgress(root, state, urls, csrf) {
             const intro = document.createElement('p');
             intro.textContent = t('Revisa a mano estos recursos educativos:');
             const list = document.createElement('ul');
-            model.review.forEach(({ id, code }) => {
+            model.review.forEach(({ id, code, fields }) => {
                 const li = document.createElement('li');
                 const link = document.createElement('a');
                 link.href = urls.item.replace('__ID__', String(id));
                 link.target = '_blank';
                 link.textContent = `#${id}`;
-                li.append(link, ` — ${t(REVIEW_TEXT[code] || REVIEW_TEXT.unexpected)}`);
+                li.append(link, ` — ${failureText(REVIEW_TEXT, code, fields)}`);
                 list.appendChild(li);
             });
             box.append(intro, list);

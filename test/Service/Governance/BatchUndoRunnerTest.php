@@ -6,9 +6,13 @@ namespace OERManager\Test\Service\Governance;
 
 use OERManager\Service\Ai\ProgressReporter;
 use OERManager\Service\CurationEvent;
+use OERManager\Service\Curation\MissingRequiredFieldsException;
 use OERManager\Service\Governance\BatchUndoRunner;
 use Omeka\Api\Exception\NotFoundException;
+use Omeka\Api\Exception\ValidationException;
 use Omeka\Permissions\Exception\PermissionDeniedException;
+use Omeka\Stdlib\ErrorStore;
+use Omeka\Stdlib\Message;
 use PHPUnit\Framework\TestCase;
 
 final class BatchUndoRunnerTest extends TestCase
@@ -141,6 +145,27 @@ final class BatchUndoRunnerTest extends TestCase
         $this->assertFalse($result['stopped']);
         $this->assertCount(1, $logged);
         $this->assertStringContainsString('item 9', $logged[0]);
+    }
+
+    /** TASK-102 */
+    public function testAMissingRequiredFieldIsReportedByNameForReview(): void
+    {
+        $store = new ErrorStore();
+        $store->addError('o:resource_template_property', new Message('%1$s %2$s', 'REA', 'Licencia'));
+        $refusal = new ValidationException();
+        $refusal->setErrorStore($store);
+
+        $result = (new BatchUndoRunner())->run(
+            [1],
+            self::B,
+            fn (int $id): array => [$this->write('t2')],
+            static fn (int $id, array $event): array => throw MissingRequiredFieldsException::from($refusal),
+            $this->progress()
+        );
+
+        $expected = [['id' => 1, 'code' => 'missing_required', 'fields' => ['Licencia']]];
+        $this->assertSame($expected, $result['failed']);
+        $this->assertSame($expected, $result['review']);
     }
 
     public function testReportsEvery25AndStopsBetweenItems(): void
