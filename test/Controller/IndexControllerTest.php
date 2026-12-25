@@ -44,6 +44,8 @@ class IndexControllerTest extends TestCase
     private array $issues = [];
     private int $updates = 0;
     private bool $validationRefusal = false;
+    /** @var list<string> template fields Omeka misses in every write (TASK-102) */
+    private array $missingFields = [];
     private bool $canUpdate = true;
     private bool $isPublic = false;
     /** @var list<array<string,string>> */
@@ -121,6 +123,9 @@ class IndexControllerTest extends TestCase
             }
             if ($this->validationRefusal) {
                 throw new \Omeka\Api\Exception\ValidationException('refused');
+            }
+            if ($this->missingFields) {
+                throw $this->missingFieldsRefusal();
             }
             $this->updates++;
             $this->lastUpdate = $data;
@@ -460,6 +465,44 @@ class IndexControllerTest extends TestCase
             }
             $this->params->post['reason'] = 'Revise';
         }
+    }
+
+    private function missingFieldsRefusal(): \Omeka\Api\Exception\ValidationException
+    {
+        $store = new \Omeka\Stdlib\ErrorStore();
+        foreach ($this->missingFields as $label) {
+            $store->addError('o:resource_template_property', new \Omeka\Stdlib\Message(
+                'The "%1$s" resource template requires a "%2$s" value',
+                'REA',
+                $label
+            ));
+        }
+        $e = new \Omeka\Api\Exception\ValidationException();
+        $e->setErrorStore($store);
+        return $e;
+    }
+
+    /** TASK-102: the refusal of Omeka's template names the field on every path of the panel. */
+    public function testAMissingRequiredFieldIsNamedInsteadOfAnUnexpectedError(): void
+    {
+        $this->missingFields = ['Licencia'];
+        $this->controller->plugins['identity'] = $this->user(1, 'rea_curador');
+        $refusal = \OERManager\Service\Curation\MissingRequiredFieldsException::from($this->missingFieldsRefusal());
+        $this->dependencies['governanceService']->method('apply')->willThrowException($refusal);
+        $this->dependencies['recatalogService']->method('apply')->willThrowException($refusal);
+        $this->dependencies['recatalogService']->method('lastEvent')->willReturn(self::CURRICULUM_EVENT);
+        $this->dependencies['recatalogService']->method('undo')->willThrowException($refusal);
+        $this->request->ajax = true;
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $this->params->post['reason'] = 'Otro motivo';
+
+        foreach (['rejectProposal', 'discard', 'governanceApply', 'recatalogApply', 'recatalogUndo'] as $action) {
+            $result = $this->data($action);
+            $this->assertFalse($result['updated'], $action);
+            $this->assertSame('missing_required', $result['error'], $action);
+            $this->assertStringContainsString('Licencia', $result['message'], $action);
+        }
+        $this->assertSame(0, $this->updates);
     }
 
     /** TASK-039: reject and discard take their reason from their own vocabulary. */

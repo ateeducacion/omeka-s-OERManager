@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Service\Governance;
 
 use OERManager\Service\Ai\ProgressReporter;
+use OERManager\Service\Curation\MissingRequiredFieldsException;
 use OERManager\Service\CurationEvent;
 use Omeka\Api\Exception\NotFoundException;
 use Omeka\Permissions\Exception\PermissionDeniedException;
@@ -131,6 +132,8 @@ final class BatchUndoRunner
             return $this->fail($tallies, $id, 'denied');
         } catch (NotFoundException $e) {
             return $this->fail($tallies, $id, 'not_found');
+        } catch (MissingRequiredFieldsException $e) {
+            return $this->fail($tallies, $id, MissingRequiredFieldsException::CODE, ['fields' => $e->fields()]);
         } catch (\Throwable $e) {
             if (null !== $log) {
                 $log('OERManager governance batch undo item ' . $id . ': ' . $e->getMessage());
@@ -167,11 +170,14 @@ final class BatchUndoRunner
         return $tallies;
     }
 
-    /** @param array<string,mixed> $tallies */
-    private function fail(array $tallies, int $id, string $code): array
+    /**
+     * @param array<string,mixed> $tallies
+     * @param array<string,mixed> $detail what the page says beside the code
+     */
+    private function fail(array $tallies, int $id, string $code, array $detail = []): array
     {
-        $tallies['failed'][] = ['id' => $id, 'code' => $code];
-        $tallies['review'][] = ['id' => $id, 'code' => $code];
+        $tallies['failed'][] = ['id' => $id, 'code' => $code] + $detail;
+        $tallies['review'][] = ['id' => $id, 'code' => $code] + $detail;
         return $tallies;
     }
 }

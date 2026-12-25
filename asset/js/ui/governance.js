@@ -487,7 +487,8 @@ function mountSection(section) {
                         return;
                     }
                     const code = response.error || (response.unchanged ? 'unchanged' : 'unexpected');
-                    showFormError(formEl, messageFor(
+                    // The server's own message, when it brings one, names what is missing (TASK-102).
+                    showFormError(formEl, response.message || messageFor(
                         code,
                         Omeka.jsTranslate('Error inesperado; inténtalo de nuevo.')
                     ));
