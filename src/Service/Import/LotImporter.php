@@ -28,6 +28,8 @@ use Omeka\Api\Manager as ApiManager;
 class LotImporter
 {
     public const RESULT_FORMAT = 'oermanager-lot-result/1';
+    /** Media ingester of the LearningObjectAdapter module, which unpacks a SCORM package and renders it. */
+    private const SCORM_INGESTER = 'LearningObject';
     /** Redirect hops followed, each checked against the URL policy. */
     private const MAX_REDIRECTS = 3;
     /** Service name of the factory `fn (int $ownerId): LotImporter` (module.config.php). */
@@ -433,10 +435,14 @@ class LotImporter
     private function createMedium(int $itemId, array $entry, int $maxBytes, array &$warnings): array
     {
         $row = ['url' => $entry['url'], 'role' => $entry['role']];
-        if ('scorm' === $entry['kind']) {
-            // LearningObjectAdapter only ingests a real HTTP upload (owner decision of 2026-12-18): until it
-            // offers a path the command line can use, the package is loaded as a downloadable ZIP.
-            $warnings[] = 'scorm_as_zip';
+        $isScorm = 'scorm' === $entry['kind'];
+        if ($isScorm) {
+            try {
+                return $row + ['outcome' => 'created', 'medium' => $this->createScorm($itemId, $entry)];
+            } catch (\Throwable $e) {
+                // Module missing or too old, or package refused: the file is still worth loading as a ZIP.
+                $row['scorm_reason'] = self::reason($e);
+            }
         }
         $token = null;
         try {
@@ -444,10 +450,10 @@ class LotImporter
             $token = $this->fetcher->stage($this->fetcher->download($entry['url'], $maxBytes));
             $data = ['o:item' => ['o:id' => $itemId], 'o:ingester' => WizardIngester::NAME,
                 WizardIngester::TOKEN_KEY => $token, 'o:source' => $entry['url']];
-            if ('' !== $entry['title']) {
-                $data['dcterms:title'] = [$this->literal('dcterms:title', $entry['title'])];
+            $medium = $this->createMediaEntity($data, $entry['title']);
+            if ($isScorm) {
+                $warnings[] = 'scorm_as_zip';
             }
-            $medium = (int) $this->api->create('media', $data)->getContent()->id();
             return $row + ['outcome' => 'created', 'medium' => $medium];
         } catch (ValidationException | \RuntimeException $e) {
             return $row + ['outcome' => 'failed', 'reason' => self::reason($e)];
@@ -456,6 +462,28 @@ class LotImporter
                 $this->fetcher->unstage($token);
             }
         }
+    }
+
+    /**
+     * Deploys a package with the LearningObject ingester, by URL (OmekaS-LearningObject#41). The URL has passed
+     * vet(), but the ingester downloads it itself with Omeka's Downloader, which follows redirects and has no
+     * size cap. Accepted by the owner on 2026-12-25 (spec addendum 8): the hosts are those of --allow-host.
+     *
+     * @param array<string,string> $entry
+     */
+    private function createScorm(int $itemId, array $entry): int
+    {
+        return $this->createMediaEntity(['o:item' => ['o:id' => $itemId], 'o:ingester' => self::SCORM_INGESTER,
+            'ingest_url' => $entry['url'], 'o:source' => $entry['url']], $entry['title']);
+    }
+
+    /** @param array<string,mixed> $data */
+    private function createMediaEntity(array $data, string $title): int
+    {
+        if ('' !== $title) {
+            $data['dcterms:title'] = [$this->literal('dcterms:title', $title)];
+        }
+        return (int) $this->api->create('media', $data)->getContent()->id();
     }
 
     /**

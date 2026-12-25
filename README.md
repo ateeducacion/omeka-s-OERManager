@@ -51,8 +51,10 @@ omeka-s-cli oer:config-import oer-config.json
 in `--site` and in the lot's item set, owned by the `--as` curator, and proposed with a curation event in their
 name; values the catalogue cannot resolve are dropped and reported, never invented, and a key already imported is
 skipped. Media are fetched only over https from the `--allow-host` hosts (`.domain` allows its subdomains). SCORM
-packages are loaded as downloadable ZIP files for now, because the LearningObject ingester accepts only an HTTP
-upload. Try a lot with `--dry-run` first:
+packages are deployed by the `LearningObject` ingester of
+[LearningObjectAdapter](https://github.com/ateeducacion/OmekaS-LearningObject), which needs a version later than
+1.0.1 (import by URL). Without it, or when it refuses a package, the package is loaded as a downloadable ZIP file
+and reported as `scorm_as_zip`, with the cause in `scorm_reason`. Try a lot with `--dry-run` first:
 
 ```sh
 omeka-s-cli oer:import-lot lote.json --site 7 --as curadora@example.org --allow-host .gobiernodecanarias.org --dry-run

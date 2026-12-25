@@ -18,6 +18,7 @@ use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Test\Support\RepresentationFactory;
 use Omeka\Api\Exception\ValidationException;
 use Omeka\Api\Manager as ApiManager;
+use Omeka\Stdlib\ErrorStore;
 use PHPUnit\Framework\TestCase;
 
 /** TASK-072: oer:import-lot creates each record through the module's own services (spec 2026-12-18). */
@@ -48,6 +49,7 @@ final class LotImporterTest extends TestCase
     private array $existing = [];
     private ?int $lotSet = null;
     private array $issues = [];
+    private ?\Throwable $scormFails = null;
     private bool $failPropose = false;
     private bool $templateRefused = false;
     private bool $deleteFails = false;
@@ -65,6 +67,9 @@ final class LotImporterTest extends TestCase
         $this->api = $this->createMock(ApiManager::class);
         $this->api->method('create')->willReturnCallback(function (string $resource, array $data) {
             $this->creates[] = [$resource, $data];
+            if (null !== $this->scormFails && 'LearningObject' === ($data['o:ingester'] ?? null)) {
+                throw $this->scormFails;
+            }
             return $this->response('items' === $resource ? $this->item(500 + count($this->creates), 'x')
                 : $this->item(800 + count($this->creates)));
         });
@@ -326,8 +331,11 @@ final class LotImporterTest extends TestCase
         $this->assertSame('token-lamina.pdf', $media[0]['wizard_token']);
         $this->assertSame(self::HOST . 'lamina.pdf', $media[0]['o:source']);
         $this->assertArrayNotHasKey('ingest_url', $media[0]);
-        $this->assertSame('token-paquete.zip', $media[1]['wizard_token'], 'SCORM as a downloadable ZIP');
-        $this->assertSame(['token-lamina.pdf', 'token-paquete.zip'], $this->unstaged);
+        $this->assertSame('LearningObject', $media[1]['o:ingester'], 'SCORM is deployed by its own module');
+        $this->assertSame(self::HOST . 'paquete.zip', $media[1]['ingest_url']);
+        $this->assertSame(self::HOST . 'paquete.zip', $media[1]['o:source']);
+        $this->assertArrayNotHasKey('file_index', $media[1]);
+        $this->assertSame(['token-lamina.pdf'], $this->unstaged, 'the import does not download the package itself');
 
         $templates = array_values(array_filter($this->commits, static fn (array $c): bool => isset($c[2]['o:resource_template'])));
         $this->assertSame(['o:id' => 4], $templates[0][2]['o:resource_template']);
@@ -339,11 +347,86 @@ final class LotImporterTest extends TestCase
         $this->assertSame([['field' => 'lrmi:educationalLevel', 'value' => 'curso:XX', 'reason' => 'no current cur: term']],
             $row['dropped']);
         $this->assertSame(['missing_required'], $row['blocks_publishing']);
-        $this->assertContains('scorm_as_zip', $row['warnings']);
+        $this->assertNotContains('scorm_as_zip', $row['warnings']);
         $outcomes = array_map(static fn (array $m): string => $m['outcome'], $row['media']);
         $this->assertSame(['created', 'created', 'refused', 'refused'], $outcomes);
         $this->assertSame('host not allowed', $row['media'][2]['reason']);
         $this->assertSame('not https', $row['media'][3]['reason']);
+    }
+
+    /** @return iterable<string, array{\Throwable, string}> */
+    public static function scormFailures(): iterable
+    {
+        $refusal = static function (string $message): ValidationException {
+            $store = new ErrorStore();
+            $store->addError('scorm', $message);
+            $exception = new ValidationException();
+            $exception->setErrorStore($store);
+            return $exception;
+        };
+        yield 'module missing' => [$refusal('Media must set a valid ingester.'), 'Media must set a valid ingester.'];
+        yield 'module without ingest_url' => [$refusal('No files were uploaded'), 'No files were uploaded'];
+        yield 'not a SCORM package' => [$refusal('Invalid SCORM package'), 'Invalid SCORM package'];
+        yield 'no zip extension' => [new \Error('Class "ZipArchive" not found'), 'Class "ZipArchive" not found'];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('scormFailures')]
+    public function testAScormThatCannotBeDeployedIsLoadedAsAZipWithTheReason(\Throwable $failure, string $reason): void
+    {
+        $this->scormFails = $failure;
+        $result = $this->importer()->import(self::parsed(self::scormRecord()), self::options());
+
+        $row = $result['resources'][0];
+        $this->assertSame('created', $row['outcome']);
+        $this->assertCount(1, $row['media']);
+        $this->assertSame(['created', $reason], [$row['media'][0]['outcome'], $row['media'][0]['scorm_reason']]);
+        $this->assertContains('scorm_as_zip', $row['warnings']);
+        $media = $this->createsOf('media');
+        $this->assertSame(['LearningObject', 'oermanager_wizard'], array_column($media, 'o:ingester'));
+        $this->assertSame('token-paquete.zip', $media[1]['wizard_token']);
+        $this->assertSame('Actividad', $media[1]['dcterms:title'][0]['@value']);
+        $this->assertSame(['token-paquete.zip'], $this->unstaged);
+    }
+
+    public function testAScormWhoseZipAlsoFailsIsReportedWithBothReasonsAndTheRecordGoesOn(): void
+    {
+        $this->scormFails = new ValidationException('refused');
+        $this->downloadFails = [self::HOST . 'paquete.zip' => 'HTTP 500'];
+        $result = $this->importer()->import(self::parsed(self::scormRecord()), self::options());
+
+        $row = $result['resources'][0];
+        $this->assertSame('created', $row['outcome']);
+        $this->assertSame(['failed', 'refused', 'HTTP 500'],
+            [$row['media'][0]['outcome'], $row['media'][0]['scorm_reason'], $row['media'][0]['reason']]);
+        $this->assertNotContains('scorm_as_zip', $row['warnings'], 'nothing was loaded');
+    }
+
+    public function testAScormIsVettedBeforeItReachesTheIngester(): void
+    {
+        $this->sizes = [self::HOST . 'grande.zip' => 200 * 1024 * 1024];
+        $this->probes = [
+            self::HOST . 'movido.zip' => ['status' => 302, 'location' => self::HOST . 'real.zip', 'size' => null],
+            self::HOST . 'fuera.zip' => ['status' => 302, 'location' => 'https://evil.example.org/x.zip', 'size' => null],
+        ];
+        $medium = static fn (string $url): array => ['url' => $url, 'role' => 'resource', 'kind' => 'scorm'];
+        $result = $this->importer()->import(self::parsed(self::record(['thumbnail' => null, 'media' => [
+            $medium('https://evil.example.org/x.zip'),
+            $medium(self::HOST . 'grande.zip'),
+            $medium(self::HOST . 'fuera.zip'),
+            $medium(self::HOST . 'movido.zip'),
+        ]])), self::options());
+
+        $this->assertSame(['refused', 'refused', 'refused', 'created'],
+            array_column($result['resources'][0]['media'], 'outcome'));
+        $this->assertSame([self::HOST . 'real.zip'], array_column($this->createsOf('media'), 'ingest_url'));
+    }
+
+    /** @return array<string,mixed> */
+    private static function scormRecord(): array
+    {
+        return self::record(['thumbnail' => null, 'media' => [
+            ['url' => self::HOST . 'paquete.zip', 'role' => 'resource', 'kind' => 'scorm', 'title' => 'Actividad'],
+        ]]);
     }
 
     public function testNothingIsInventedValuesTheModuleCannotResolveAreDropped(): void
