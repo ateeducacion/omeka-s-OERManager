@@ -39,3 +39,10 @@ Not installed: `omeka-s-theme-development`, `omeka-s-rest-api`, `omeka-s-cli` an
 `omeka-s-cli-extension`.
 
 Project rules take precedence; the module targets Omeka S `^4.0.0` and PHP `>=8.2` (ADR-0030).
+
+## Local `verify` skill
+
+Written on 2026-12-25 for this repository; the updater skips it. It orders what already exists (the `make`
+gates, the harnesses of `test/container/` and the skills above) into one review with a report, and adds a
+disposable Omeka S, the role and action matrix over HTTP, and a browser check. It is not `verify`, the fourth
+deployment script of TASK-071, which checks a server and lives in `tools/deploy/`.
