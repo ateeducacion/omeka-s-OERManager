@@ -9,6 +9,12 @@ What changes for the people who use, install or run OERManager. The format follo
 
 The contents of the last release candidate, once accepted by real users on a copy of the production site.
 
+### Changed
+
+- `oer:import-lot` deploys SCORM packages with the LearningObjectAdapter module when it can import them by
+  URL (a version later than 1.0.1). Otherwise they are loaded as ZIP files, as before, and the result says
+  why. (TASK-072)
+
 ## [1.0.0-rc.1] - 2026-12-24
 
 Release candidate of the first version, to rehearse the deployment and the acceptance. **Not for production yet.**

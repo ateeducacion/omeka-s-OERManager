@@ -265,3 +265,14 @@ Lot `rd-prueba-072` from the memoria repository: 13 resources chosen to cover th
 - **`--max-mb` defaults to 1024, not 100.** The package rules of addendum 1 load a larger ZIP as a downloadable file (`kind: file`), and the old default refused exactly those. The limit is now a guard against a runaway download, not a rule about resources. The 100 MB threshold that remains is upstream and decides `scorm` or `file`. This also lets in an `.elpx` over 100 MB: the import does not go through PHP's upload limit, which was the reason to expect a refusal.
 - **Download time.** One download may take up to an hour instead of five minutes, which a package of that size can need; a transfer under 1 KB/s for a minute is given up.
 - **Correction to addendum 6.** It said a lot could be rerun with a higher limit for a refused file. It cannot: the resource already exists, so its key is skipped. To load a medium that was refused or failed, delete the item and rerun the lot; only that record is created again.
+
+## Addendum 8 (2026-12-25): SCORM packages are deployed
+
+OmekaS-LearningObject#41 is closed: its PR #42 added `ingest_url` to the `LearningObject` ingester. It is on that module's `main`, not in a release yet (the last one is 1.0.1), and `main` requires PHP 8.3.
+
+- **What changes.** A `kind: scorm` medium goes through the same checks as before (host, redirects, announced size) and is then created with the `LearningObject` ingester and the final URL. This replaces the interim rule of addendum 2.
+- **Fallback.** When the module is missing, too old or refuses the package, the package is loaded as a downloadable ZIP, as until now. The record warns `scorm_as_zip` and the medium carries `scorm_reason`. If the ZIP fails too, the medium is `failed`, with both reasons and no `scorm_as_zip`.
+- **Accepted gap (owner, 2026-12-25).** The ingester downloads the URL itself with Omeka's `Downloader`, which follows redirects and has no size cap. For SCORM packages this reopens the gap between check and download that addendum 3 closed; every other medium keeps the single capped download. It was accepted because the hosts are the ones the operator allows with `--allow-host`. Closing it needs an ingester that takes a file already on the server.
+- **File names.** The ingester takes the name from `o:source`, so a URL with a query string (`x.zip?v=2`) may be refused and fall back to ZIP.
+- **Packages already loaded as ZIP** are not converted by a rerun, because their key is skipped: delete the item and rerun the lot.
+- **Not verified yet:** a real package through the real ingester, in a disposable Omeka: that it opens, and that deleting the item removes its unpacked files. The host tests use a double of the API.
