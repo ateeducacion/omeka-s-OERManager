@@ -34,6 +34,8 @@ The contents of the last release candidate, once accepted by real users on a cop
   reason, or the publication. (TASK-110)
 - The statistics show the review service: proposals waiting, days until the decision, decisions and reasons to
   reject or discard, with their CSV. (TASK-111)
+- Count of openings and downloads of each published REA, off by default and without personal data, with its block
+  in the statistics and its CSV. (TASK-112)
 
 ## [1.0.0-rc.1] - 2026-12-24
 

@@ -80,6 +80,9 @@ final class GovernanceSettings
     public const MAIL_TEAM = 'oermanager_mail_team';
     private const MAX_ADDRESSES = 20;
 
+    /** Count openings and downloads, off by default (TASK-112, ADR-0051). */
+    public const COUNT_USAGE = 'oermanager_count_usage';
+
     public const MAX_DECLARATION_LEN = 20000;
 
     /** Tope del titular por defecto: es una etiqueta, no un texto libre. */

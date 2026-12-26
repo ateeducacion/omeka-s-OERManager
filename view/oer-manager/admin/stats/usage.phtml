@@ -1,0 +1,47 @@
+<?php
+/**
+ * Openings and downloads (TASK-112, ADR-0051).
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var array{open:int, download:int, rows:list<array{id:int, title:string, open:int, download:int}>} $usage
+ * @var ?int $year
+ * @var string $exportUrl
+ */
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$shown = array_slice($usage['rows'], 0, 10);
+?>
+<section class="oer-stats-section oer-stats-usage">
+    <div class="oer-stats-heading">
+        <h2><?php echo $e($t('Uso de los recursos educativos')); ?></h2>
+        <a href="<?php echo $this->escapeHtmlAttr($exportUrl); ?>"><?php echo $e($t('Exportar CSV')); ?></a>
+    </div>
+    <p class="oer-stats-hint"><?php echo $e(null === $year
+        ? $t('Desde que se activó el recuento. No se sabe quién abre cada recurso: si una persona lo abre tres veces, son tres aperturas.')
+        : sprintf($t('Aperturas y descargas de %d. No se sabe quién abre cada recurso: si una persona lo abre tres veces, son tres aperturas.'), $year)); ?></p>
+    <dl class="oer-stats-figures">
+        <div><dt><?php echo $e($t('aperturas')); ?></dt><dd class="oer-stats-figure"><?php echo (int) $usage['open']; ?></dd></div>
+        <div><dt><?php echo $e($t('descargas')); ?></dt><dd class="oer-stats-figure"><?php echo (int) $usage['download']; ?></dd></div>
+        <div><dt><?php echo $e($t('recursos educativos con algún uso')); ?></dt><dd class="oer-stats-figure"><?php echo count($usage['rows']); ?></dd></div>
+    </dl>
+    <?php if ($shown): ?>
+    <table class="oer-stats-reasons">
+        <caption><?php echo $e($t('Los más abiertos')); ?></caption>
+        <thead><tr>
+            <th scope="col"><?php echo $e($t('Recurso educativo')); ?></th>
+            <th scope="col"><?php echo $e($t('Aperturas')); ?></th>
+            <th scope="col"><?php echo $e($t('Descargas')); ?></th>
+        </tr></thead>
+        <tbody>
+        <?php foreach ($shown as $row): ?>
+            <tr>
+                <th scope="row"><a href="<?php echo $this->escapeHtmlAttr($this->url('admin/id', ['controller' => 'item', 'action' => 'show', 'id' => $row['id']])); ?>"><?php echo $e($row['title']); ?></a></th>
+                <td><?php echo (int) $row['open']; ?></td>
+                <td><?php echo (int) $row['download']; ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+    <?php endif; ?>
+</section>

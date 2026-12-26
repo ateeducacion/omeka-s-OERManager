@@ -13,6 +13,7 @@
  * @var list<array{year:int,count:int}> $years
  * @var int $total
  * @var bool $hasUniverse
+ * @var ?array{open:int,download:int,rows:list<array>} $usage null when it is not counted
  * @var ?array $service ServiceFigures::build(), null when it is not wired
  * @var array $statsData
  * @var array{order:list<string>,collapsed:array<string,list<string>>} $layout
@@ -190,6 +191,14 @@ $jsonFlags = JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP;
         'service' => $service,
         'year' => $year,
         'exportUrl' => $exportUrl(['type' => 'service']),
+    ]); ?>
+<?php endif; ?>
+
+<?php if (null !== $usage): ?>
+    <?php echo $this->partial('oer-manager/admin/stats/usage', [
+        'usage' => $usage,
+        'year' => $year,
+        'exportUrl' => $exportUrl(['type' => 'usage']),
     ]); ?>
 <?php endif; ?>
 

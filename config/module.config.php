@@ -75,6 +75,9 @@ return [
                     $container->get(Service\Workflow\WorkflowNotifier::class)
                 );
             },
+            Controller\Site\UsageController::class => fn ($container) => new Controller\Site\UsageController(
+                $container->get(Service\Usage\UsageCounter::class)
+            ),
             Controller\Admin\StatsController::class => function ($container) {
                 return new Controller\Admin\StatsController($container->get(Service\Stats\StatsReport::class));
             },
@@ -297,7 +300,8 @@ return [
                     new Service\Stats\WorkflowEventReader(
                         static fn (string $sql, array $params): array => $container->get('Omeka\Connection')
                             ->fetchAllAssociative($sql, $params)
-                    )
+                    ),
+                    $container->get(Service\Usage\UsageCounter::class)
                 );
             },
             Service\Stats\CatalogSnapshot::class => function ($container) {
@@ -442,6 +446,17 @@ return [
                     $container->get(Service\Curriculum\CurriculumTerms::class)
                 );
             },
+            // TASK-112: beside Omeka's files, the one folder every installation keeps.
+            Service\Usage\UsageStore::class => function ($container) {
+                $files = $container->get('Config')['file_store']['local']['base_path'] ?? null;
+                return new Service\Usage\UsageStore(($files ?: OMEKA_PATH . '/files') . '/oermanager-usage');
+            },
+            Service\Usage\UsageCounter::class => fn ($container) => new Service\Usage\UsageCounter(
+                $container->get('Omeka\Settings'),
+                $container->get(Service\Usage\UsageStore::class),
+                $container->get(Service\Workflow\ReaStateReader::class),
+                $container->get(Service\ReaSite::class)
+            ),
             // TASK-110: e-mail notices, with Omeka's own mailer.
             Service\Workflow\WorkflowNotifier::class => function ($container) {
                 $url = $container->get('ViewHelperManager')->get('Url');
@@ -916,6 +931,14 @@ return [
     ],
     'router' => [
         'routes' => [
+            // ADR-0051: public and outside the admin; it answers 204 to everybody.
+            Controller\Site\UsageController::ROUTE => [
+                'type' => \Laminas\Router\Http\Literal::class,
+                'options' => [
+                    'route' => '/oer-manager-usage',
+                    'defaults' => ['controller' => Controller\Site\UsageController::class, 'action' => 'index'],
+                ],
+            ],
             'admin' => [
                 'child_routes' => [
                     'oer-manager' => [
