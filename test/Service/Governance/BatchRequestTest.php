@@ -79,4 +79,21 @@ final class BatchRequestTest extends TestCase
         $this->assertArrayNotHasKey(GovernanceFields::CREATOR, $request->raw);
         $this->assertSame(['ACME'], $request->raw[GovernanceFields::PUBLISHER]);
     }
+
+    /** TASK-108: the curricular fields go in a batch of their own. */
+    public function testCurricularFieldsTravelAsIdsAndNeverWithTheOthers(): void
+    {
+        $request = BatchRequest::fromPost([
+            'lrmi:educationalLevel' => ['9'], 'schema:about' => ['10'], 'dcterms:relation' => ['1', '2'],
+        ], 'fill');
+        $this->assertSame([], $request->errors);
+        $this->assertSame(['9'], $request->raw['lrmi:educationalLevel']);
+
+        $mixed = BatchRequest::fromPost(['dcterms:relation' => ['1'], GovernanceFields::CREATOR => ['Ana']], 'fill');
+        $this->assertSame(['_' => 'mixed'], $mixed->errors);
+        $this->assertSame(
+            ['dcterms:relation' => 'required'],
+            BatchRequest::fromPost(['dcterms:relation' => ['']], 'replace')->errors
+        );
+    }
 }

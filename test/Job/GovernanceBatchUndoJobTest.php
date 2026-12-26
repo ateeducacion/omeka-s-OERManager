@@ -125,4 +125,25 @@ final class GovernanceBatchUndoJobTest extends TestCase
 
         $this->assertSame('plan_unreadable', $this->store->read(1)['tallies']['code']);
     }
+
+    /** TASK-108: the event says which service reverts it. */
+    public function testACurricularBatchIsUndoneByTheRecataloguer(): void
+    {
+        $this->recatalog = $this->createMock(RecatalogService::class);
+        $this->recatalog->method('events')->willReturn([[
+            'when' => 't2',
+            'payload' => ['v' => 1, 'op' => CurationEvent::OP_RECATALOG, 'batch' => 'batch-7', 'terms' => []],
+        ]]);
+        $this->recatalog->expects($this->once())->method('undoBatch')
+            ->with(4, 'Curator', 'batch-1')->willReturn(['updated' => true]);
+        $this->lookup->method('find')->willReturn([
+            'class' => GovernanceBatchJob::class, 'ownerId' => 3, 'status' => 'completed',
+            'args' => ['ids' => [4]], 'started' => null,
+        ]);
+
+        $this->job(['batchJobId' => 7, 'contributor' => 'Curator'])->perform();
+
+        $this->assertSame([], $this->undoCalls);
+        $this->assertSame(1, $this->store->read(1)['tallies']['undone']);
+    }
 }

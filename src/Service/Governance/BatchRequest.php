@@ -23,6 +23,7 @@ final class BatchRequest
         GovernanceFields::PUBLISHER,
         GovernanceFields::RIGHTS_HOLDER,
         GovernanceFields::RESOURCE_TYPE,
+        ...CurricularBatch::TERMS,
     ];
 
     /**
@@ -70,6 +71,13 @@ final class BatchRequest
         foreach ($raw as $term => $values) {
             if ([] === $values) {
                 $errors[$term] = 'required';
+            }
+        }
+        if (CurricularBatch::isCurricular($raw)) {
+            $errors += CurricularBatch::errors($raw);
+            // One batch is one event per REA, and an event belongs to one service (ADR-0020 §4).
+            if ([] !== array_diff(array_keys($raw), CurricularBatch::TERMS)) {
+                $errors['_'] = 'mixed';
             }
         }
         // Merge normalise errors, but do not overwrite 'invalid' errors

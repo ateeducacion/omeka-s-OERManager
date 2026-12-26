@@ -19,6 +19,7 @@ final class GovernanceBatchControllerTest extends TestCase
     private GovernanceBatchController $controller;
     private $selection;
     private $governance;
+    private $recatalog;
     private $dispatcher;
     private BatchPlanStore $plans;
     private ProposalStore $states;
@@ -42,6 +43,7 @@ final class GovernanceBatchControllerTest extends TestCase
         $this->dir = sys_get_temp_dir() . '/oer_batch_ctl_' . bin2hex(random_bytes(6));
         $this->selection = $this->createMock(BatchSelection::class);
         $this->governance = $this->createMock(GovernanceService::class);
+        $this->recatalog = $this->createMock(\OERManager\Service\RecatalogService::class);
         $this->dispatcher = $this->createMock(Dispatcher::class);
         $this->plans = new BatchPlanStore($this->dir . '/plans');
         $this->states = new ProposalStore($this->dir . '/states');
@@ -74,7 +76,8 @@ final class GovernanceBatchControllerTest extends TestCase
             $this->states,
             $this->createMock(\Laminas\Log\LoggerInterface::class),
             $jobs,
-            $acl
+            $acl,
+            $this->recatalog
         );
         $this->params = new class {
             public array $post = ['csrf' => 'valid'];
@@ -135,7 +138,7 @@ final class GovernanceBatchControllerTest extends TestCase
         $this->params->post = ['csrf' => 'valid', 'mode' => 'fill', 'ids' => ['1', '2'],
             'governance' => ['dcterms:license' => 'https://x/by/4.0/']];
         $this->selection->method('resolveIds')->willReturn([1, 2]);
-        $this->selection->method('countWithValue')->willReturn(1);
+        $this->selection->method('countWithAny')->willReturn(1);
         return $this->data('preview');
     }
 
@@ -414,5 +417,35 @@ final class GovernanceBatchControllerTest extends TestCase
         $undoResult = $this->data('status');
         $this->assertSame('error', $undoResult['status']);
         $this->assertSame('job_died', $undoResult['code']);
+    }
+
+    /** TASK-108: a course without a subject leaves alone whatever depends on another course. */
+    public function testACurricularPreviewCountsWhatFillSkipsAndWhatReplaceLeavesAlone(): void
+    {
+        $this->params->post = ['csrf' => 'valid', 'mode' => 'replace', 'ids' => ['1', '2', '3'],
+            'governance' => ['lrmi:educationalLevel' => ['9']]];
+        $this->selection->method('resolveIds')->willReturn([1, 2, 3]);
+        $this->selection->method('countWithAny')->willReturnMap([
+            [[1, 2, 3], ['lrmi:educationalLevel', 'schema:about', 'lrmi:teaches', 'lrmi:assesses'], 2],
+            [[1, 2, 3], ['schema:about', 'lrmi:teaches', 'lrmi:assesses'], 1],
+        ]);
+
+        $this->assertSame(
+            ['lrmi:educationalLevel' => ['total' => 3, 'write' => 2, 'overwrite' => 1, 'locked' => 1]],
+            $this->data('preview')['summary']
+        );
+    }
+
+    public function testACurricularPreviewRefusesASubjectOfAnotherCourse(): void
+    {
+        $this->params->post = ['csrf' => 'valid', 'mode' => 'fill', 'ids' => ['1'],
+            'governance' => ['lrmi:educationalLevel' => ['9'], 'schema:about' => ['10']]];
+        $this->selection->method('resolveIds')->willReturn([1]);
+        $this->recatalog->method('batchErrors')->willReturn(['schema:about' => 'other-course']);
+
+        $this->assertSame(
+            ['error' => 'invalid', 'errors' => ['schema:about' => 'other-course']],
+            $this->data('preview')
+        );
     }
 }

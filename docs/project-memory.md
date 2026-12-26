@@ -295,3 +295,4 @@ Resueltos anteriores: PEND-001…PEND-004 (2026-06-12); **PEND-005** (mapeo RDF,
 - **TASK-104 done (2026-12-26): the wizard fits every resource (ADR-0045).** Lesson: the minimum to propose lives twice, in `MinimumRule` and in `wizardModel.js`; change both or the page promises what the server refuses.
 - **TASK-106 done (2026-12-26): two queues and the resource first (ADR-0046).** Lesson: one number for two kinds of work hides the one with somebody waiting.
 - **TASK-107 done (2026-12-26): the role brings its permissions (ADR-0047).** Lesson: a permission given automatically has to be taken back automatically too; the «viewer» left on the «Currículo» site of a former curator could edit the curriculum.
+- **TASK-108 done (2026-12-26): curricular batch (ADR-0048).** Lesson: fields that depend on each other are one field in a batch; «fill only what is empty», field by field, makes combinations that nobody chose.

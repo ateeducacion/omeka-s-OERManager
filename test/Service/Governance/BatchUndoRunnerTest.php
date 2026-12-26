@@ -196,4 +196,13 @@ final class BatchUndoRunnerTest extends TestCase
         $this->assertSame(3, $result['done']);
         $this->assertSame(3, $calls);
     }
+
+    /** TASK-108: a curricular batch is undone like the others. */
+    public function testARecataloguingWriteOfTheBatchIsUndone(): void
+    {
+        $event = ['when' => 't2', 'payload' => ['op' => CurationEvent::OP_RECATALOG, 'batch' => self::B]];
+
+        $this->assertSame(BatchUndoRunner::UNDO, BatchUndoRunner::classify([$event], self::B));
+        $this->assertSame(BatchUndoRunner::NOT_IN_BATCH, BatchUndoRunner::classify([$event], 'batch-8'));
+    }
 }

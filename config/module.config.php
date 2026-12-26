@@ -86,7 +86,8 @@ return [
                     $container->get(Service\Ai\ProposalStore::class),
                     $container->get('Omeka\Logger'),
                     $container->get(Service\Governance\BatchJobLookup::class),
-                    $container->get('Omeka\Acl')
+                    $container->get('Omeka\Acl'),
+                    $container->get(Service\RecatalogService::class)
                 );
             },
             // TASK-077: the guided wizard to add a REA.

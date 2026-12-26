@@ -97,12 +97,31 @@ class BatchSelection
     /** @param list<int> $ids */
     public function countWithValue(array $ids, string $term): int
     {
-        if ([] === $ids) {
+        return $this->countWithAny($ids, [$term]);
+    }
+
+    /**
+     * How many have a value of at least one of the terms.
+     *
+     * @param list<int> $ids
+     * @param list<string> $terms
+     */
+    public function countWithAny(array $ids, array $terms): int
+    {
+        if ([] === $ids || [] === $terms) {
             return 0;
         }
         return (int) $this->api->search('items', [
             'id' => $ids,
-            'property' => [['joiner' => 'and', 'property' => $term, 'type' => 'ex']],
+            'property' => array_map(
+                static fn (string $term, int $i): array => [
+                    'joiner' => $i ? 'or' : 'and',
+                    'property' => $term,
+                    'type' => 'ex',
+                ],
+                $terms,
+                array_keys($terms)
+            ),
             'page' => 1,
             'per_page' => 1,
         ])->getTotalResults();

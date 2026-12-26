@@ -166,4 +166,40 @@ final class GovernanceBatchJobTest extends TestCase
         array_map('unlink', glob($dir . '/*'));
         rmdir($dir);
     }
+
+    /** TASK-108. */
+    public function testACurricularBatchGoesThroughTheRecataloguer(): void
+    {
+        $dir = sys_get_temp_dir() . '/oer_batch_job_' . bin2hex(random_bytes(6));
+        $recatalog = $this->createMock(\OERManager\Service\RecatalogService::class);
+        $recatalog->expects($this->once())->method('applyBatch')
+            ->with(3, ['dcterms:relation' => ['8']], 'Ana', true, 'batch-1')
+            ->willReturn(['updated' => false, 'errors' => ['_' => 'x'], 'code' => 'discarded']);
+        $governance = $this->createMock(GovernanceService::class);
+        $governance->expects($this->never())->method('apply');
+        $services = $this->createMock(\Laminas\ServiceManager\ServiceLocatorInterface::class);
+        $services->method('get')->willReturnMap([
+            [GovernanceService::class, $governance],
+            [\OERManager\Service\RecatalogService::class, $recatalog],
+            [ProposalStore::class, new ProposalStore($dir)],
+            ['Omeka\Logger', $this->createMock(\Laminas\Log\LoggerInterface::class)],
+        ]);
+        $job = new class extends GovernanceBatchJob {
+            public array $args = [];
+
+            public function getArg($name, $default = null)
+            {
+                return $this->args[$name] ?? $default;
+            }
+        };
+        $job->args = ['ids' => [3], 'raw' => ['dcterms:relation' => ['8']], 'mode' => 'fill', 'contributor' => 'Ana'];
+        $job->job = new \Omeka\Entity\Job();
+        $job->serviceLocator = $services;
+
+        $job->perform();
+
+        $this->assertSame([['id' => 3, 'code' => 'discarded']], (new ProposalStore($dir))->read(1)['tallies']['failed']);
+        array_map('unlink', glob($dir . '/*'));
+        rmdir($dir);
+    }
 }

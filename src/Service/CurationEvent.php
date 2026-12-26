@@ -36,9 +36,10 @@ class CurationEvent
      *
      * @param array<string,array{before:int[],after:int[],why?:array<int,string>,labels?:array<int,string>}> $dimensions
      * @param string|null $undoOf `dcterms:modified` del evento que esto revierte
+     * @param string|null $batch identifier of the batch that produced the event, as in buildTyped()
      * @return array<string,mixed>|null
      */
-    public static function build(array $dimensions, ?string $undoOf = null): ?array
+    public static function build(array $dimensions, ?string $undoOf = null, ?string $batch = null): ?array
     {
         $terms = [];
         foreach ($dimensions as $term => $state) {
@@ -83,7 +84,7 @@ class CurationEvent
             'op' => null === $undoOf ? self::OP_RECATALOG : self::OP_UNDO,
             'undoOf' => $undoOf,
             'terms' => $terms,
-        ];
+        ] + (null === $batch ? [] : ['batch' => $batch]);
     }
 
     /**

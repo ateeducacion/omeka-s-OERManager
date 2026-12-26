@@ -1,4 +1,6 @@
 import { TERMS, buildPayload, validate } from './governanceModel.js';
+import { COURSE, SUBJECT, RELATION } from './alignmentTree.js';
+import { MAX_AXES } from './axisLimit.js';
 
 /**
  * Pure model of the batch licence and authorship form (TASK-028 slice 4).
@@ -6,14 +8,19 @@ import { TERMS, buildPayload, validate } from './governanceModel.js';
  * only lets the form warn early and decide what to show. No DOM.
  */
 
-export const BATCH_KEYS = ['licence', 'creator', 'publisher', 'rightsHolder', 'resourceType'];
+export const BATCH_KEYS = ['licence', 'creator', 'publisher', 'rightsHolder', 'resourceType', 'theme', 'course'];
+
+/** Written by the re-cataloguer (TASK-108, ADR-0048), so never in a batch with the others. */
+const CURRICULAR_KEYS = ['theme', 'course'];
 
 const KEY_TERM = {
     licence: TERMS.LICENCE,
     creator: TERMS.CREATOR,
     publisher: TERMS.PUBLISHER,
     rightsHolder: TERMS.RIGHTS_HOLDER,
-    resourceType: TERMS.RESOURCE_TYPE
+    resourceType: TERMS.RESOURCE_TYPE,
+    theme: RELATION,
+    course: COURSE
 };
 
 const TOGGLE_TEXT = {
@@ -21,7 +28,9 @@ const TOGGLE_TEXT = {
     creator: 'Asignar autoría',
     publisher: 'Asignar editor',
     rightsHolder: 'Asignar titular de derechos',
-    resourceType: 'Asignar tipo de recurso'
+    resourceType: 'Asignar tipo de recurso',
+    theme: 'Asignar temática',
+    course: 'Asignar curso y materia'
 };
 
 /**
@@ -38,35 +47,50 @@ export function fieldToggles(notices) {
     }));
 }
 
+/** `theme` is a list of ids; `course` is {course, subject}, with the subject optional. */
+function batchPayload(ticked) {
+    const payload = buildPayload(ticked);
+    if (ticked.theme) {
+        payload[RELATION] = ticked.theme.map(String);
+    }
+    if (ticked.course) {
+        payload[COURSE] = ticked.course.course ? [String(ticked.course.course)] : [];
+        if (ticked.course.subject) {
+            payload[SUBJECT] = [String(ticked.course.subject)];
+        }
+    }
+    return payload;
+}
+
 /** Mirrors BatchRequest: no-field, required, then GovernanceFields' own rules. */
 export function validateBatch(ticked) {
     const keys = BATCH_KEYS.filter((key) => Object.prototype.hasOwnProperty.call(ticked, key));
     if (!keys.length) {
         return { _: 'no-field' };
     }
-    const payload = buildPayload(ticked);
+    const curricular = keys.filter((key) => CURRICULAR_KEYS.includes(key));
+    if (curricular.length && curricular.length < keys.length) {
+        return { _: 'mixed' };
+    }
+    const payload = batchPayload(ticked);
     const errors = {};
     keys.forEach((key) => {
         if (!payload[KEY_TERM[key]].length) {
             errors[KEY_TERM[key]] = 'required';
         }
     });
+    if ((payload[RELATION] || []).length > MAX_AXES) {
+        errors[RELATION] = 'too-many-themes';
+    }
     return Object.assign(validate(ticked), errors);
 }
 
 export function previewPairs({ ticked, mode, csrf, selection }) {
-    const payload = buildPayload(ticked);
+    const payload = batchPayload(ticked);
     const pairs = [];
-    BATCH_KEYS.forEach((key) => {
-        const term = KEY_TERM[key];
-        if (!payload[term]) {
-            return;
-        }
-        if (TERMS.CREATOR === term) {
-            payload[term].forEach((value) => pairs.push([`governance[${term}][]`, value]));
-        } else {
-            payload[term].forEach((value) => pairs.push([`governance[${term}]`, value]));
-        }
+    [...BATCH_KEYS.map((key) => KEY_TERM[key]), SUBJECT].forEach((term) => {
+        const list = [TERMS.CREATOR, RELATION, COURSE, SUBJECT].includes(term) ? '[]' : '';
+        (payload[term] || []).forEach((value) => pairs.push([`governance[${term}]${list}`, value]));
     });
     pairs.push(['mode', mode], ['csrf', csrf]);
     if ('matching' === selection.scope) {
@@ -106,7 +130,8 @@ export function previewModel(response) {
         term,
         write: field.write,
         other: replace ? field.overwrite : field.skipped_has_value,
-        otherKind: replace ? 'overwrite' : 'skipped'
+        otherKind: replace ? 'overwrite' : 'skipped',
+        ...(field.locked ? { locked: field.locked } : {})
     }));
     const overwriteTotal = replace ? rows.reduce((sum, row) => sum + row.other, 0) : 0;
     return {
