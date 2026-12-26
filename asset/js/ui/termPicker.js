@@ -233,7 +233,7 @@ export function initTermPicker(config) {
         const $container = $result.closest('.chosen-container');
         if (axesFull($dim)) {
             $container.find('.chosen-results').empty().append($('<li>').addClass('no-results').attr('role', 'status')
-                .text(Omeka.jsTranslate('Un recurso lleva como máximo tres ejes temáticos. Quita uno para añadir otro.')));
+                .text(Omeka.jsTranslate('Un recurso lleva como máximo tres temáticas. Quita una para añadir otra.')));
             return;
         }
         addChip($dim, $result.data('id'), $result.attr('data-title'));

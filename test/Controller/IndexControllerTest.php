@@ -1340,6 +1340,32 @@ class IndexControllerTest extends TestCase
         $this->assertSame('admin/oer-manager/discard', $view->getVariable('discardUrl'));
     }
 
+    /** TASK-106: only who may publish is told, and a failed search does not break the drawer. */
+    public function testWhoMayPublishIsToldOfPossibleDuplicates(): void
+    {
+        $this->params->query = ['id' => 7];
+        $this->dependencies['itemPanelData']->method('forItem')->willReturn([]);
+        $this->dependencies['acl']->method('userIsAllowed')->willReturn(true);
+        $twin = [['id' => 9, 'title' => 'Fracciones', 'reason' => 'title']];
+        $calls = 0;
+        $this->dependencies['duplicateFinder']->method('find')->willReturnCallback(
+            function (string $title, string $name, ?int $except) use ($twin, &$calls): array {
+                $this->assertSame(7, $except);
+                if (++$calls > 1) {
+                    throw new \RuntimeException('database gone');
+                }
+                return $twin;
+            }
+        );
+
+        $this->workflowStatus = WorkflowStatus::DISCARDED;
+        $this->assertSame([], $this->controller->drawerDetailsAction()->getVariable('duplicates'));
+        $this->assertSame(0, $calls);
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $this->assertSame($twin, $this->controller->drawerDetailsAction()->getVariable('duplicates'));
+        $this->assertSame([], $this->controller->drawerDetailsAction()->getVariable('duplicates'));
+    }
+
     /**
      * TASK-067: each workflow button needs its own privilege, so a proposer
      * (who inherits view-all from site_editor) never sees a curator's button.
@@ -1693,7 +1719,7 @@ class IndexControllerTest extends TestCase
     }
 
     /**
-     * TASK-070 review: «Cola (N)» drops only when the REA was in the queue and
+     * TASK-070 review: The count of a queue drops only when the REA was in it and
      * is no longer in it; the action name alone does not say so.
      */
     public function testWorkflowJsonSaysWhetherTheReaLeftTheQueue(): void
@@ -1701,10 +1727,10 @@ class IndexControllerTest extends TestCase
         $this->request->ajax = true;
         $this->applyWrites = true;
         $cases = [
-            'private Propuesto rejected' => ['rejectProposal', WorkflowStatus::PROPOSED, false, true],
-            'public Propuesto rejected stays out of the flow' => ['rejectProposal', WorkflowStatus::PROPOSED, true, false],
-            'private Rechazado discarded was never queued' => ['discard', WorkflowStatus::REJECTED, false, false],
-            'public outside the flow discarded' => ['discard', '', true, true],
+            'private Propuesto rejected' => ['rejectProposal', WorkflowStatus::PROPOSED, false, 'proposed'],
+            'public Propuesto rejected moves to the other queue' => ['rejectProposal', WorkflowStatus::PROPOSED, true, 'proposed'],
+            'private Rechazado discarded was never queued' => ['discard', WorkflowStatus::REJECTED, false, null],
+            'public outside the flow discarded' => ['discard', '', true, 'out_of_flow'],
         ];
         foreach ($cases as $case => [$action, $status, $isPublic, $left]) {
             $this->workflowStatus = $status;
@@ -1726,16 +1752,16 @@ class IndexControllerTest extends TestCase
 
     /**
      * TASK-070 code review: «Reabrir» and «Despublicar» bring a REA back into
-     * the queue, so «Cola (N)» must be able to go up as well as down.
+     * the queue, so its count must be able to go up as well as down.
      */
     public function testWorkflowJsonSaysWhetherTheReaEnteredTheQueue(): void
     {
         $this->request->ajax = true;
         $this->applyWrites = true;
         $cases = [
-            'private Descartado reopened' => ['reopen', WorkflowStatus::DISCARDED, false, true, false],
-            'public Publicado unpublished' => ['unpublish', WorkflowStatus::PUBLISHED, true, true, false],
-            'private Propuesto rejected' => ['rejectProposal', WorkflowStatus::PROPOSED, false, false, true],
+            'private Descartado reopened' => ['reopen', WorkflowStatus::DISCARDED, false, 'proposed', null],
+            'public Publicado unpublished' => ['unpublish', WorkflowStatus::PUBLISHED, true, 'proposed', null],
+            'private Propuesto rejected' => ['rejectProposal', WorkflowStatus::PROPOSED, false, null, 'proposed'],
         ];
         foreach ($cases as $case => [$action, $status, $isPublic, $entered, $left]) {
             $this->workflowStatus = $status;

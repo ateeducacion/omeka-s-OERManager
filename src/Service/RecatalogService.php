@@ -152,7 +152,7 @@ class RecatalogService
             $limited = 'dcterms:relation' === $term && null === $undoOf && !$migration;
             if ($limited && $addedIds && count($ids) > self::MAX_AXES) {
                 throw new \RuntimeException(sprintf(
-                    'Un recurso lleva como máximo %d ejes temáticos. Quita alguno antes de añadir otro.',
+                    'Un recurso lleva como máximo %d temáticas. Quita alguna antes de añadir otra.',
                     self::MAX_AXES
                 ));
             }

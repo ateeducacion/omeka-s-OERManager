@@ -152,7 +152,7 @@ final class WorkflowStatus
         return $isPublic && self::PUBLISHED !== $status;
     }
 
-    /** Lo que cuenta «Cola (N)»: propuestos y públicos fuera del flujo, sin descartados. */
+    /** Lo que cuentan las dos colas del menú: propuestos y públicos fuera del flujo, sin descartados. */
     public static function inQueue(?string $status, bool $isPublic): bool
     {
         return self::PROPOSED === $status

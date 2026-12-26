@@ -27,7 +27,7 @@ export const TERM_LABELS = Object.freeze({
     [SUBJECT]: 'Materia',
     [TEACHES]: 'Saberes básicos',
     [ASSESSES]: 'Criterios de evaluación',
-    [RELATION]: 'Eje temático'
+    [RELATION]: 'Temática'
 });
 
 const ID = /^[1-9][0-9]*$/;

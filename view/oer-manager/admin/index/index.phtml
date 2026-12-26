@@ -90,7 +90,7 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
     // Los filtros avanzados viajan ocultos: sin esto, filtrar por título desde la
     // barra rápida borraría en silencio lo que el curador acotó en la otra
     // pantalla. Se quitan desde su chip. TASK-070: the sort travels too, or
-    // refining «Cola (N)» would lose its oldest-first order.
+    // refining a queue of the menu would lose its oldest-first order.
     $carried = ['stage', 'subject', 'project', 'axis', 'resource_type', 'licence', 'item_set_id', 'age', 'seal', 'visibility', 'sort_by', 'sort_order'];
     foreach ($carried as $advanced):
         // A single-valued filter sent as an array (`age[]=7`) is ignored by
@@ -135,7 +135,7 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
     <?php if (!empty($canBatchGovernance)): ?>
     <a href="#" class="button oer-batch-governance-open sidebar-content"
        data-sidebar-selector="#oer-batch-sidebar"
-       data-sidebar-content-url="<?php echo $escape($this->url('admin/oer-manager-batch', ['action' => 'form'])); ?>"><?php echo $translate('Licencia y autoría…'); /* @translate */ ?></a>
+       data-sidebar-content-url="<?php echo $escape($this->url('admin/oer-manager-batch', ['action' => 'form'])); ?>"><?php echo $translate('Licencia, autoría y tipo…'); /* @translate */ ?></a>
     <?php endif; ?>
     <?php if (!empty($canBatchAi)): ?>
     <a href="#" class="button oer-ai-batch-open sidebar-content"

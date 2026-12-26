@@ -82,8 +82,8 @@ class Module extends AbstractModule implements InitProviderInterface
     }
 
     /**
-     * Puts the queue size in the curator's navigation entry «Cola (N)»
-     * (ADR-0023 §3): admin pages only, not AJAX, and only for users who hold
+     * Puts the size of each queue in the curator's two navigation entries
+     * (ADR-0023 §3, TASK-106): admin pages only, not AJAX, and only for users who hold
      * the master view, so nobody else pays the two COUNT queries.
      */
     public function labelQueue(MvcEvent $event): void
@@ -100,15 +100,20 @@ class Module extends AbstractModule implements InitProviderInterface
         if (!$services->get('Omeka\Acl')->userIsAllowed(Controller\Admin\IndexController::class, 'index')) {
             return;
         }
-        $page = $services->get('Laminas\Navigation\AdminModule')->findOneBy('id', 'oer-queue');
-        if (!$page) {
+        $navigation = $services->get('Laminas\Navigation\AdminModule');
+        if (!$navigation->findOneBy('id', 'oer-queue')) {
             return;
         }
-        $count = $services->get(Service\Workflow\QueueCounter::class)->count();
-        $page->setLabel(sprintf(
-            $services->get('MvcTranslator')->translate('Cola (%d)'), // @translate
-            $count
-        ));
+        $labels = [
+            'proposed' => ['oer-queue', 'Propuestas pendientes (%d)'], // @translate
+            'out_of_flow' => ['oer-out-of-flow', 'Públicos sin publicar (%d)'], // @translate
+        ];
+        $counts = $services->get(Service\Workflow\QueueCounter::class)->counts();
+        foreach ($labels as $queue => [$id, $label]) {
+            $navigation->findOneBy('id', $id)?->setLabel(
+                sprintf($services->get('MvcTranslator')->translate($label), $counts[$queue])
+            );
+        }
     }
 
     public function install(ServiceLocatorInterface $serviceLocator)

@@ -312,7 +312,7 @@ final class ModuleConfigTest extends TestCase
         $this->assertArrayHasKey('version', $ini['info']);
     }
 
-    /** TASK-070: «Cola (N)» opens the master view filtered by the queue, oldest first. */
+    /** TASK-070: TASK-106: «Propuestas pendientes» opens the master view with the proposals, oldest first. */
     public function testQueueEntryOpensTheQueueOldestFirst(): void
     {
         $pages = $this->config['navigation']['AdminModule'][0]['pages'];
@@ -322,7 +322,7 @@ final class ModuleConfigTest extends TestCase
         ));
 
         $this->assertSame(
-            ['status' => 'queue', 'sort_by' => 'created', 'sort_order' => 'asc'],
+            ['status' => 'proposed', 'sort_by' => 'created', 'sort_order' => 'asc'],
             $queue[0]['query']
         );
     }

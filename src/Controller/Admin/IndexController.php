@@ -40,6 +40,7 @@ use OERManager\Service\ReaSite;
 use OERManager\Service\RecatalogService;
 use OERManager\Service\ResourceTypeVocab;
 use OERManager\Service\Wizard\ResourceTypeExtensions;
+use OERManager\Service\Wizard\DuplicateFinder;
 use OERManager\Service\Workflow\Actor;
 use OERManager\Service\Workflow\ReasonVocabularies;
 use OERManager\Service\Workflow\ReaState;
@@ -145,7 +146,9 @@ class IndexController extends AbstractActionController
         // TASK-069 (c): warnings about the «Currículo» site on the configuration page.
         private readonly ?CurriculumSite $curriculumSite = null,
         // TASK-092: the names the drop-downs of the configuration page offer.
-        private readonly ?ConfigChoices $configChoices = null
+        private readonly ?ConfigChoices $configChoices = null,
+        // TASK-106: the wizard's duplicate warning, also for whoever publishes.
+        private readonly ?DuplicateFinder $duplicateFinder = null
     ) {
         $this->masterViewQuery = $masterViewQuery;
         $this->curriculumSearch = $curriculumSearch;
@@ -1127,6 +1130,7 @@ class IndexController extends AbstractActionController
             'rail' => $result->getStatus(),
             'workflowStatus' => $status,
             'lastReturn' => $this->lastReturn($item, $status),
+            'duplicates' => $buttons['canPublish'] ? $this->duplicates($item) : [],
             'canReject' => $buttons['canReject'],
             'canPublish' => $buttons['canPublish'],
             'canDiscard' => $buttons['canDiscard'],
@@ -1148,6 +1152,29 @@ class IndexController extends AbstractActionController
             'governanceApplyUrl' => $this->url()->fromRoute('admin/oer-manager', ['action' => 'governance-apply']),
             'recatalog' => $this->recatalogPanel($item, $panel['current'] ?? []),
         ]);
+    }
+
+    /**
+     * REA like this one, by title or by file name. A warning, never a block: a
+     * failed search is logged and leaves the panel as it was.
+     *
+     * @return list<array{id:int,title:string,reason:string}>
+     */
+    private function duplicates(ItemRepresentation $item): array
+    {
+        if (null === $this->duplicateFinder) {
+            return [];
+        }
+        try {
+            return $this->duplicateFinder->find(
+                (string) $item->displayTitle(''),
+                (string) $item->primaryMedia()?->source(),
+                (int) $item->id()
+            );
+        } catch (\Exception $e) {
+            $this->logger->err('OERManager duplicates of ' . (int) $item->id() . ': ' . $e->getMessage());
+            return [];
+        }
     }
 
     /**
@@ -1984,7 +2011,7 @@ class IndexController extends AbstractActionController
     {
         $messages = self::WORKFLOW_MESSAGES[$name];
         // Read before the write: the representation follows its entity.
-        $wasQueued = $this->inQueue($item);
+        $before = $this->queueOf($item);
         try {
             $result = $write();
         } catch (PermissionDeniedException $e) {
@@ -2005,14 +2032,17 @@ class IndexController extends AbstractActionController
         $refusal = $messages[$result['error'] ?? ''] ?? $messages['invalid'];
         if ($ajax) {
             if ($ok) {
-                // TASK-070: «Cola (N)» follows what really happened. It drops
+                // TASK-070: the counts follow what really happened. It drops
                 // only when the REA left the queue (a public REA rejected stays
                 // in it, a private draft discarded was never in it) and rises
                 // when «Reabrir» or «Despublicar» brings it back.
                 $after = $this->workflowItem($id);
-                $isQueued = null !== $after && $this->inQueue($after);
-                $result['leftQueue'] = $wasQueued && null !== $after && !$isQueued;
-                $result['enteredQueue'] = !$wasQueued && $isQueued;
+                if (null !== $after) {
+                    // TASK-106: which of the two queues it left and which it entered.
+                    $queue = $this->queueOf($after);
+                    $result['leftQueue'] = $before === $queue ? null : $before;
+                    $result['enteredQueue'] = $before === $queue ? null : $queue;
+                }
             }
             return new JsonModel($result + ['message' => $ok ? $messages['ok'] : $refusal]);
         }
@@ -2028,10 +2058,16 @@ class IndexController extends AbstractActionController
         return $this->redirectToItem($id);
     }
 
-    /** The same rule as «Cola (N)» (`QueueCounter`, `IdConstraints::queueBranches()`). */
-    private function inQueue(ItemRepresentation $item): bool
+    /**
+     * The queue the REA waits in, by the same rule as the navigation counts
+     * (`QueueCounter`, `IdConstraints::queueBranches()`), or null.
+     */
+    private function queueOf(ItemRepresentation $item): ?string
     {
-        return WorkflowStatus::inQueue($this->workflowService->statusOf($item), (bool) $item->isPublic());
+        $status = $this->workflowService->statusOf($item);
+        return WorkflowStatus::inQueue($status, (bool) $item->isPublic())
+            ? (WorkflowStatus::PROPOSED === $status ? 'proposed' : 'out_of_flow')
+            : null;
     }
 
     /** TASK-102: the panel shows the message, which names the fields. */

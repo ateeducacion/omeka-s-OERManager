@@ -175,7 +175,8 @@ function buildFields(root, governance) {
         licence: () => buildVocabField(TERMS.LICENCE, 'Licencia', governance, 'licence'),
         creator: () => buildAuthorsField(governance),
         publisher: () => buildVocabField(TERMS.PUBLISHER, 'Editor', governance, 'publisher'),
-        rightsHolder: () => buildTextField(TERMS.RIGHTS_HOLDER, 'Titular de derechos', String(governance.defaultRightsHolder || ''))
+        rightsHolder: () => buildTextField(TERMS.RIGHTS_HOLDER, 'Titular de derechos', String(governance.defaultRightsHolder || '')),
+        resourceType: () => buildVocabField(TERMS.RESOURCE_TYPE, 'Tipo de recurso', governance, 'resourceType')
     };
     fieldToggles(governance.notices).forEach(({ key, text, notice }) => {
         const toggle = document.createElement('label');
@@ -209,6 +210,9 @@ function collectTicked(root) {
         const field = root.querySelector(`.oer-governance-field[data-key="${box.dataset.key}"]`);
         if ('creator' === box.dataset.key) {
             ticked.creator = Array.from(field.querySelectorAll('.oer-governance-author-input')).map((input) => input.value);
+        } else if ('resourceType' === box.dataset.key) {
+            // A REA may have several types, so the model reads a list.
+            ticked.resourceType = [field.querySelector('.oer-governance-input').value];
         } else {
             ticked[box.dataset.key] = field.querySelector('.oer-governance-input').value;
         }

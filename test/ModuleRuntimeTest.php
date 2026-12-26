@@ -787,7 +787,7 @@ class ModuleRuntimeTest extends TestCase
             public ?string $label = null;
             public function setLabel($label)
             {
-                $this->label = $label;
+                $this->label = null === $this->label ? $label : $this->label . ' | ' . $label;
             }
         };
         $nav = new class ($page) {
@@ -802,7 +802,7 @@ class ModuleRuntimeTest extends TestCase
             }
         };
         $counter = $this->createMock(\OERManager\Service\Workflow\QueueCounter::class);
-        $counter->method('count')->willReturn(7);
+        $counter->method('counts')->willReturn(['proposed' => 7, 'out_of_flow' => 4]);
         $translator = new class {
             public function translate($text)
             {
@@ -840,7 +840,7 @@ class ModuleRuntimeTest extends TestCase
                 };
             }
         };
-        foreach ([[true, false, 'rea_curador', 'Cola (7)'], [false, false, 'rea_curador', null],
+        foreach ([[true, false, 'rea_curador', 'Propuestas pendientes (7) | Públicos sin publicar (4)'], [false, false, 'rea_curador', null],
             [true, true, 'rea_curador', null], [true, false, 'rea_proponente', null]] as [$admin, $ajax, $role, $label]) {
             $page->label = null;
             $acl = \Omeka\Permissions\Acl::core();
