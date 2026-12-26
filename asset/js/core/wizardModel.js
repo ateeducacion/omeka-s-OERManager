@@ -455,6 +455,18 @@ export function withFirstValue(list, value) {
   return String(value).trim() === '' ? rest : [value, ...rest];
 }
 
+/** One box of a list of several values, ticked or not; the other values stay. */
+export function toggledValue(list, value, on) {
+  const rest = (list || []).filter((item) => item !== value);
+  return on ? [...rest, value] : rest;
+}
+
+/** Whole minutes from what was typed: '' without a positive number, at most what the server accepts. */
+export function wholeMinutes(text) {
+  const minutes = Math.round(Number(text));
+  return minutes > 0 ? String(Math.min(minutes, 12000)) : '';
+}
+
 /**
  * Resource type options grouped by category (owner's review of PR #100): every
  * option of the «Tipos de recursos» vocabulary reads «Categoría: tipo». The card

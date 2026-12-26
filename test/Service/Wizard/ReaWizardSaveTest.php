@@ -9,6 +9,7 @@ use OERManager\Service\GovernanceService;
 use OERManager\Service\ReaSite;
 use OERManager\Service\ReaTemplateFields;
 use OERManager\Service\RecatalogService;
+use OERManager\Service\Wizard\DescriptiveFields;
 use OERManager\Service\Wizard\ReaWizardSave;
 use OERManager\Service\Wizard\WizardUploadStore;
 use OERManager\Service\Workflow\WorkflowService;
@@ -28,7 +29,8 @@ final class ReaWizardSaveTest extends TestCase
     private const PROPS = ['dcterms:title' => 1, 'dcterms:description' => 4, 'lrmi:learningResourceType' => 50,
         'dcterms:license' => 49, 'dcterms:creator' => 2, 'curation:status' => 90, 'curation:note' => 91,
         'dcterms:provenance' => 51, 'schema:url' => 60, 'dcterms:references' => 61,
-        'schema:isPartOf' => 70];
+        'schema:isPartOf' => 70, 'dcterms:language' => 80, 'lrmi:timeRequired' => 81,
+        'schema:accessibilityFeature' => 82, 'schema:digitalSourceType' => 83];
 
     private $api;
     private $writer;
@@ -534,6 +536,32 @@ final class ReaWizardSaveTest extends TestCase
             ['ok' => false, 'id' => 100, 'step' => 'propose', 'error' => 'unexpected', 'exception' => 'LogicException',
                 'created' => [['key' => 'r1', 'id' => 100]]],
             $this->save()->save($this->state(['propose' => true]), self::schema(), null, 7, 'Ana P')
+        );
+    }
+
+    /** TASK-109: a value the field does not offer is not written, unless the REA already had it. */
+    public function testDescriptiveFieldsStoreOnlyWhatTheyOffer(): void
+    {
+        $schema = DescriptiveFields::addTo(
+            ['data' => self::schema()['data'], 'anchoring' => []],
+            static fn (string $term): bool => isset(self::PROPS[$term])
+        );
+        $ai = 'https://schema.org/TrainedAlgorithmicMediaDigitalSource';
+        $this->save()->save($this->state(['values' => [
+            'dcterms:title' => ['X'],
+            'dcterms:language' => ['es'],
+            'lrmi:timeRequired' => ['un rato'],
+            'schema:accessibilityFeature' => ['transcript', 'x', 'transcript', 'signLanguage'],
+            'schema:digitalSourceType' => [$ai],
+        ]]), $schema, null, 7, 'Ana');
+
+        $data = $this->creates[0][1];
+        $this->assertSame('es', $data['dcterms:language'][0]['@value']);
+        $this->assertArrayNotHasKey('lrmi:timeRequired', $data);
+        $this->assertSame(['transcript', 'signLanguage'], array_column($data['schema:accessibilityFeature'], '@value'));
+        $this->assertSame(
+            ['type' => 'uri', 'property_id' => 83, '@id' => $ai, 'o:label' => 'Todo o casi todo se ha generado con IA'],
+            $data['schema:digitalSourceType'][0]
         );
     }
 }

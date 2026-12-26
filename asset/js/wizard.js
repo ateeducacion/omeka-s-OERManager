@@ -9,7 +9,7 @@
  */
 import {
   emptyState, fromItem, missing, missingItems, firstIncomplete, summary, savePayload,
-  storageKey, recoverable, subjectGroups, treeGroups, licenceFor, formatBytes, withFirstValue,
+  storageKey, recoverable, subjectGroups, treeGroups, licenceFor, formatBytes, withFirstValue, toggledValue, wholeMinutes,
   typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty, contentKey,
   allowsNoCourse, neededToPropose, subReady, reachableSub, nextSub, previousSub,
@@ -496,6 +496,9 @@ function dataField(field) {
   if (field.control === 'cards') {
     return typePicker(field, id, help);
   }
+  if (field.control === 'checks') {
+    return checksField(field, id, help);
+  }
   let control;
   if (field.control === 'textarea') {
     control = h('textarea', { id, class: 'oer-wz-input', rows: '4', 'aria-describedby': helpId,
@@ -505,7 +508,14 @@ function dataField(field) {
     const placeholder = field.control === 'licence' ? t('Elige una licencia…') : t('Elige una opción…');
     control = h('select', { id, class: 'oer-wz-input', 'aria-describedby': helpId, onchange: (e) => setValue(field.term, e.target.value) },
       h('option', { value: '' }, placeholder),
-      field.options.map((o) => h('option', { value: optionValue(o), selected: optionValue(o) === current }, optionLabel(o))));
+      field.options.map((o) => h('option', { value: optionValue(o), selected: optionValue(o) === current }, optionLabel(o))),
+      // A value from outside the list (an import, an older list) is shown, never hidden.
+      field.control === 'select' && current && !field.options.some((o) => optionValue(o) === current)
+        ? h('option', { value: current, selected: true }, current) : null);
+  } else if (field.control === 'minutes' && (!current || /^\d+$/.test(current))) {
+    control = h('input', { id, class: 'oer-wz-input', type: 'number', min: '1', max: '12000', step: '1', inputmode: 'numeric',
+      'aria-describedby': helpId, oninput: (e) => setValue(field.term, wholeMinutes(e.target.value)) });
+    control.value = current;
   } else {
     control = h('input', { id, class: 'oer-wz-input', type: field.control === 'url' ? 'url' : 'text', 'aria-describedby': helpId,
       oninput: (e) => setValue(field.term, e.target.value) });
@@ -522,6 +532,19 @@ function dataField(field) {
       control.focus();
     } }, t('Es quien figura en la autoría')) : null;
   return h('div', { class: 'oer-wz-field' }, fieldHead(field, id), help, control, same);
+}
+
+/** Several values of a closed list. Those from outside it stay in the state, unseen here and listed in the review. */
+function checksField(field, id, help) {
+  return h('fieldset', { class: 'oer-wz-field oer-wz-checks' }, h('legend', { class: 'oer-wz-label' }, ...labelParts(field)), help,
+    field.options.map((o, i) => {
+      const box = h('input', { type: 'checkbox', id: id + '-' + i, value: o.value, onchange: (e) => {
+        state.values[field.term] = toggledValue(state.values[field.term], o.value, e.target.checked);
+        changed();
+      } });
+      box.checked = (state.values[field.term] || []).includes(o.value);
+      return h('label', { for: id + '-' + i, class: 'oer-wz-check' }, box, ' ', o.label);
+    }));
 }
 
 /** The field's name, a red asterisk when required (the admin's convention) and «obligatorio» in words. */
@@ -623,7 +646,10 @@ function typePicker(field, id, help) {
 }
 
 function stepData() {
-  return [heading(t('Datos del recurso'), t('Cuéntanos qué es. Lo marcado como obligatorio hace falta para proponerlo.')), ...fields.map(dataField)];
+  return [heading(t('Datos del recurso'), t('Cuéntanos qué es. Lo marcado como obligatorio hace falta para proponerlo.')),
+    ...fields.filter((field) => !field.descriptive).map(dataField),
+    fields.some((field) => field.descriptive) ? h('h3', { class: 'oer-wz-more' }, t('Más datos, si los conoces')) : null,
+    ...fields.filter((field) => field.descriptive).map(dataField)].filter(Boolean);
 }
 
 // ---- Step ③: anchoring -----------------------------------------------------

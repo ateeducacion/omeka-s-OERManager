@@ -28,6 +28,8 @@ The contents of the last release candidate, once accepted by real users on a cop
   «Mis recursos educativos» after signing in, and no longer gets an error page. (TASK-107)
 - Themes, and the course with its subject, can be assigned in batch, with preview and undo. A resource that
   already has knowledge or criteria keeps its course. (TASK-108)
+- The wizard asks, without requiring it, for the language, the duration in minutes, the accessibility features and
+  the use of artificial intelligence. (TASK-109)
 
 ## [1.0.0-rc.1] - 2026-12-24
 
