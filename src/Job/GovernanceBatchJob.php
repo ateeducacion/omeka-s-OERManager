@@ -7,12 +7,15 @@ namespace OERManager\Job;
 use OERManager\Service\Ai\ProposalStore;
 use OERManager\Service\Governance\BatchProgressReporter;
 use OERManager\Service\Governance\BatchRequest;
+use OERManager\Service\Governance\CurricularBatch;
 use OERManager\Service\Governance\GovernanceBatchRunner;
 use OERManager\Service\GovernanceService;
+use OERManager\Service\RecatalogService;
 use Omeka\Job\AbstractJob;
 
 /**
- * Batch assignment of licence and authorship (TASK-028 slice 4). Thin glue:
+ * Batch assignment of licence and authorship (TASK-028 slice 4), or of themes,
+ * course and subject (TASK-108, through RecatalogService). Thin glue:
  * the loop lives in GovernanceBatchRunner, the per-item write in
  * GovernanceService::apply(). Runs as its owner, so the native edit ACL
  * decides item by item. Does not clear the EntityManager: clearing detaches
@@ -43,15 +46,18 @@ class GovernanceBatchJob extends AbstractJob
         try {
             $tallies = (new GovernanceBatchRunner())->run(
                 $ids,
-                static fn (int $id): array => $governance->apply(
-                    $id,
-                    $raw,
-                    $contributor,
-                    null,
-                    $onlyEmpty,
-                    $batch,
-                    false
-                ),
+                CurricularBatch::isCurricular($raw)
+                    ? static fn (int $id): array => $services->get(RecatalogService::class)
+                        ->applyBatch($id, $raw, $contributor, $onlyEmpty, $batch)
+                    : static fn (int $id): array => $governance->apply(
+                        $id,
+                        $raw,
+                        $contributor,
+                        null,
+                        $onlyEmpty,
+                        $batch,
+                        false
+                    ),
                 $progress,
                 null,
                 static function (string $message) use ($logger): void {

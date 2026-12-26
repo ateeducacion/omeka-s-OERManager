@@ -26,6 +26,8 @@ The contents of the last release candidate, once accepted by real users on a cop
   The resource type can be assigned in batch. (TASK-106)
 - Giving somebody a REA role also gives them permission on the REA and «Currículo» sites. A proposer lands on
   «Mis recursos educativos» after signing in, and no longer gets an error page. (TASK-107)
+- Themes, and the course with its subject, can be assigned in batch, with preview and undo. A resource that
+  already has knowledge or criteria keeps its course. (TASK-108)
 
 ## [1.0.0-rc.1] - 2026-12-24
 

@@ -15,6 +15,7 @@ import {
 import { TERMS } from '../core/governanceModel.js';
 import { TERM_LABELS } from '../core/drawerModel.js';
 import { buildVocabField, buildTextField, buildAuthorsField, addAuthorRow } from './governanceFields.js';
+import { buildThemeField, buildCourseField, curricularValue } from './curricularBatchFields.js';
 import { selectedIds, refreshSelectionUi } from './visibility.js';
 
 /**
@@ -32,11 +33,16 @@ const FIELD_ERROR_TEXT = {
     required: 'Escribe o elige un valor.',
     'not-http-uri': 'Debe ser una URL http o https.',
     'too-many': 'Solo se admite un valor.',
-    invalid: 'Valor no válido.'
+    invalid: 'Valor no válido.',
+    'too-many-themes': 'Elige tres temáticas como máximo.',
+    'too-many-anchors': 'Hay demasiados cursos o materias en un mismo lote.',
+    'course-required': 'Elige el curso de la materia.',
+    'other-course': 'La materia no es del curso elegido.'
 };
 
 const PREVIEW_ERROR_TEXT = {
     'no-field': 'Marca al menos un campo.',
+    mixed: 'La temática, el curso y la materia van en un lote aparte. Desmarca los demás campos.',
     mode: 'Modo no válido.',
     empty: 'La selección no contiene recursos educativos.',
     too_many: 'La selección supera el máximo permitido por lote; acota el filtro.',
@@ -67,6 +73,7 @@ const FAILURE_TEXT = {
     not_found: 'ya no existe',
     invalid: 'valor no válido',
     missing_required: 'falta un campo obligatorio',
+    discarded: 'está descartado',
     unexpected: 'error inesperado'
 };
 
@@ -79,6 +86,7 @@ const REVIEW_TEXT = {
     not_found: 'ya no existe',
     invalid: 'valor no válido',
     missing_required: 'falta un campo obligatorio',
+    discarded: 'está descartado',
     unexpected: 'error inesperado'
 };
 
@@ -165,7 +173,7 @@ function targetText() {
         : t('Se aplicará a %1$s recursos educativos seleccionados.').replace('%1$s', selectedIds().length);
 }
 
-function buildFields(root, governance) {
+function buildFields(root, governance, searchTermsUrl) {
     const container = root.querySelector('.oer-batch-fields');
     const intro = document.createElement('p');
     intro.className = 'oer-batch-intro';
@@ -176,7 +184,9 @@ function buildFields(root, governance) {
         creator: () => buildAuthorsField(governance),
         publisher: () => buildVocabField(TERMS.PUBLISHER, 'Editor', governance, 'publisher'),
         rightsHolder: () => buildTextField(TERMS.RIGHTS_HOLDER, 'Titular de derechos', String(governance.defaultRightsHolder || '')),
-        resourceType: () => buildVocabField(TERMS.RESOURCE_TYPE, 'Tipo de recurso', governance, 'resourceType')
+        resourceType: () => buildVocabField(TERMS.RESOURCE_TYPE, 'Tipo de recurso', governance, 'resourceType'),
+        theme: () => buildThemeField(searchTermsUrl),
+        course: () => buildCourseField(searchTermsUrl)
     };
     fieldToggles(governance.notices).forEach(({ key, text, notice }) => {
         const toggle = document.createElement('label');
@@ -194,11 +204,14 @@ function buildFields(root, governance) {
             p.textContent = t(notice);
             container.appendChild(p);
         }
-        const field = builders[key]().el;
+        const { el: field, load } = builders[key]();
         field.hidden = true;
         field.dataset.key = key;
         box.addEventListener('change', () => {
             field.hidden = !box.checked;
+            if (box.checked && load) {
+                load();
+            }
         });
         container.appendChild(field);
     });
@@ -213,6 +226,8 @@ function collectTicked(root) {
         } else if ('resourceType' === box.dataset.key) {
             // A REA may have several types, so the model reads a list.
             ticked.resourceType = [field.querySelector('.oer-governance-input').value];
+        } else if (['theme', 'course'].includes(box.dataset.key)) {
+            ticked[box.dataset.key] = curricularValue(field);
         } else {
             ticked[box.dataset.key] = field.querySelector('.oer-governance-input').value;
         }
@@ -254,6 +269,13 @@ function renderPreview(root, response, onApply) {
         }
         tr.append(label, write, other);
         table.appendChild(tr);
+        if (row.locked) {
+            const note = document.createElement('td');
+            note.colSpan = 3;
+            note.textContent = t('No se cambian %1$s: ya tienen una materia, saberes o criterios que dependen de su curso.')
+                .replace('%1$s', row.locked);
+            table.appendChild(document.createElement('tr')).appendChild(note);
+        }
     });
     box.appendChild(table);
 
@@ -591,7 +613,7 @@ function poll(root, job, urls, csrf, retries = 0) {
     });
 }
 
-function mountForm(root) {
+function mountForm(root, searchTermsUrl) {
     let governance;
     try {
         governance = JSON.parse(root.dataset.governance);
@@ -639,7 +661,7 @@ function mountForm(root) {
         invalidatePreview();
     };
     targetEl.textContent = targetText();
-    buildFields(root, governance);
+    buildFields(root, governance, searchTermsUrl);
     mountRecent(root, urls, csrf);
     ['input', 'change'].forEach((type) => {
         root.querySelector('.oer-batch-fields').addEventListener(type, invalidatePreview);
@@ -732,7 +754,7 @@ export function initGovernanceBatch(config) {
         $(sidebar).on('o:sidebar-content-loaded', () => {
             const root = sidebar.querySelector('.oer-batch-governance');
             if (root) {
-                mountForm(root);
+                mountForm(root, config.searchTermsUrl);
             }
         });
     }

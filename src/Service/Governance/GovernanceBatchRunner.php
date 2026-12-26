@@ -95,7 +95,7 @@ final class GovernanceBatchRunner
         }
 
         if (!empty($result['errors'])) {
-            $tallies['failed'][] = ['id' => $id, 'code' => 'invalid'];
+            $tallies['failed'][] = ['id' => $id, 'code' => $result['code'] ?? 'invalid'];
         } elseif (true === ($result['updated'] ?? false)) {
             $tallies['written']++;
         } elseif ([] !== ($result['skipped'] ?? [])) {

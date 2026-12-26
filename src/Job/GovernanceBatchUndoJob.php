@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Job;
 
 use OERManager\Service\Ai\ProposalStore;
+use OERManager\Service\CurationEvent;
 use OERManager\Service\Governance\BatchJobLookup;
 use OERManager\Service\Governance\BatchProgressReporter;
 use OERManager\Service\Governance\BatchUndoRunner;
@@ -15,7 +16,7 @@ use Omeka\Job\AbstractJob;
 /**
  * Undo of a whole governance batch (TASK-028 slice 5a). Thin glue: the loop and
  * the per-REA rule live in BatchUndoRunner; the write is
- * GovernanceService::undoEvent(), tagged `batch-<this job id>`. The ids are
+ * GovernanceService::undoEvent() or RecatalogService::undoBatch(), tagged `batch-<this job id>`. The ids are
  * read from the original GovernanceBatchJob's args, never from the request.
  * Runs as its owner, so the native edit ACL decides REA by REA. Does not clear
  * the EntityManager, for the reason GovernanceBatchJob gives.
@@ -87,13 +88,10 @@ class GovernanceBatchUndoJob extends AbstractJob
                 $ids,
                 'batch-' . $batchJobId,
                 static fn (int $id): array => $recatalog->events($id),
-                static fn (int $id, array $event): array => $governance->undoEvent(
-                    $id,
-                    $event,
-                    $contributor,
-                    false,
-                    $tag
-                ),
+                // The event is the REA's last one (BatchUndoRunner), which is the one undo() reverts.
+                static fn (int $id, array $event): array => CurationEvent::OP_RECATALOG === $event['payload']['op']
+                    ? $recatalog->undoBatch($id, $contributor, $tag)
+                    : $governance->undoEvent($id, $event, $contributor, false, $tag),
                 $progress,
                 static function (string $message) use ($logger): void {
                     $logger->err($message);

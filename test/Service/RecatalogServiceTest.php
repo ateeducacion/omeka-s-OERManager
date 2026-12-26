@@ -431,4 +431,60 @@ final class RecatalogServiceTest extends TestCase
         $this->assertSame($payload, $events[0]['payload']);
         $this->assertSame([], $this->service->events(2));
     }
+
+    private function link(int $id)
+    {
+        return $this->value('', $this->items[$id], 'resource:item');
+    }
+
+    /** TASK-108: the batch writes with its tag, and its undo restores what there was. */
+    public function testABatchWritesItsPartTaggedAndItsUndoRestoresIt(): void
+    {
+        $this->items[5] = $this->curItem(5, CurModel::CURSO, '1º ESO', [], [46259]);
+        $result = $this->service->applyBatch(1, ['lrmi:educationalLevel' => ['5']], 'Ana', true, 'batch-7');
+        $this->assertTrue($result['updated']);
+        $annotation = $this->writes[0]['dcterms:provenance'][0]['@annotation'];
+        $payload = CurationEvent::decode($annotation['dcterms:replaces'][0]['@value']);
+        $this->assertSame('batch-7', $payload['batch']);
+
+        $this->items[1] = $this->item(1, '', [
+            'lrmi:educationalLevel' => [$this->link(5)],
+            'dcterms:provenance' => [$this->event($payload, 't1')],
+        ]);
+        $this->assertTrue($this->service->undoBatch(1, 'Ana', 'batch-8')['updated']);
+        $undo = CurationEvent::decode(
+            $this->writes[1]['dcterms:provenance'][0]['@annotation']['dcterms:replaces'][0]['@value']
+        );
+        $this->assertSame(['undo', 'batch-8', []], [
+            $undo['op'], $undo['batch'], $undo['terms']['lrmi:educationalLevel']['after'],
+        ]);
+    }
+
+    public function testABatchLeavesAloneADiscardedReaAndOneWithAFinerAnchoring(): void
+    {
+        $this->items[1] = $this->item(1, '', ['lrmi:teaches' => [$this->link(2)]]);
+        $this->assertSame(
+            ['lrmi:educationalLevel'],
+            $this->service->applyBatch(1, ['lrmi:educationalLevel' => ['5']], 'Ana', false, 'b')['skipped']
+        );
+        $this->items[1] = $this->item(1, '', ['curation:status' => [$this->value('Descartado')]]);
+        $this->assertSame('discarded', $this->service->applyBatch(1, ['schema:about' => ['2']], 'Ana', false, 'b')['code']);
+        $this->assertSame('discarded', $this->service->undoBatch(1, 'Ana', 'b')['code']);
+        $this->assertSame([], $this->writes);
+    }
+
+    public function testABatchIsRefusedForWrongTargetsAndForASubjectOfAnotherCourse(): void
+    {
+        $this->items[5] = $this->curItem(5, CurModel::CURSO, '1º ESO', [], [46259]);
+        $this->items[6] = $this->curItem(6, CurModel::CURSO, '2º ESO', [], [46259]);
+        $this->items[7] = $this->curItem(7, CurModel::MATERIA_CURSO, 'Música · 1º ESO', [
+            'cur:curso' => [$this->link(5)],
+        ], [46259]);
+        $batch = static fn (string $course, string $subject): array =>
+            ['lrmi:educationalLevel' => [$course], 'schema:about' => [$subject]];
+
+        $this->assertSame([], $this->service->batchErrors($batch('5', '7')));
+        $this->assertSame(['schema:about' => 'other-course'], $this->service->batchErrors($batch('6', '7')));
+        $this->assertSame(['lrmi:educationalLevel' => 'invalid'], $this->service->batchErrors($batch('7', '7')));
+    }
 }

@@ -6,7 +6,9 @@ use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\Curriculum\CurModel;
 use OERManager\Service\Curriculum\CurriculumTerms;
 use OERManager\Service\Governance\CurationHistory;
+use OERManager\Service\Governance\CurricularBatch;
 use OERManager\Service\Workflow\WorkflowEvent;
+use OERManager\Service\Workflow\WorkflowStatus;
 use Omeka\Api\Manager as ApiManager;
 use Omeka\Api\Representation\AbstractResourceEntityRepresentation;
 use Omeka\Api\Representation\ItemRepresentation;
@@ -43,6 +45,13 @@ class RecatalogService
 
     /** Dimensiones cuyo valor puede llevar justificación de la IA (TASK-023). */
     private const JUSTIFIABLE_TERMS = ['lrmi:teaches', 'lrmi:assesses'];
+
+    /** A discarded REA is not re-catalogued until it is reopened (RecatalogRule). */
+    private const DISCARDED_IN_BATCH = [
+        'updated' => false,
+        'errors' => ['_' => WorkflowStatus::DISCARDED],
+        'code' => 'discarded',
+    ];
 
     private ApiManager $api;
     private Settings $settings;
@@ -102,6 +111,7 @@ class RecatalogService
      * @param string|null $undoOf `dcterms:modified` del evento que esta escritura revierte
      * @param bool $migration only for the migration of the axes vocabulary (AxisMigration), where nobody
      *        looks at each REA: the limit of axes does not hold and the property's text values stay
+     * @param string|null $batch batch id recorded in the event, as in GovernanceService::apply()
      * @return array{updated:bool,properties:string[],unchanged?:bool,event?:array<string,string>}
      */
     public function apply(
@@ -110,7 +120,8 @@ class RecatalogService
         string $contributor,
         array $justifications = [],
         ?string $undoOf = null,
-        bool $migration = false
+        bool $migration = false,
+        ?string $batch = null
     ): array {
         // Con precisión de segundo, dos escrituras seguidas (un doble clic en
         // «Deshacer») comparten sello y `lastEvent()` tendría que desempatar por
@@ -188,7 +199,7 @@ class RecatalogService
         // Un «Confirmar» que no cambia nada NO se escribe: reescribir los mismos
         // valores les pondría anotaciones con fecha y autor nuevos, falsificando
         // justo la auditoría que ADR-0002 viene a dar.
-        $event = CurationEvent::build($dimensions, $undoOf);
+        $event = CurationEvent::build($dimensions, $undoOf, $batch);
         if (null === $event) {
             return ['updated' => false, 'unchanged' => true, 'properties' => []];
         }
@@ -211,6 +222,72 @@ class RecatalogService
             'properties' => $properties,
             'event' => ['when' => $now, 'summary' => CurationEvent::summary($event)],
         ];
+    }
+
+    /**
+     * One REA of a curricular batch (TASK-108, ADR-0048): writes the part of the
+     * batch this REA takes, decided on the read the write already needs.
+     *
+     * @param array<string,list<string>> $raw
+     * @return array<string,mixed> the shape GovernanceBatchRunner tallies
+     */
+    public function applyBatch(int $itemId, array $raw, string $contributor, bool $onlyEmpty, string $batch): array
+    {
+        $item = $this->api->read('items', $itemId)->getContent();
+        if ($this->isDiscarded($item)) {
+            return self::DISCARDED_IN_BATCH;
+        }
+        $part = CurricularBatch::forRea(
+            $raw,
+            $onlyEmpty,
+            static fn (string $term): bool => null !== $item->value($term)
+        );
+        if ([] === $part['write']) {
+            return ['updated' => false, 'unchanged' => true, 'skipped' => $part['skipped']];
+        }
+        return $this->apply($itemId, $part['write'], $contributor, [], null, false, $batch)
+            + ['skipped' => $part['skipped']];
+    }
+
+    /** The undo of applyBatch() for one REA: undo() under the rule of RecatalogRule for a discarded one. */
+    public function undoBatch(int $itemId, string $contributor, string $batch): array
+    {
+        return $this->isDiscarded($this->api->read('items', $itemId)->getContent())
+            ? self::DISCARDED_IN_BATCH
+            : $this->undo($itemId, $contributor, false, $batch);
+    }
+
+    private function isDiscarded(ItemRepresentation $item): bool
+    {
+        $status = $item->value(WorkflowStatus::STATUS_TERM);
+        return $status && WorkflowStatus::DISCARDED === (string) $status->value();
+    }
+
+    /**
+     * Whether every value of a curricular batch can be assigned: it exists, is
+     * of its dimension, is current, and each subject is of one of the courses.
+     *
+     * @param array<string,list<string>> $raw
+     * @return array<string,string> term => error code
+     */
+    public function batchErrors(array $raw): array
+    {
+        $errors = [];
+        foreach (CurricularBatch::TERMS as $term) {
+            if ([] !== $this->invalidTargets($term, $this->normalizeIds($raw[$term] ?? []))) {
+                $errors[$term] = 'invalid';
+            }
+        }
+        if ([] === $errors) {
+            $courses = $this->normalizeIds($raw[CurricularBatch::COURSE] ?? []);
+            foreach ($this->normalizeIds($raw[CurricularBatch::SUBJECT] ?? []) as $id) {
+                $subject = $this->api->read('items', $id)->getContent();
+                if (!in_array(CurModel::refId($subject, CurModel::EDGE_CURSO), $courses, true)) {
+                    $errors[CurricularBatch::SUBJECT] = 'other-course';
+                }
+            }
+        }
+        return $errors;
     }
 
     /**
@@ -323,9 +400,10 @@ class RecatalogService
      * valor y su propio evento. Deshacer un deshacer es, por tanto, rehacer.
      *
      * @param bool $force salta el chequeo de obsolescencia (lo confirma el curador)
+     * @param string|null $batch batch undo tag; per-item undo passes none
      * @return array<string,mixed>
      */
-    public function undo(int $itemId, string $contributor, bool $force = false): array
+    public function undo(int $itemId, string $contributor, bool $force = false, ?string $batch = null): array
     {
         $item = $this->api->read('items', $itemId)->getContent();
         $event = $this->lastEventOf($item);
@@ -368,7 +446,9 @@ class RecatalogService
             $targets,
             $contributor,
             CurationEvent::restoreReasons($payload),
-            $event['when']
+            $event['when'],
+            false,
+            $batch
         );
         $result['dropped'] = $dropped;
         $result['undoneAt'] = $event['when'];

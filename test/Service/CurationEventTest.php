@@ -350,4 +350,13 @@ final class CurationEventTest extends TestCase
 
         $this->assertArrayNotHasKey('labels', $payload['terms']['lrmi:teaches']);
     }
+
+    /** TASK-108. */
+    public function testARecataloguingEventCarriesItsBatchOnlyWhenItHasOne(): void
+    {
+        $change = ['schema:about' => ['before' => [], 'after' => [2]]];
+
+        $this->assertSame('batch-7', CurationEvent::build($change, null, 'batch-7')['batch']);
+        $this->assertArrayNotHasKey('batch', CurationEvent::build($change));
+    }
 }

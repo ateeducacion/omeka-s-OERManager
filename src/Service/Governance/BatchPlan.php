@@ -27,19 +27,27 @@ final class BatchPlan
      * Preview per ticked field, from how many of the ids already have a value.
      *
      * @param array<string,int> $haveValue term => count of ids with a value
+     * @param array<string,int> $locked term => how many of those not even «replace» writes (CurricularBatch)
      * @return array<string,array<string,int>>
      */
-    public function summary(array $haveValue): array
+    public function summary(array $haveValue, array $locked = []): array
     {
         $total = count($this->ids);
         $summary = [];
         foreach (array_keys($this->raw) as $term) {
             $have = min($total, max(0, (int) ($haveValue[$term] ?? 0)));
             $summary[$term] = BatchRequest::MODE_REPLACE === $this->mode
-                ? ['total' => $total, 'write' => $total, 'overwrite' => $have]
+                ? self::replaced($total, $have, min($have, max(0, (int) ($locked[$term] ?? 0))))
                 : ['total' => $total, 'write' => $total - $have, 'skipped_has_value' => $have];
         }
         return $summary;
+    }
+
+    /** @return array<string,int> */
+    private static function replaced(int $total, int $have, int $locked): array
+    {
+        return ['total' => $total, 'write' => $total - $locked, 'overwrite' => $have - $locked]
+            + ($locked ? ['locked' => $locked] : []);
     }
 
     /**

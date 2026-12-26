@@ -2095,6 +2095,8 @@ body.oer-master-view.sidebar-open footer {
 }
 .oer-batch-governance .oer-batch-field-toggle { display: block; margin-top: .75em; font-weight: bold; }
 .oer-batch-governance .oer-batch-field-toggle + .oer-governance-notice { margin: .25em 0 0 1.5em; }
+.oer-batch-governance .oer-batch-term { display: block; padding: .15em 0; font-weight: normal; }
+.oer-batch-governance .oer-batch-terms-status { margin: 0; }
 .oer-batch-governance .oer-batch-mode-help { display: block; margin-left: 1.5em; font-weight: normal; font-size: .9em; }
 .oer-batch-governance .oer-batch-preview table { width: 100%; }
 .oer-batch-governance .oer-batch-overwrite { color: var(--oer-warn, #955c0d); }

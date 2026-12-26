@@ -62,7 +62,8 @@ final class BatchUndoRunner
     /** @param array<string,mixed> $payload */
     private static function isBatchWrite(array $payload, string $batch): bool
     {
-        return CurationEvent::OP_GOVERNANCE === ($payload['op'] ?? null) && $batch === ($payload['batch'] ?? null);
+        return in_array($payload['op'] ?? null, [CurationEvent::OP_GOVERNANCE, CurationEvent::OP_RECATALOG], true)
+            && $batch === ($payload['batch'] ?? null);
     }
 
     /**
@@ -145,7 +146,7 @@ final class BatchUndoRunner
             return $this->count($tallies, $id, self::MODIFIED_LATER);
         }
         if (!empty($result['errors'])) {
-            return $this->fail($tallies, $id, 'invalid');
+            return $this->fail($tallies, $id, $result['code'] ?? 'invalid');
         }
         if (true === ($result['updated'] ?? false)) {
             $tallies['undone']++;

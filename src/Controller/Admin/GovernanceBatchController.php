@@ -19,12 +19,15 @@ use OERManager\Service\Governance\BatchProgressReporter;
 use OERManager\Service\Governance\BatchRequest;
 use OERManager\Service\Governance\BatchSelection;
 use OERManager\Service\Governance\BatchSelectionException;
+use OERManager\Service\Governance\CurricularBatch;
 use OERManager\Service\GovernanceService;
+use OERManager\Service\RecatalogService;
 use Omeka\Job\Dispatcher;
 use Omeka\Permissions\Acl;
 
 /**
- * Batch assignment of licence and authorship (TASK-028 slice 4, RF-015).
+ * Batch assignment of licence and authorship (TASK-028 slice 4, RF-015), and of
+ * themes, course and subject (TASK-108, RF-004).
  * Own controller and route, like StatsController, so the master view's
  * controller does not grow further. ACL per privilege in Module::onBootstrap,
  * same roles as `governance-apply`. Preview writes nothing; apply and undo
@@ -50,7 +53,8 @@ class GovernanceBatchController extends AbstractActionController
         private ProposalStore $states,
         private LoggerInterface $logger,
         private BatchJobLookup $jobs,
-        private Acl $acl
+        private Acl $acl,
+        private RecatalogService $recatalog
     ) {
     }
 
@@ -116,9 +120,16 @@ class GovernanceBatchController extends AbstractActionController
             } else {
                 $ids = $this->selection->resolveIds((array) $this->params()->fromPost('ids', []));
             }
+            $errors = $this->recatalog->batchErrors($request->raw);
+            if ([] !== $errors) {
+                return new JsonModel(['error' => 'invalid', 'errors' => $errors]);
+            }
+            $guards = CurricularBatch::guards($request->raw);
             $haveValue = [];
+            $locked = [];
             foreach (array_keys($request->raw) as $term) {
-                $haveValue[$term] = $this->selection->countWithValue($ids, $term);
+                $haveValue[$term] = $this->selection->countWithAny($ids, $guards[$term]['occupied'] ?? [$term]);
+                $locked[$term] = $this->selection->countWithAny($ids, $guards[$term]['locked'] ?? []);
             }
         } catch (BatchSelectionException $e) {
             return new JsonModel(['error' => $e->reason]);
@@ -128,7 +139,7 @@ class GovernanceBatchController extends AbstractActionController
         }
 
         $plan = new BatchPlan((int) $this->identity()->getId(), $ids, $request->raw, $request->mode);
-        $summary = $plan->summary($haveValue);
+        $summary = $plan->summary($haveValue, $locked);
         $this->plans->sweepOld();
         return new JsonModel([
             'token' => $this->plans->put($plan),

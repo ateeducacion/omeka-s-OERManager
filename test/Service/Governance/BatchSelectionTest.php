@@ -166,4 +166,13 @@ final class BatchSelectionTest extends TestCase
         $this->assertArrayNotHasKey('title', $this->searches[0][0]);
         $this->assertSame('queue', $this->searches[0][0]['status']);
     }
+
+    public function testCountWithAnyOfNoTermsAsksNothing(): void
+    {
+        $api = $this->createMock(\Omeka\Api\Manager::class);
+        $api->expects($this->never())->method('search');
+        $selection = (new \ReflectionClass(BatchSelection::class))->newInstanceWithoutConstructor();
+
+        $this->assertSame(0, $selection->countWithAny([1, 2], []));
+    }
 }
