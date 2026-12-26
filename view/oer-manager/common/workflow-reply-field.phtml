@@ -1,0 +1,18 @@
+<?php
+/**
+ * ADR-0044: what the proposer answers when proposing again a REA that was
+ * rejected. Optional; the curator reads it in the panel and the history.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var string $fieldId
+ */
+
+use OERManager\Service\Workflow\WorkflowReason;
+
+$translate = $this->plugin('translate');
+$escape = $this->plugin('escapeHtml');
+?>
+<label class="oer-workflow-reply" for="<?php echo $escape($fieldId); ?>"><?php
+    echo $escape($translate('Respuesta al equipo de curación (opcional)')); ?></label>
+<textarea name="reply" rows="2" id="<?php echo $escape($fieldId); ?>" maxlength="<?php echo WorkflowReason::MAX_LENGTH; ?>"
+    placeholder="<?php echo $escape($translate('Qué has corregido o por qué no lo has cambiado')); ?>"></textarea>

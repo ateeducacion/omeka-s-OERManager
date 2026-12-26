@@ -30,6 +30,7 @@
  * @var bool $canReopen
  * @var bool $canWithdraw
  * @var array{version:string,text:string}|null $declaration TASK-088; null: nothing to accept (ADR-0040)
+ * @var bool $canReply ADR-0044: the REA was rejected, so the proposer may answer
  * @var string $proposeUrl
  * @var string $rejectUrl
  * @var string $publishUrl
@@ -112,7 +113,7 @@ $hidden = static function () use ($escape, $csrf, $itemId): string {
     </form>
 <?php endif; ?>
 <?php if ($canPropose): ?>
-<?php if (null === $declaration): ?>
+<?php if (null === $declaration && empty($canReply)): ?>
     <form method="post" action="<?php echo $escape($proposeUrl); ?>" class="oer-workflow-form">
         <?php echo $hidden(); ?>
         <button type="submit" class="button green"><?php echo $escape($translate('Proponer para revisión')); ?></button>
@@ -124,6 +125,10 @@ $hidden = static function () use ($escape, $csrf, $itemId): string {
         <form method="post" action="<?php echo $escape($proposeUrl); ?>"
             class="oer-workflow-form oer-workflow-reason-panel oer-workflow-declaration">
             <?php echo $hidden(); ?>
+            <?php if (!empty($canReply)): ?>
+            <?php echo $this->partial('oer-manager/common/workflow-reply-field', ['fieldId' => $acceptId . '-reply']); ?>
+            <?php endif; ?>
+            <?php if (null !== $declaration): ?>
             <strong><?php echo $escape($translate('Declaración responsable')); ?></strong>
             <div class="oer-workflow-declaration-text" id="<?php echo $escape($acceptId); ?>-text"><?php echo $declaration['html']; // Safe: DeclarationHtml. ?></div>
             <label for="<?php echo $escape($acceptId); ?>">
@@ -132,6 +137,7 @@ $hidden = static function () use ($escape, $csrf, $itemId): string {
                     aria-describedby="<?php echo $escape($acceptId); ?>-text">
                 <?php echo $escape($translate('He leído la declaración y la acepto.')); ?>
             </label>
+            <?php endif; ?>
             <div class="oer-workflow-reason-buttons">
                 <button type="submit" class="button green"><?php echo $escape($translate('Proponer')); ?></button>
                 <button type="button" class="button" data-oer-workflow-cancel><?php echo $translate('Cancelar'); ?></button>

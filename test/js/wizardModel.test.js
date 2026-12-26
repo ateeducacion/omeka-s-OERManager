@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  missing, missingItems, firstIncomplete, summary, savePayload, recoverable, storageKey,
+  missing, missingItems, firstIncomplete, summary, savePayload, contentKey, recoverable, storageKey,
   subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, withFirstValue, typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty,
 } from '../../asset/js/core/wizardModel.js';
@@ -425,4 +425,22 @@ test('anchoringEmpty: the suggestion is offered only before the teacher anchors 
   assert.equal(anchoringEmpty(state), true);
   state.stage = { id: 1, title: 'Educación Primaria' };
   assert.equal(anchoringEmpty(state), false);
+});
+
+test('ADR-0044: the reply travels only with a new proposal of a rejected REA', () => {
+  const s = { ...emptyState(), reply: ' Arreglado ' };
+  assert.equal('reply' in savePayload(s, true), false);
+  s.rejection = 'Enlace roto';
+  assert.equal(savePayload(s, true).reply, 'Arreglado');
+  assert.equal('reply' in savePayload(s, false), false);
+});
+
+test('ADR-0044: contentKey tells a changed REA from one given back as it came', () => {
+  const s = { ...emptyState(), values: { 'dcterms:title': ['A'] } };
+  const before = contentKey(s);
+  s.reply = 'x';
+  s.values['dcterms:description'] = [''];
+  assert.equal(contentKey(s), before);
+  s.values['dcterms:title'] = ['B'];
+  assert.notEqual(contentKey(s), before);
 });

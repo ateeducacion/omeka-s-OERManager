@@ -587,6 +587,8 @@ class Module extends AbstractModule implements InitProviderInterface
             static fn (string $privilege): bool => (bool) $acl->userIsAllowed($index, $privilege)
         );
         $buttons['canPropose'] = $buttons['canPropose'] && $item->userIsAllowed('update');
+        // ADR-0044: after a rejection the proposer may answer the curator.
+        $buttons['canReply'] = $buttons['canPropose'] && Service\Workflow\WorkflowStatus::REJECTED === $status;
         if ($buttons['canWithdraw']) {
             // ADR-0026 §8: only the owner takes their proposal back.
             $identity = $services->get('Omeka\AuthenticationService')->getIdentity();

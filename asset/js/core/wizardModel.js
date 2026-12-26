@@ -55,7 +55,7 @@ export function emptyState() {
   return {
     id: null, status: null, rejection: '', resources: [], values: {},
     stage: null, courses: [], subject: null, teaches: [], assesses: [], axes: [],
-    suggested: {},
+    suggested: {}, reply: '',
   };
 }
 
@@ -194,7 +194,16 @@ export function savePayload(state, propose, declaration = '') {
     },
     propose: Boolean(propose),
     declaration,
+    // ADR-0044: the answer to a rejection travels only with the new proposal.
+    ...(propose && state.rejection && filled([state.reply]) ? { reply: String(state.reply).trim() } : {}),
   };
+}
+
+/** What the REA holds, to tell whether anything changed since it was given back. */
+export function contentKey(state) {
+  const { values, resources, alignment } = savePayload(state, false);
+  const terms = Object.keys(values).filter((term) => filled(values[term])).sort();
+  return JSON.stringify([terms.map((term) => [term, values[term]]), resources, alignment]);
 }
 
 /** The list with entry `index` moved by `delta` (-1 up, 1 down); a new list, never out of bounds. */

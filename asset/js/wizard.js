@@ -11,7 +11,7 @@ import {
   emptyState, fromItem, missing, missingItems, firstIncomplete, summary, savePayload,
   storageKey, recoverable, subjectGroups, treeGroups, licenceFor, formatBytes, withFirstValue,
   typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
-  declaredGroups, applyDeclared, anchoringEmpty,
+  declaredGroups, applyDeclared, anchoringEmpty, contentKey,
   TITLE_TERM, LICENCE_TERM, TEACHES_TERM, ASSESSES_TERM,
 } from './core/wizardModel.js';
 import { canAddAxis } from './core/axisLimit.js';
@@ -121,6 +121,8 @@ const ui = {
   declared: {},
   // TASK-088: accepted anew each time the page opens, never kept in the browser's draft.
   accepted: false,
+  // ADR-0044: a rejected REA as it was given back, to warn when nothing changed.
+  returned: null,
 };
 
 const storage = {
@@ -977,8 +979,23 @@ function stepReview() {
     section(t('Datos'), [h('dl', {}, fields.flatMap((field) => [h('dt', {}, field.label), h('dd', {}, valueText(field.term))]))], 2),
     section(t('Curso y materia'), [h('p', { style: 'font-weight: 600; color: var(--wz-ink)' }, summary(state)),
       picked.length ? h('ul', {}, picked.map((p) => h('li', {}, p.code ? h('span', { class: 'oer-wz-code' }, p.code) : null, h('span', {}, p.title)))) : null], 3)));
+  if (state.rejection) parts.push(replyBlock());
   if (cfg.declaration) parts.push(declarationBlock());
   return parts;
+}
+
+/** ADR-0044: the answer to the curator, and a warning when the REA goes back as it came. */
+function replyBlock() {
+  const id = nextId('wz-reply');
+  const field = h('textarea', { id, class: 'oer-wz-input', rows: '3', maxlength: '200', 'aria-describedby': id + '-help',
+    oninput: (e) => { state.reply = e.target.value; changed(); } });
+  field.value = state.reply || '';
+  return h('div', { class: 'oer-wz-field' },
+    ui.returned === contentKey(state) ? notice('important', 'alert',
+      h('p', {}, t('No has cambiado nada desde que se devolvió. Corrige lo que se pide o explica por qué debe quedarse así.'))) : null,
+    h('label', { class: 'oer-wz-label', for: id }, t('Respuesta al equipo de curación (opcional)')),
+    h('p', { id: id + '-help', class: 'oer-wz-help' }, t('Qué has corregido o por qué no lo has cambiado')),
+    field);
 }
 
 /** Whether a declaration is still to be accepted; none is asked without a configured text (ADR-0040). */
@@ -1185,7 +1202,7 @@ function start() {
   }
   if (cfg.item) {
     const place = firstIncomplete(state, cfg.requiredTerms);
-    Object.assign(ui, { step: place.step, sub: place.sub, maxStep: 4 });
+    Object.assign(ui, { step: place.step, sub: place.sub, maxStep: 4, returned: state.rejection ? contentKey(state) : null });
   } else if (cfg.defaultLicence && fieldOf(LICENCE_TERM)) {
     state.values[LICENCE_TERM] = [cfg.defaultLicence];
   }

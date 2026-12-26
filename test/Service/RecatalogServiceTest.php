@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Test\Service;
 
 use OERManager\Service\CurationEvent;
+use OERManager\Service\Workflow\WorkflowEvent;
 use OERManager\Service\CurriculumSearch;
 use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\Curriculum\CurModel;
@@ -372,6 +373,38 @@ final class RecatalogServiceTest extends TestCase
         $this->assertSame(
             'Restored reason',
             $this->writes[0]['lrmi:teaches'][0]['@annotation']['dcterms:description'][0]['@value']
+        );
+    }
+
+    /** ADR-0044: the workflow is in the history, newest first, and undo never sees it. */
+    public function testHistoryMergesTheWorkflowAndUndoIgnoresIt(): void
+    {
+        $flow = function (string $when, string $action, string $detail) {
+            $value = $this->value('x');
+            $value->method('valueAnnotation')->willReturn($this->annotation([
+                'dcterms:provenance' => WorkflowEvent::MARKER,
+                'dcterms:modified' => $when,
+                'dcterms:contributor' => 'Cu',
+                'dcterms:replaces' => WorkflowEvent::encode(WorkflowEvent::build($action, 'Propuesto', 'Rechazado', $detail)),
+            ]));
+            return $value;
+        };
+        $payload = CurationEvent::build(['lrmi:teaches' => ['before' => [], 'after' => [2], 'why' => []]]);
+        $this->items[1] = $this->item(1, '', ['dcterms:provenance' => [
+            $flow('2026-01-03', 'propose', 'Arreglado'), $flow('2026-01-01', 'reject', 'Enlace roto'),
+            $this->event($payload, '2026-01-02'),
+        ]]);
+        $rows = $this->service->history(1);
+        $this->assertSame(['2026-01-03', '2026-01-02', '2026-01-01'], array_column($rows, 'when'));
+        $this->assertSame(
+            ['action' => 'reject', 'label' => 'Rechazado', 'detail' => 'Enlace roto'],
+            $rows[2]['event']
+        );
+        $this->assertArrayNotHasKey('event', $rows[1]);
+        $this->assertSame('2026-01-02', $this->service->lastEvent(1)['when']);
+        $this->assertSame(
+            ['when' => '2026-01-01', 'reason' => 'Enlace roto', 'reply' => 'Arreglado'],
+            WorkflowEvent::lastReturn(WorkflowEvent::of($this->items[1]))
         );
     }
 

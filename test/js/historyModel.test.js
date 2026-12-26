@@ -140,3 +140,10 @@ test('cada página dice qué filas añadir, dónde poner el foco y si se acabó 
     assert.deepEqual(historyPage(5, 0), { from: 0, to: 5, done: true });
     assert.deepEqual(historyPage(0, 0), { from: 0, to: 0, done: true });
 });
+
+test('ADR-0044: a workflow transition keeps its event, and a curation row has none', () => {
+    const event = { action: 'reject', label: 'Rechazado', detail: 'Enlace roto' };
+    const rows = historyRows([row([], { event }), row([])]);
+    assert.deepEqual(rows[0].event, event);
+    assert.equal(rows[1].event, null);
+});

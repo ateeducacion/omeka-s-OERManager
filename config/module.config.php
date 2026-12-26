@@ -1008,6 +1008,10 @@ return [
         'término retirado (#%s)', // @translate
         'Ver 5 más', // @translate
         'Deshecho', // @translate
+        'Propuesto para revisión', // @translate
+        'Propuesta retirada', // @translate
+        'Reabierto', // @translate
+        'Despublicado', // @translate
         'vaciada', // @translate
         'Curso', // @translate
         'Saberes básicos', // @translate

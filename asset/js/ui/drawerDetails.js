@@ -169,7 +169,32 @@ function renderHistory(history) {
     list.className = 'oer-history-list';
     section.appendChild(list);
 
+    // ADR-0044: a proposal, a rejection or a publication. Its reason is the
+    // point of the line, so it is in sight, not behind a disclosure.
+    const transition = (row) => {
+        const item = document.createElement('li');
+        item.className = `oer-history-entry oer-history-flow is-${row.event.action}`;
+        item.tabIndex = -1;
+        const head = document.createElement('span');
+        head.className = 'oer-history-header';
+        head.textContent = `${row.whenLabel} · ${row.contributor}`;
+        const what = document.createElement('span');
+        what.className = 'oer-history-what';
+        what.textContent = t(row.event.label);
+        item.append(head, what);
+        if (row.event.detail) {
+            const detail = document.createElement('p');
+            detail.className = 'oer-history-detail';
+            detail.textContent = row.event.detail;
+            item.appendChild(detail);
+        }
+        return item;
+    };
+
     const entry = (row) => {
+        if (row.event) {
+            return transition(row);
+        }
         const item = document.createElement('li');
         item.className = row.isUndo ? 'oer-history-entry oer-history-undo' : 'oer-history-entry';
         const details = document.createElement('details');
@@ -207,7 +232,7 @@ function renderHistory(history) {
         // new entry, so neither the place nor the new rows are lost (NFR-006).
         const added = showMore();
         if (added.length) {
-            added[0].querySelector('summary').focus();
+            (added[0].querySelector('summary') || added[0]).focus();
         }
     });
     showMore();
