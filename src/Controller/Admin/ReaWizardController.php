@@ -95,6 +95,8 @@ class ReaWizardController extends AbstractActionController
     private \Closure $templateProperties;
     /** @var \Closure(int): list<array<string,string>> */
     private \Closure $vocabEntries;
+    /** @var \Closure(int): bool */
+    private \Closure $isGoverned;
     /** @var \Closure(string): bool */
     private \Closure $isUploadedFile;
     /** @var \Closure(string): bool */
@@ -104,6 +106,7 @@ class ReaWizardController extends AbstractActionController
      * @param callable(): ?list<array<string,mixed>> $templateProperties the REA template's
      *   properties (term, label, alternateLabel, required, dataTypes), null without a readable template
      * @param callable(int): list<array<string,string>> $vocabEntries entries of a CustomVocab
+     * @param callable(int): bool $isGoverned whether an item is a REA this module governs
      * @param callable(string): bool|null $isUploadedFile `is_uploaded_file`, replaceable in tests
      * @param callable(string): bool|null $isInstalled whether Omeka has a property (DescriptiveFields)
      */
@@ -118,6 +121,7 @@ class ReaWizardController extends AbstractActionController
         private readonly LoggerInterface $logger,
         callable $templateProperties,
         callable $vocabEntries,
+        callable $isGoverned,
         ?callable $isUploadedFile = null,
         private readonly ?DeclaredAnchoring $anchoring = null,
         ?callable $isInstalled = null,
@@ -125,6 +129,7 @@ class ReaWizardController extends AbstractActionController
     ) {
         $this->templateProperties = \Closure::fromCallable($templateProperties);
         $this->vocabEntries = \Closure::fromCallable($vocabEntries);
+        $this->isGoverned = \Closure::fromCallable($isGoverned);
         $this->isInstalled = \Closure::fromCallable($isInstalled ?? static fn (string $term): bool => false);
         $this->isUploadedFile = \Closure::fromCallable($isUploadedFile ?? 'is_uploaded_file');
     }
@@ -336,6 +341,9 @@ class ReaWizardController extends AbstractActionController
     /** The REA when the current user may resume it in the wizard, else null. */
     private function resumable(int $id): ?ItemRepresentation
     {
+        if (!($this->isGoverned)($id)) {
+            return null; // ADR-0026 (R10): the wizard never turns another item into a REA
+        }
         try {
             $item = $this->api()->read('items', $id)->getContent();
         } catch (\Exception $e) {

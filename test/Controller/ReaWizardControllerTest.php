@@ -47,6 +47,9 @@ final class ReaWizardControllerTest extends TestCase
     private ?ItemRepresentation $item = null;
     private bool $uploaded = true;
 
+    /** Whether the module governs the item asked for. */
+    private bool $governed = true;
+
     protected function setUp(): void
     {
         $this->dir = sys_get_temp_dir() . '/oer_wizard_ctl_' . bin2hex(random_bytes(6));
@@ -87,6 +90,7 @@ final class ReaWizardControllerTest extends TestCase
             $this->logger,
             fn () => $this->template,
             static fn (int $id) => 7 === $id ? [['value' => 'Vídeo'], ['value' => 'Juego']] : [],
+            fn (int $id): bool => $this->governed,
             fn (string $path) => $this->uploaded,
             new DeclaredAnchoring(
                 fn (string $path): ?array => $this->declared,
@@ -253,7 +257,8 @@ final class ReaWizardControllerTest extends TestCase
             $this->settings,
             $this->logger,
             fn () => $this->template,
-            static fn () => []
+            static fn () => [],
+            static fn (): bool => true
         );
         $controller->plugins = $this->controller->plugins;
         $controls = array_column($controller->indexAction()->getVariable('config')['schema']['data'], 'control', 'term');
@@ -287,6 +292,21 @@ final class ReaWizardControllerTest extends TestCase
             ['id' => 55, 'name' => 'clase.elpx', 'size' => 4200, 'mediaType' => 'application/zip', 'link' => false],
             ['id' => 56, 'name' => 'https://youtu.be/abc123', 'size' => 0, 'mediaType' => '', 'link' => true],
         ], $item['media']);
+    }
+
+    /** ADR-0026 (R10): the user's own item, but not a REA of this module. */
+    public function testAnItemThatIsNotAGovernedReaCannotBeResumedNorSaved(): void
+    {
+        $this->item = $this->rea(7);
+        $this->governed = false;
+        $this->params->query = ['id' => '100'];
+        $this->assertSame(
+            ReaWizardController::NOT_FOUND_MESSAGE,
+            $this->controller->indexAction()->getVariable('notice')
+        );
+        $this->save->expects($this->never())->method('save');
+        $this->params->post = ['csrf' => 'valid', 'state' => json_encode(['id' => 100])];
+        $this->assertSame('not_found', $this->data('save')['error']);
     }
 
     public function testSomeoneElsesOrAProposedOrAMissingReaIsAnsweredAlike(): void

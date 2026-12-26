@@ -669,11 +669,23 @@ class ModuleRuntimeTest extends TestCase
         };
     }
 
-    private function entity(?int $id, ?string $class, array $values): object
+    private function entity(?int $id, ?string $class, array $values, array $siteIds = []): object
     {
-        return new class ($id, null === $class ? null : $this->member($class), $values) {
-            public function __construct(private ?int $id, private $class, private array $values)
+        return new class ($id, null === $class ? null : $this->member($class), $values, $siteIds) {
+            public function __construct(private ?int $id, private $class, private array $values, private array $siteIds)
             {
+            }
+            public function getSites(): array
+            {
+                return array_map(static fn (int $id): object => new class ($id) {
+                    public function __construct(private int $id)
+                    {
+                    }
+                    public function getId(): int
+                    {
+                        return $this->id;
+                    }
+                }, $this->siteIds);
             }
             public function getId()
             {
@@ -831,6 +843,19 @@ class ModuleRuntimeTest extends TestCase
         // schema.org's property stays free on items this module does not govern.
         $this->assertSame([], $run($this->entity(7, $lr, []), $warned, 'editor'));
         $this->assertSame([], $run($this->entity(null, $lr, [$this->valueEntity($summary, 'x')]), [], 'editor'));
+
+        // An item that becomes a REA with this write brings a warning no curator wrote: new, or with its class changed.
+        $brought = [$this->valueEntity($summary, 'x', true)];
+        foreach (['rea_proponente', 'rea_curador'] as $role) {
+            $this->assertArrayHasKey($summary, $run($this->entity(null, $lr, $brought, [5]), [], $role));
+        }
+        $this->assertSame([], $run($this->entity(null, $lr, $brought, [5]), [], 'global_admin'));
+        $this->assertSame([], $run($this->entity(null, 'dctype:Text', $brought, [5]), [], 'rea_proponente'));
+        $plain = [self::row('dctype:Text', $summary, 'x', true)];
+        $this->assertArrayHasKey($summary, $run($this->entity(7, $lr, $brought, [5]), $plain, 'rea_proponente'));
+        // Another site's item with its own warning, put on the REA site.
+        $this->assertArrayHasKey($summary, $run($this->entity(7, $lr, $brought, [6, 5]), $warned, 'rea_curador'));
+        $this->assertSame([], $run($this->entity(7, $lr, [], [6, 5]), $warned, 'rea_curador'));
     }
 
     /** ADR-0037 §6: whoever opens the item page reads the warning next to the state, buttons or not. */

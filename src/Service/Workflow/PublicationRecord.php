@@ -8,8 +8,9 @@ use Omeka\Api\Representation\ItemRepresentation;
 
 /**
  * What the record of publication of a REA says (TASK-113, ADR-0052): only
- * facts the catalogue holds. Null when the REA is not published through the
- * workflow or nobody knows since when.
+ * facts the catalogue holds. Null when the item is not a REA (nothing guards
+ * the status of another one), when it is not published through the workflow or
+ * when nobody knows since when.
  */
 final class PublicationRecord
 {
@@ -19,7 +20,7 @@ final class PublicationRecord
         $status = $item->value(WorkflowStatus::STATUS_TERM);
         $isPublished = null !== $status
             && WorkflowStatus::PUBLISHED === WorkflowStatus::normalize((string) $status->value());
-        if (!$isPublished || !$item->isPublic()) {
+        if (!$isPublished || !$item->isPublic() || GovernedRea::CLASS_TERM !== $item->resourceClass()?->term()) {
             return null;
         }
         // The first publication; without events (before ADR-0044), the date of the status.

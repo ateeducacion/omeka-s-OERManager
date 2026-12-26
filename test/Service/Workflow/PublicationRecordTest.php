@@ -7,6 +7,7 @@ namespace OERManager\Test\Service\Workflow;
 use OERManager\Service\Workflow\PublicationRecord;
 use OERManager\Service\Workflow\WorkflowEvent;
 use Omeka\Api\Representation\ItemRepresentation;
+use Omeka\Api\Representation\ResourceClassRepresentation;
 use PHPUnit\Framework\TestCase;
 
 /** TASK-113, ADR-0052: the record says only what the catalogue holds. */
@@ -68,7 +69,7 @@ final class PublicationRecordTest extends TestCase
     }
 
     /** @param array<string, list<object>> $values */
-    private function item(string $status, string $stamp, array $values = [], bool $public = true): ItemRepresentation
+    private function item(string $status, string $stamp, array $values = [], bool $public = true, bool $rea = true): ItemRepresentation
     {
         $values['curation:status'] = '' === $status
             ? []
@@ -76,6 +77,7 @@ final class PublicationRecordTest extends TestCase
         $item = $this->createMock(ItemRepresentation::class);
         $item->method('displayTitle')->willReturn('Fracciones');
         $item->method('isPublic')->willReturn($public);
+        $item->method('resourceClass')->willReturn($rea ? new ResourceClassRepresentation() : null);
         $item->method('value')->willReturnCallback(static fn (string $term, array $options = []) =>
             empty($options['all']) ? ($values[$term][0] ?? null) : ($values[$term] ?? []));
         return $item;
@@ -111,6 +113,8 @@ final class PublicationRecordTest extends TestCase
         $this->assertNull(PublicationRecord::of($this->item('Propuesto', $stamp)));
         $this->assertNull(PublicationRecord::of($this->item('Publicado', $stamp, [], false)));
         $this->assertNull(PublicationRecord::of($this->item('Publicado', '')));
+        // Nothing guards the status of an item that is not a REA: anyone may have written it.
+        $this->assertNull(PublicationRecord::of($this->item('Publicado', $stamp, [], true, false)));
         $this->assertNull(PublicationRecord::of($this->item('Publicado', 'nope')));
     }
 }
