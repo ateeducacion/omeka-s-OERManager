@@ -27,7 +27,7 @@ With an [omeka-s-cli](https://github.com/GhentCDH/Omeka-S-Cli) release that supp
 |---|---|
 | `oer:integrity-check [--item <id>]` | Check the RDF integrity of every REA, or of one item, and list the issues (`--json`, `--csv`); exit 1 when one has errors |
 | `oer:resync-derived` | Recompute the derived stage subject and REA seal of every REA in the foreground, as the configuration page's job does (`--json` for the counts) |
-| `oer:stats-export` | Export one CSV of the statistics page: `--type completeness\|coverage` or `--dimension <name>` with an optional `--cross <name>`, `--year`, `--stage`, `--course`, `-o file` |
+| `oer:stats-export` | Export one CSV of the statistics page: `--type completeness\|coverage\|service` or `--dimension <name>` with an optional `--cross <name>`, `--year`, `--stage`, `--course`, `-o file` |
 | `oer:config-export [-o file]` | Export the settings of the configuration page as JSON, without the LLM API key |
 | `oer:config-import <file>` | Import settings from such a JSON file, or `-` for standard input; settings left out keep their value, and nothing is saved if one is invalid |
 | `oer:import-lot <lote.json> --site <id> --as <email> --allow-host <hosts>` | Import a migration lot (`oermanager-lot/1`) as proposed REA through the module's workflow; `--dry-run` fetches and imports nothing and writes its result to `resultado.dry-run.json`, `--max-mb` caps each medium (default 1024); writes the result next to the lot and exits 1 when a record fails |

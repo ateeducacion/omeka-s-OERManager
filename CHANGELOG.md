@@ -32,6 +32,8 @@ The contents of the last release candidate, once accepted by real users on a cop
   the use of artificial intelligence. (TASK-109)
 - E-mail notices, off by default: the team hears of each proposal, and its author of the rejection, with the
   reason, or the publication. (TASK-110)
+- The statistics show the review service: proposals waiting, days until the decision, decisions and reasons to
+  reject or discard, with their CSV. (TASK-111)
 
 ## [1.0.0-rc.1] - 2026-12-24
 

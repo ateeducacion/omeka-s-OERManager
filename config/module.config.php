@@ -293,7 +293,11 @@ return [
                     $container->get(Service\Stats\CompletenessAggregator::class),
                     $container->get(Service\Stats\CsvExport::class),
                     $container->get(Service\IntegrityChecker::class),
-                    $container->get(Service\Stats\CurriculumOutline::class)
+                    $container->get(Service\Stats\CurriculumOutline::class),
+                    new Service\Stats\WorkflowEventReader(
+                        static fn (string $sql, array $params): array => $container->get('Omeka\Connection')
+                            ->fetchAllAssociative($sql, $params)
+                    )
                 );
             },
             Service\Stats\CatalogSnapshot::class => function ($container) {

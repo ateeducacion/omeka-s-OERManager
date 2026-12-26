@@ -49,6 +49,7 @@ final class StatsReport
     private StageCounts $stageCounts;
     private SubjectCounts $subjectCounts;
     private CoverageMatrix $coverageMatrix;
+    private ServiceFigures $serviceFigures;
 
     public function __construct(
         CatalogSnapshot $catalogSnapshot,
@@ -58,7 +59,9 @@ final class StatsReport
         CompletenessAggregator $completenessAggregator,
         CsvExport $csvExport,
         IntegrityChecker $integrityChecker,
-        CurriculumOutline $curriculumOutline
+        CurriculumOutline $curriculumOutline,
+        // TASK-111: the transitions of the review service; null leaves its block out.
+        private readonly ?WorkflowEventReader $eventReader = null
     ) {
         $this->catalogSnapshot = $catalogSnapshot;
         $this->dimensionFacts = $dimensionFacts;
@@ -73,6 +76,7 @@ final class StatsReport
         $this->stageCounts = new StageCounts();
         $this->subjectCounts = new SubjectCounts();
         $this->coverageMatrix = new CoverageMatrix();
+        $this->serviceFigures = new ServiceFigures();
     }
 
     /**
@@ -112,6 +116,7 @@ final class StatsReport
             'years' => $years,
             'total' => count($facts),
             'hasUniverse' => $map->hasUniverse(),
+            'service' => $this->service($dataset['facts'], $year),
             'statsData' => [
                 'year' => $year,
                 'coverage' => $this->coverageMatrix->build($facts, $map, self::OTHER_STAGE),
@@ -147,6 +152,17 @@ final class StatsReport
                 ['error', $result['error']],
             ];
             return $this->csv(['estado', 'conteo'], $rows, $dataset['truncated'], "oer-completitud$suffix.csv");
+        }
+
+        if ('service' === $type) {
+            $dataset = $this->collect(false);
+            $figures = $this->service($dataset['facts'], $year);
+            return null === $figures ? null : $this->csv(
+                ['dato', 'motivo', 'valor'],
+                $this->serviceFigures->toRows($figures),
+                $dataset['truncated'],
+                "oer-servicio$suffix.csv"
+            );
         }
 
         $dimension = (string) ($query['dimension'] ?? '');
@@ -229,6 +245,22 @@ final class StatsReport
             $rows,
             $truncated,
             "oer-{$dimension}$suffix.csv"
+        );
+    }
+
+    /**
+     * The figures of the review service over the same REA as the rest of the
+     * page. Here the year is that of each decision, not that of the REA.
+     *
+     * @param array<int, array<string, mixed>> $facts unfiltered
+     * @return array<string,mixed>|null
+     */
+    private function service(array $facts, ?int $year): ?array
+    {
+        return null === $this->eventReader ? null : $this->serviceFigures->build(
+            array_intersect_key($this->eventReader->all(), $facts),
+            $year,
+            new \DateTimeImmutable()
         );
     }
 

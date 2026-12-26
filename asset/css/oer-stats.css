@@ -370,3 +370,61 @@
 .oer-stats-error {
     fill: var(--oer-bad);
 }
+
+/* Review service (TASK-111) ---------------------------------------------- */
+
+.oer-stats-figures {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 0.75rem;
+    margin: 0.75rem 0 1rem;
+}
+
+.oer-stats-figures > div {
+    display: flex;
+    flex-direction: column;
+    padding: 0.75rem;
+    border: 1px solid var(--oer-rule);
+    border-radius: 4px;
+}
+
+.oer-stats-figures dt {
+    font-weight: normal;
+    color: var(--oer-ink);
+}
+
+.oer-stats-figures dd {
+    margin: 0;
+}
+
+/* The term comes first in the page and the number first on screen. */
+.oer-stats-figures .oer-stats-figure {
+    order: -1;
+    font-weight: bold;
+    font-size: 1.75rem;
+    line-height: 1.2;
+    color: var(--oer-ink);
+}
+
+.oer-stats-reasons {
+    width: auto;
+    min-width: min(32rem, 100%);
+    table-layout: auto;
+    font-size: var(--oer-stats-text);
+}
+
+.oer-stats-reasons caption {
+    text-align: left;
+    font-weight: bold;
+}
+
+.oer-stats-reasons tbody th {
+    font-weight: normal;
+    text-align: left;
+}
+
+.oer-stats-reasons th:last-child,
+.oer-stats-reasons td {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
