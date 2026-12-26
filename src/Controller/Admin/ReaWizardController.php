@@ -13,6 +13,7 @@ use OERManager\Service\Curriculum\CurModel;
 use OERManager\Service\GovernanceService;
 use OERManager\Service\GovernanceSettings;
 use OERManager\Service\Wizard\DeclaredAnchoring;
+use OERManager\Service\Wizard\DescriptiveFields;
 use OERManager\Service\Wizard\DuplicateFinder;
 use OERManager\Service\Wizard\MediaMetadataReader;
 use OERManager\Service\Wizard\ReaWizardSave;
@@ -94,12 +95,15 @@ class ReaWizardController extends AbstractActionController
     private \Closure $vocabEntries;
     /** @var \Closure(string): bool */
     private \Closure $isUploadedFile;
+    /** @var \Closure(string): bool */
+    private \Closure $isInstalled;
 
     /**
      * @param callable(): ?list<array<string,mixed>> $templateProperties the REA template's
      *   properties (term, label, alternateLabel, required, dataTypes), null without a readable template
      * @param callable(int): list<array<string,string>> $vocabEntries entries of a CustomVocab
      * @param callable(string): bool|null $isUploadedFile `is_uploaded_file`, replaceable in tests
+     * @param callable(string): bool|null $isInstalled whether Omeka has a property (DescriptiveFields)
      */
     public function __construct(
         private readonly ReaWizardSave $save,
@@ -113,10 +117,12 @@ class ReaWizardController extends AbstractActionController
         callable $templateProperties,
         callable $vocabEntries,
         ?callable $isUploadedFile = null,
-        private readonly ?DeclaredAnchoring $anchoring = null
+        private readonly ?DeclaredAnchoring $anchoring = null,
+        ?callable $isInstalled = null
     ) {
         $this->templateProperties = \Closure::fromCallable($templateProperties);
         $this->vocabEntries = \Closure::fromCallable($vocabEntries);
+        $this->isInstalled = \Closure::fromCallable($isInstalled ?? static fn (string $term): bool => false);
         $this->isUploadedFile = \Closure::fromCallable($isUploadedFile ?? 'is_uploaded_file');
     }
 
@@ -318,7 +324,7 @@ class ReaWizardController extends AbstractActionController
             }
         }
         unset($field);
-        return $schema;
+        return DescriptiveFields::addTo($schema, $this->isInstalled);
     }
 
     /** The REA when the current user may resume it in the wizard, else null. */

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   missing, missingItems, firstIncomplete, summary, savePayload, contentKey, allowsNoCourse, neededToPropose, subReady, reachableSub, nextSub, previousSub, termText, recoverable, storageKey,
-  subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, withFirstValue, typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
+  subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, withFirstValue, toggledValue, wholeMinutes, typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty,
 } from '../../asset/js/core/wizardModel.js';
 
@@ -494,4 +494,12 @@ test('TASK-104: a cut title gives way to the full definition, without repeating 
   assert.equal(termText({ notation: 'S1', title: 'S1 · Uso de los…', definition: 'Uso de los números' }), 'Uso de los números');
   assert.equal(termText({ notation: 'S1', title: 'S1 · Conteo', definition: 'Largo' }), 'Conteo');
   assert.equal(termText({ notation: '', title: 'Uso de…', definition: '' }), 'Uso de…');
+});
+
+test('a list of several values keeps the others, and the minutes are whole (TASK-109)', () => {
+  assert.deepEqual(toggledValue(['a', 'other'], 'b', true), ['a', 'other', 'b']);
+  assert.deepEqual(toggledValue(['a', 'b'], 'a', true), ['b', 'a']);
+  assert.deepEqual(toggledValue(['a', 'other'], 'a', false), ['other']);
+  assert.deepEqual(toggledValue(undefined, 'a', false), []);
+  assert.deepEqual(['50', '5.6', '', '-3', 'x', '99999'].map(wholeMinutes), ['50', '6', '', '', '', '12000']);
 });

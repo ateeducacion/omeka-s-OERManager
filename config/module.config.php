@@ -139,7 +139,10 @@ return [
                     Service\Wizard\DeclaredAnchoring::forApi(
                         $api,
                         $container->get(Service\Curriculum\CurriculumTerms::class)
-                    )
+                    ),
+                    // TASK-109: whether Omeka has the property of a descriptive field.
+                    static fn (string $term): bool =>
+                        [] !== $api->search('properties', ['term' => $term])->getContent()
                 );
             },
             // TASK-011: batch AI proposal.

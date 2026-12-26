@@ -92,7 +92,7 @@ class ReaWizardSave
         foreach ($schema['data'] as $field) {
             $fields[(string) $field['term']] = $field;
         }
-        $values = $this->values((array) ($state['values'] ?? []), $fields);
+        $values = $this->values((array) ($state['values'] ?? []), $fields, $existing);
         if ('' === ($values[ReaWizardSchema::TITLE_TERM][0] ?? '')) {
             return ['ok' => false, 'error' => 'title_required'];
         }
@@ -244,13 +244,14 @@ class ReaWizardSave
 
     /**
      * Trimmed, non-empty strings of the schema's data terms only: anything
-     * else posted (the status, the ledger) is dropped here.
+     * else posted (the status, the ledger) is dropped here. So is a value that a
+     * descriptive field does not offer, unless the REA already had it.
      *
      * @param array<string,mixed> $posted
      * @param array<string,array<string,mixed>> $fields
      * @return array<string,list<string>>
      */
-    private function values(array $posted, array $fields): array
+    private function values(array $posted, array $fields, ?ItemRepresentation $existing): array
     {
         $values = [];
         foreach ($fields as $term => $field) {
@@ -258,6 +259,13 @@ class ReaWizardSave
                 array_map(static fn ($v) => trim(mb_substr((string) $v, 0, 10000)), (array) ($posted[$term] ?? [])),
                 static fn (string $v) => '' !== $v
             ));
+            if ($field['descriptive'] ?? false) {
+                $stored = null === $existing ? [] : self::stored($existing, $term);
+                $list = array_values(array_unique(array_filter(
+                    $list,
+                    static fn (string $v) => DescriptiveFields::accepts($field, $v) || in_array($v, $stored, true)
+                )));
+            }
             $values[$term] = $list;
         }
         return $values;
@@ -470,7 +478,10 @@ class ReaWizardSave
         if ('url' === ($field['control'] ?? '')) {
             return ['type' => 'uri', 'property_id' => $propertyId, '@id' => $value];
         }
-        if (null !== ($field['vocabId'] ?? null) || str_starts_with($dataType, 'customvocab:')) {
+        if (
+            null !== ($field['vocabId'] ?? null) || str_starts_with($dataType, 'customvocab:')
+            || ($field['descriptive'] ?? false)
+        ) {
             foreach ((array) ($field['options'] ?? []) as $option) {
                 // An item-set vocabulary links the chosen item (owner's report on PR #100).
                 if (isset($option['resource']) && (string) $option['resource'] === $value) {

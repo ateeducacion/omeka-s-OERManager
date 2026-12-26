@@ -285,6 +285,18 @@
     gap: 6px;
 }
 
+.oer-wizard .oer-wz-checks {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.oer-wizard .oer-wz-check {
+    padding: 4px 0;
+    color: var(--wz-ink);
+    font-size: 16px;
+}
+
 .oer-wizard .oer-wz-field-head {
     display: flex;
     flex-wrap: wrap;
