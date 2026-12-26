@@ -29,8 +29,14 @@ class StatusGuard
 {
     public const TERMS = [WorkflowStatus::STATUS_TERM, WorkflowStatus::NOTE_TERM];
 
-    /** Every term read for the guard: the two above and the accessibility warning (ADR-0037). */
-    private const GUARDED = [...self::TERMS, GovernanceFields::ACCESSIBILITY];
+    /** Of this term only the records WorkflowService writes are guarded (ADR-0044): the rest is free provenance. */
+    public const EVENTS_TERM = 'dcterms:provenance';
+
+    /** The workflow events and the responsible declarations accepted when proposing (ADR-0035). */
+    private const RECORD_MARKERS = [WorkflowEvent::MARKER, ResponsibleDeclaration::MARKER];
+
+    /** Every term read for the guard: the two above, the accessibility warning (ADR-0037) and the events. */
+    private const GUARDED = [...self::TERMS, GovernanceFields::ACCESSIBILITY, self::EVENTS_TERM];
 
     /**
      * @param array<string, list<array>> $before term => canonical values in the database
@@ -69,6 +75,42 @@ class StatusGuard
     {
         $term = GovernanceFields::ACCESSIBILITY;
         return !$scoped && 'global_admin' !== $role && ($before[$term] ?? []) !== ($after[$term] ?? []);
+    }
+
+    /**
+     * ADR-0044: the record of a transition is written by WorkflowService and by
+     * nobody else. Otherwise whoever may edit the item could forge who rejected
+     * it and why, or erase it. It does not matter whether the item is a REA:
+     * the markers are this module's own, and asking would let someone take the
+     * class off, erase the record and put the class back.
+     *
+     * @param array<string, list<array>> $before
+     * @param array<string, list<array>> $after
+     */
+    public function rejectsEvents(array $before, array $after, ?string $role, bool $scoped): bool
+    {
+        return !$scoped && 'global_admin' !== $role
+            && ($before[self::EVENTS_TERM] ?? []) !== ($after[self::EVENTS_TERM] ?? []);
+    }
+
+    /**
+     * Whether a canonical value takes part in the comparison. Trimmed, as
+     * WorkflowEvent::of() reads it: a marker with spaces is a marker too.
+     */
+    private static function guards(string $term, array $value): bool
+    {
+        if (self::EVENTS_TERM !== $term) {
+            return true;
+        }
+        foreach ($value['annotation'] as $annotation) {
+            if (
+                self::EVENTS_TERM === $annotation['term']
+                && in_array(trim($annotation['text']), self::RECORD_MARKERS, true)
+            ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -130,7 +172,7 @@ class StatusGuard
                 continue;
             }
             $annotationId = (int) ($row['value_annotation_id'] ?? 0);
-            $out[(string) $row['term']][] = self::canonical(
+            $value = self::canonical(
                 $row['type'],
                 $row['value'],
                 $row['uri'],
@@ -139,6 +181,9 @@ class StatusGuard
                 $row['is_public'],
                 $annotations[$annotationId] ?? []
             );
+            if (self::guards((string) $row['term'], $value)) {
+                $out[(string) $row['term']][] = $value;
+            }
         }
         return $out;
     }
@@ -164,7 +209,10 @@ class StatusGuard
                 $annotationTerm = self::term($annotationValue->getProperty());
                 $annotation[] = self::canonicalEntity($annotationValue, [], $annotationTerm);
             }
-            $out[$term][] = self::canonicalEntity($value, $annotation, null);
+            $canonical = self::canonicalEntity($value, $annotation, null);
+            if (self::guards($term, $canonical)) {
+                $out[$term][] = $canonical;
+            }
         }
         return $out;
     }

@@ -315,6 +315,8 @@ $recatalogAttr = $escape((string) json_encode(
         'discard' => [$canDiscard, $discardUrl, $translate('Descartar…'), $translate('Motivo del descarte'), $translate('Descartar'), $discardReasons ?? null],
         'unpublish' => [$canUnpublish, $unpublishUrl, $translate('Despublicar…'), $translate('Motivo para despublicar'), $translate('Despublicar'), false],
     ];
+    // One button proposes, unless there is something to read or to answer first.
+    $proposeForm = null !== $owner && (null !== $owner['declaration'] || WorkflowStatus::REJECTED === $workflowStatus);
     $hasActions = $canReject || $canPublish || $canDiscard || $canUnpublish || $canReopen || null !== $owner;
     ?>
     <?php if ($hasActions || $panelIssues['flow']): ?>
@@ -353,7 +355,7 @@ $recatalogAttr = $escape((string) json_encode(
                     aria-controls="oer-workflow-reason-<?php echo $escape($key); ?>"><?php echo $escape($toggle); ?></button>
             <?php endif; ?>
             <?php endforeach; ?>
-            <?php if (!empty($owner['canPropose']) && null === $owner['declaration']): ?>
+            <?php if (!empty($owner['canPropose']) && !$proposeForm): ?>
             <form method="post" action="<?php echo $escape($owner['proposeUrl']); ?>" class="oer-workflow-form oer-drawer-workflow-form">
                 <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
                 <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
@@ -403,11 +405,15 @@ $recatalogAttr = $escape((string) json_encode(
         <?php endif; ?>
         <?php endforeach; ?>
         <?php // TASK-088: the same declaration as on the item page and in the wizard. ?>
-        <?php if (!empty($owner['canPropose']) && null !== $owner['declaration']): ?>
+        <?php if (!empty($owner['canPropose']) && $proposeForm): ?>
         <form method="post" action="<?php echo $escape($owner['proposeUrl']); ?>" hidden id="oer-workflow-reason-propose"
               class="oer-workflow-form oer-drawer-workflow-form oer-workflow-reason oer-drawer-declaration">
             <input type="hidden" name="csrf" value="<?php echo $escape($workflowCsrf); ?>">
             <input type="hidden" name="id" value="<?php echo (int) $identity['id']; ?>">
+            <?php if (WorkflowStatus::REJECTED === $workflowStatus): ?>
+            <?php echo $this->partial('oer-manager/common/workflow-reply-field', ['fieldId' => 'oer-drawer-reply']); ?>
+            <?php endif; ?>
+            <?php if (null !== $owner['declaration']): ?>
             <strong><?php echo $escape($translate('Declaración responsable')); ?></strong>
             <div class="oer-drawer-declaration-text" id="oer-drawer-declaration-text"><?php echo $owner['declaration']['html']; // Safe: DeclarationHtml. ?></div>
             <label>
@@ -415,11 +421,20 @@ $recatalogAttr = $escape((string) json_encode(
                        aria-describedby="oer-drawer-declaration-text">
                 <?php echo $escape($translate('He leído la declaración y la acepto.')); ?>
             </label>
+            <?php endif; ?>
             <span class="oer-workflow-reason-actions">
                 <button type="submit" class="button"><?php echo $escape($translate('Proponer')); ?></button>
                 <button type="button" class="button oer-workflow-reason-cancel"><?php echo $escape($translate('Cancelar')); ?></button>
             </span>
         </form>
+        <?php endif; ?>
+        <?php if (!empty($lastReturn)): ?>
+        <div class="oer-workflow-return">
+            <p><b><?php echo $escape(sprintf($translate('Devuelto antes, el %s.'), $lastReturn['when'])); ?></b> <?php echo $escape($lastReturn['reason']); ?></p>
+            <?php if ('' !== $lastReturn['reply']): ?>
+            <p><b><?php echo $escape($translate('Respuesta de quien lo propuso:')); ?></b> <?php echo $escape($lastReturn['reply']); ?></p>
+            <?php endif; ?>
+        </div>
         <?php endif; ?>
         <?php if ($panelIssues['flow']): ?>
         <ul class="oer-integrity-issues oer-workflow-notes">

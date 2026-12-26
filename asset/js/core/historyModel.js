@@ -67,7 +67,10 @@ export function historyRows(history) {
             summary: entry.summary,
             isUndo: Boolean(entry.isUndo),
             changes,
-            hasReasons
+            hasReasons,
+            // ADR-0044: a workflow transition has no changes, but says what
+            // happened and why.
+            event: entry.event || null
         };
     });
 }

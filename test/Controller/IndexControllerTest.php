@@ -409,7 +409,7 @@ class IndexControllerTest extends TestCase
         unset($this->params->post['declaration']);
         $this->request->ajax = true;
         $this->assertTrue($this->controller->proposeAction()->getVariable('updated'));
-        $this->assertArrayNotHasKey('dcterms:provenance', $this->lastUpdate);
+        $this->assertStringNotContainsString('Declaración', json_encode($this->lastUpdate, JSON_UNESCAPED_UNICODE));
     }
 
     public function testWorkflowActionsReturnAjaxAndHtmlOutcomes(): void

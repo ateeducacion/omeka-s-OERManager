@@ -587,6 +587,8 @@ class Module extends AbstractModule implements InitProviderInterface
             static fn (string $privilege): bool => (bool) $acl->userIsAllowed($index, $privilege)
         );
         $buttons['canPropose'] = $buttons['canPropose'] && $item->userIsAllowed('update');
+        // ADR-0044: after a rejection the proposer may answer the curator.
+        $buttons['canReply'] = $buttons['canPropose'] && Service\Workflow\WorkflowStatus::REJECTED === $status;
         if ($buttons['canWithdraw']) {
             // ADR-0026 §8: only the owner takes their proposal back.
             $identity = $services->get('Omeka\AuthenticationService')->getIdentity();
@@ -668,6 +670,7 @@ class Module extends AbstractModule implements InitProviderInterface
             SELECT p2.id FROM property p2 JOIN vocabulary v2 ON v2.id = p2.vocabulary_id
             WHERE (v2.prefix = 'curation' AND p2.local_name IN ('status', 'note'))
                 OR (v2.prefix = 'schema' AND p2.local_name = 'accessibilitySummary')
+                OR (v2.prefix = 'dcterms' AND p2.local_name = 'provenance')
         )
         LEFT JOIN property p ON p.id = v.property_id
         LEFT JOIN vocabulary pv ON pv.id = p.vocabulary_id
@@ -706,7 +709,7 @@ class Module extends AbstractModule implements InitProviderInterface
         $after = Service\Workflow\StatusGuard::fromEntityValues($entity->getValues());
         $isLearningResource = $lr === Service\Workflow\StatusGuard::term($entity->getResourceClass());
 
-        $before = [];
+        $stored = [];
         $wasLearningResource = false;
         if (null !== $entity->getId()) {
             $connection = $services->get('Omeka\Connection');
@@ -722,10 +725,9 @@ class Module extends AbstractModule implements InitProviderInterface
                 sprintf(self::WORKFLOW_ANNOTATIONS_SQL, implode(', ', array_fill(0, count($annotationIds), '?'))),
                 $annotationIds
             );
-            if ($wasLearningResource) {
-                $before = Service\Workflow\StatusGuard::fromRows($rows, $annotationRows);
-            }
+            $stored = Service\Workflow\StatusGuard::fromRows($rows, $annotationRows);
         }
+        $before = $wasLearningResource ? $stored : [];
 
         $identity = $services->get('Omeka\AuthenticationService')->getIdentity();
         /** @var Service\Workflow\StatusGuard $guard */
@@ -737,6 +739,13 @@ class Module extends AbstractModule implements InitProviderInterface
             $message = 'El estado y el motivo del flujo de curación de un recurso educativo solo cambian con '
                 . 'sus acciones (proponer, rechazar, publicar…), no a mano.'; // @translate
             $event->getParam('errorStore')->addError(Service\Workflow\WorkflowStatus::STATUS_TERM, $message);
+        }
+
+        // ADR-0044: what the workflow recorded is not an editable field, whatever the item's class is now.
+        if ($guard->rejectsEvents($stored, $after, $identity?->getRole(), $scope->covers($entityId))) {
+            $message = 'El registro de lo que hizo el flujo de curación no se puede añadir, cambiar ni borrar '
+                . 'a mano.'; // @translate
+            $event->getParam('errorStore')->addError(Service\Workflow\StatusGuard::EVENTS_TERM, $message);
         }
 
         // ADR-0037: asked last, as it reads the database. A new item has no warning to protect.

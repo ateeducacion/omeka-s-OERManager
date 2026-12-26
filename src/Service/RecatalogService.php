@@ -6,6 +6,7 @@ use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\Curriculum\CurModel;
 use OERManager\Service\Curriculum\CurriculumTerms;
 use OERManager\Service\Governance\CurationHistory;
+use OERManager\Service\Workflow\WorkflowEvent;
 use Omeka\Api\Manager as ApiManager;
 use Omeka\Api\Representation\AbstractResourceEntityRepresentation;
 use Omeka\Api\Representation\ItemRepresentation;
@@ -254,11 +255,12 @@ class RecatalogService
     {
         $item = $this->api->read('items', $itemId)->getContent();
         $events = $this->eventsOf($item);
-        if ([] === $events) {
-            return [];
-        }
         $titles = $this->titlesFor(CurationHistory::referencedIds($events), $this->dimensionsOf($events));
-        return CurationHistory::rows($events, $titles);
+        // ADR-0044: what the workflow did is part of the same story, though undo never touches it.
+        return CurationHistory::merge(
+            CurationHistory::rows($events, $titles),
+            CurationHistory::workflowRows(WorkflowEvent::of($item))
+        );
     }
 
     /**

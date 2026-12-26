@@ -28,6 +28,7 @@ use OERManager\Service\Curriculum\CurriculumTerms;
 use OERManager\Service\GovernanceSettings;
 use OERManager\Service\Governance\GovernanceFields;
 use OERManager\Service\Governance\IntegrityPolicy;
+use OERManager\Service\Governance\CurationHistory;
 use OERManager\Service\GovernanceService;
 use OERManager\Service\IdConstraintResolver;
 use OERManager\Service\IntegrityChecker;
@@ -47,6 +48,7 @@ use OERManager\Service\Workflow\ReaWritePolicy;
 use OERManager\Service\Workflow\RecatalogRule;
 use OERManager\Service\Workflow\DeclarationHtml;
 use OERManager\Service\Workflow\ResponsibleDeclaration;
+use OERManager\Service\Workflow\WorkflowEvent;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
@@ -1124,6 +1126,7 @@ class IndexController extends AbstractActionController
             // volver a deducirlo de la fila de la tabla.
             'rail' => $result->getStatus(),
             'workflowStatus' => $status,
+            'lastReturn' => $this->lastReturn($item, $status),
             'canReject' => $buttons['canReject'],
             'canPublish' => $buttons['canPublish'],
             'canDiscard' => $buttons['canDiscard'],
@@ -1145,6 +1148,18 @@ class IndexController extends AbstractActionController
             'governanceApplyUrl' => $this->url()->fromRoute('admin/oer-manager', ['action' => 'governance-apply']),
             'recatalog' => $this->recatalogPanel($item, $panel['current'] ?? []),
         ]);
+    }
+
+    /**
+     * ADR-0044: a REA proposed again says when it was given back, why, and what
+     * its proposer answered, so the curator does not take it for a new one.
+     *
+     * @return array{when:string,reason:string,reply:string}|null
+     */
+    private function lastReturn(ItemRepresentation $item, ?string $status): ?array
+    {
+        $last = WorkflowStatus::PROPOSED === $status ? WorkflowEvent::lastReturn(WorkflowEvent::of($item)) : null;
+        return null === $last ? null : ['when' => CurationHistory::formatWhen($last['when'])] + $last;
     }
 
     /**
@@ -1676,7 +1691,12 @@ class IndexController extends AbstractActionController
                 if (!$declaration->accepts($this->params()->fromPost('declaration'))) {
                     return ['updated' => false, 'error' => ResponsibleDeclaration::ERROR];
                 }
-                return $this->workflowService->propose($item, $who, $declaration->record());
+                return $this->workflowService->propose(
+                    $item,
+                    $who,
+                    $declaration->record(),
+                    (string) $this->params()->fromPost('reply', '')
+                );
             }
         );
     }

@@ -853,3 +853,32 @@
     color: var(--ae-muted);
     font: 400 13px/1.4 var(--ae-sans);
 }
+
+/* ADR-0044: the workflow in the history, and what a REA proposed again was given back for. */
+#oer-detail-sidebar .oer-history-flow::before {
+    border-radius: 2px;
+    background: var(--ae-muted);
+}
+
+#oer-detail-sidebar .oer-history-flow .oer-history-header,
+#oer-detail-sidebar .oer-history-flow .oer-history-what {
+    display: block;
+}
+
+#oer-detail-sidebar .oer-history-detail,
+#oer-detail-sidebar .oer-workflow-return p {
+    margin: 4px 0 0;
+    overflow-wrap: anywhere;
+}
+
+#oer-detail-sidebar .oer-workflow-return {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-left: 3px solid var(--ae-muted);
+    background: var(--ae-surface);
+}
+
+#oer-detail-sidebar .oer-workflow-reply + textarea {
+    width: 100%;
+    margin: 4px 0 10px;
+}

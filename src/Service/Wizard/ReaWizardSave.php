@@ -75,7 +75,8 @@ class ReaWizardSave
      *   (in order, each with a `key`: `{kind:upload,token}` or `{kind:media,id}`,
      *   a media the REA already has; a `{kind:url}` is refused, ADR-0025 addendum 2),
      *   `alignment` (term => ids), `propose` (bool), `declaration` (the version of the
-     *   responsible declaration the person accepted, needed to propose, TASK-088)
+     *   responsible declaration the person accepted, needed to propose, TASK-088), `reply`
+     *   (what the proposer answers after a rejection, ADR-0044)
      * @param array{data:list<array<string,mixed>>} $schema ReaWizardSchema data fields with their `options`
      * @return array<string,mixed>
      */
@@ -139,7 +140,8 @@ class ReaWizardSave
             $keepTemplate,
             $contributor,
             (bool) ($state['propose'] ?? false),
-            $state['declaration'] ?? null
+            $state['declaration'] ?? null,
+            is_string($state['reply'] ?? null) ? $state['reply'] : ''
         );
         if (!$answer['ok'] && [] !== $media['created']) {
             $answer['created'] = $media['created'];
@@ -171,7 +173,8 @@ class ReaWizardSave
         bool $keepTemplate,
         string $contributor,
         bool $propose,
-        mixed $declaration
+        mixed $declaration,
+        string $reply
     ): array {
         $step = self::STEP_MEDIA;
         try {
@@ -221,7 +224,7 @@ class ReaWizardSave
             if (!$current->accepts($declaration)) {
                 return ['ok' => false, 'id' => $id, 'error' => ResponsibleDeclaration::ERROR];
             }
-            $proposed = $this->workflow->propose($item, $contributor, $current->record());
+            $proposed = $this->workflow->propose($item, $contributor, $current->record(), $reply);
             if (!($proposed['updated'] ?? false)) {
                 return ['ok' => false, 'id' => $id, 'error' => (string) ($proposed['error'] ?? 'invalid_transition')];
             }

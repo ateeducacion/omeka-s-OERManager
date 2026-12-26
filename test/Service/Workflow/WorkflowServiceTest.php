@@ -6,6 +6,7 @@ namespace OERManager\Test\Service\Workflow;
 
 use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\Workflow\ResponsibleDeclaration;
+use OERManager\Service\Workflow\WorkflowEvent;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
@@ -23,6 +24,7 @@ final class WorkflowServiceTest extends TestCase
         'dcterms:contributor' => 7,
         'dcterms:modified' => 8,
         'dcterms:provenance' => 9,
+        'dcterms:replaces' => 10,
     ];
 
     /** @var list<array<string,mixed>> */
@@ -158,7 +160,8 @@ final class WorkflowServiceTest extends TestCase
         $service->propose($this->rea(null), 'Ana', 'Lo que se aceptó');
 
         $this->written(0); // only status and note are cleared: earlier acceptances stay
-        [$record] = $this->writes[0]['dcterms:provenance'];
+        [$record, $event] = $this->writes[0]['dcterms:provenance'];
+        $this->assertSame(WorkflowEvent::MARKER, $event['@annotation']['dcterms:provenance'][0]['@value']);
         $this->assertFalse($record['is_public']);
         $this->assertSame('Lo que se aceptó', $record['@value']);
         $annotation = $record['@annotation'];
@@ -174,6 +177,50 @@ final class WorkflowServiceTest extends TestCase
     public function testProposingWithoutADeclarationRecordsNone(): void
     {
         $this->service()->propose($this->rea(null), 'Importer');
+        $this->assertSame([WorkflowEvent::MARKER], array_map(
+            static fn (array $value) => $value['@annotation']['dcterms:provenance'][0]['@value'],
+            $this->writes[0]['dcterms:provenance']
+        ));
+    }
+
+    /** ADR-0044: every transition leaves its own private, appended record with its reason or reply. */
+    public function testEveryTransitionAppendsItsPrivateEvent(): void
+    {
+        $service = $this->service();
+        $service->propose($this->rea('Rechazado'), 'Ana', null, str_repeat('á', 250));
+        $service->reject($this->rea('Propuesto'), WorkflowReason::term('Enlaces rotos', 'customvocab:41', 'el de la página 2'), 'Cu');
+        $service->publish($this->rea('Propuesto'), 'Cu');
+        $service->unpublish($this->rea('Publicado', true), 'Licencia', 'Cu');
+        $service->discard($this->rea('Rechazado'), WorkflowReason::literal('Duplicado'), 'Cu');
+        $service->reopen($this->rea('Descartado'), 'Cu');
+        $service->withdraw($this->rea('Propuesto'), 'Ana');
+        $expected = [
+            ['propose', 'Rechazado', 'Propuesto', str_repeat('á', 200)],
+            ['reject', 'Propuesto', 'Rechazado', 'Enlaces rotos — el de la página 2'],
+            ['publish', 'Propuesto', 'Publicado', ''],
+            ['unpublish', 'Publicado', 'Propuesto', 'Licencia'],
+            ['discard', 'Rechazado', 'Descartado', 'Duplicado'],
+            ['reopen', 'Descartado', 'Propuesto', ''],
+            ['withdraw', 'Propuesto', '', ''],
+        ];
+        foreach ($expected as $i => [$action, $from, $to, $detail]) {
+            [$event] = $this->writes[$i]['dcterms:provenance'];
+            $this->assertFalse($event['is_public']);
+            $this->assertNotContains(9, $this->writes[$i]['clear_property_values'], 'never cleared');
+            $this->assertSame(
+                ['v' => 1, 'action' => $action, 'from' => $from, 'to' => $to, 'detail' => $detail],
+                WorkflowEvent::decode($event['@annotation']['dcterms:replaces'][0]['@value'])
+            );
+        }
+        $this->assertSame('Rechazado: Enlaces rotos — el de la página 2', $this->writes[1]['dcterms:provenance'][0]['@value']);
+    }
+
+    /** Without the properties the transition still works; it just leaves no event. */
+    public function testATransitionWithoutTheEventPropertiesStillWrites(): void
+    {
+        $ids = self::PROPERTY_IDS;
+        unset($ids['dcterms:replaces']);
+        $this->assertTrue($this->service($ids)->publish($this->rea('Propuesto'), 'Cu')['updated']);
         $this->assertArrayNotHasKey('dcterms:provenance', $this->writes[0]);
     }
 

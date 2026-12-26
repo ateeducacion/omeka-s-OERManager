@@ -53,14 +53,30 @@ final class WorkflowService
      * transition. The caller requires it from people; the lot import proposes
      * without one, and none is recorded.
      *
+     * `$reply` is what the proposer answers to the curator after a rejection
+     * (ADR-0044): it stays in the transition's own event.
+     *
      * @return array{updated:bool, status?:string, error?:string}
      */
-    public function propose(ItemRepresentation $item, string $contributor, ?string $declaration = null): array
-    {
+    public function propose(
+        ItemRepresentation $item,
+        string $contributor,
+        ?string $declaration = null,
+        string $reply = ''
+    ): array {
         if (!WorkflowStatus::canPropose($this->statusOf($item), (bool) $item->isPublic())) {
             return self::invalid();
         }
-        return $this->transition($item, WorkflowStatus::PROPOSED, null, null, $contributor, $declaration);
+        return $this->transition(
+            WorkflowEvent::PROPOSE,
+            $item,
+            WorkflowStatus::PROPOSED,
+            null,
+            null,
+            $contributor,
+            $declaration,
+            WorkflowReason::cut($reply)
+        );
     }
 
     public const WITHDRAWN_NOTE = 'Propuesta retirada por quien la propuso.'; // @translate
@@ -83,12 +99,21 @@ final class WorkflowService
             return ['updated' => false, 'error' => 'missing_property'];
         }
         $note = $this->literal($notePropertyId, self::WITHDRAWN_NOTE);
+        $now = $this->writer->stamp();
         $note['@annotation'] = $this->writer->annotation(
             $contributor,
-            $this->writer->stamp(),
+            $now,
             sprintf(self::PROVENANCE, 'retirada')
         );
         $data = [WorkflowStatus::STATUS_TERM => [], WorkflowStatus::NOTE_TERM => [$note]];
+        $event = $this->eventValue(
+            WorkflowEvent::build(WorkflowEvent::WITHDRAW, $this->statusOf($item), null),
+            $contributor,
+            $now
+        );
+        if (null !== $event) {
+            $data['dcterms:provenance'] = [$event];
+        }
         $this->scope->run(
             (int) $item->id(),
             fn () => $this->writer->commit((int) $item->id(), [$statusPropertyId, $notePropertyId], $data)
@@ -102,7 +127,14 @@ final class WorkflowService
         if (!WorkflowStatus::canReject($this->statusOf($item))) {
             return self::invalid();
         }
-        return $this->transition($item, WorkflowStatus::REJECTED, $reason, null, $contributor);
+        return $this->transition(
+            WorkflowEvent::REJECT,
+            $item,
+            WorkflowStatus::REJECTED,
+            $reason,
+            null,
+            $contributor
+        );
     }
 
     /**
@@ -116,7 +148,14 @@ final class WorkflowService
         if (!WorkflowStatus::canDiscard($this->statusOf($item))) {
             return self::invalid();
         }
-        return $this->transition($item, WorkflowStatus::DISCARDED, $reason, false, $contributor);
+        return $this->transition(
+            WorkflowEvent::DISCARD,
+            $item,
+            WorkflowStatus::DISCARDED,
+            $reason,
+            false,
+            $contributor
+        );
     }
 
     /** Descartado → Propuesto (sigue privado). @return array{updated:bool, status?:string, error?:string} */
@@ -125,7 +164,14 @@ final class WorkflowService
         if (!WorkflowStatus::canReopen($this->statusOf($item))) {
             return self::invalid();
         }
-        return $this->transition($item, WorkflowStatus::PROPOSED, null, null, $contributor);
+        return $this->transition(
+            WorkflowEvent::REOPEN,
+            $item,
+            WorkflowStatus::PROPOSED,
+            null,
+            null,
+            $contributor
+        );
     }
 
     /**
@@ -139,7 +185,14 @@ final class WorkflowService
         if (!WorkflowStatus::canPublish($this->statusOf($item), (bool) $item->isPublic())) {
             return self::invalid();
         }
-        return $this->transition($item, WorkflowStatus::PUBLISHED, null, true, $contributor);
+        return $this->transition(
+            WorkflowEvent::PUBLISH,
+            $item,
+            WorkflowStatus::PUBLISHED,
+            null,
+            true,
+            $contributor
+        );
     }
 
     /**
@@ -154,6 +207,7 @@ final class WorkflowService
             return self::invalid();
         }
         return $this->transition(
+            WorkflowEvent::UNPUBLISH,
             $item,
             WorkflowStatus::PROPOSED,
             WorkflowReason::literal($reason),
@@ -177,15 +231,18 @@ final class WorkflowService
      * @param WorkflowReason|null $note null = clear `curation:note`
      * @param bool|null $isPublic null = no tocar la visibilidad
      * @param string|null $declaration the accepted responsible declaration, recorded (TASK-088)
+     * @param string $reply the proposer's answer, kept in the event only (ADR-0044)
      * @return array{updated:bool, status?:string, error?:string}
      */
     private function transition(
+        string $action,
         ItemRepresentation $item,
         string $status,
         ?WorkflowReason $note,
         ?bool $isPublic,
         string $contributor,
-        ?string $declaration = null
+        ?string $declaration = null,
+        string $reply = ''
     ): array {
         $statusPropertyId = $this->writer->propertyId(WorkflowStatus::STATUS_TERM);
         if (null === $statusPropertyId) {
@@ -218,11 +275,43 @@ final class WorkflowService
             $record['@annotation'] = $this->writer->annotation($contributor, $now, ResponsibleDeclaration::MARKER);
             $data['dcterms:provenance'] = [$record];
         }
+        $detail = null === $note ? $reply : implode(' — ', array_filter([$note->text, $note->detail]));
+        $event = $this->eventValue(
+            WorkflowEvent::build($action, $this->statusOf($item), $status, $detail),
+            $contributor,
+            $now
+        );
+        if (null !== $event) {
+            $data['dcterms:provenance'][] = $event;
+        }
         if (null !== $isPublic) {
             $data['o:is_public'] = $isPublic;
         }
         $this->scope->run((int) $item->id(), fn () => $this->writer->commit((int) $item->id(), $clear, $data));
         return ['updated' => true, 'status' => $status];
+    }
+
+    /**
+     * The transition's own record (ADR-0044): appended, never cleared. Null when
+     * the installation lacks the properties: no trace is better than half of
+     * one, as in CurationWriter::eventValue().
+     *
+     * @param array{v:int,action:string,from:string,to:string,detail:string} $payload
+     * @return array<string,mixed>|null
+     */
+    private function eventValue(array $payload, string $contributor, string $when): ?array
+    {
+        $propertyId = $this->writer->propertyId('dcterms:provenance');
+        $annotation = $this->writer->annotationValues([
+            'dcterms:contributor' => $contributor,
+            'dcterms:modified' => $when,
+            'dcterms:provenance' => WorkflowEvent::MARKER,
+            'dcterms:replaces' => WorkflowEvent::encode($payload),
+        ]);
+        if (null === $propertyId || !isset($annotation['dcterms:replaces'])) {
+            return null;
+        }
+        return $this->literal($propertyId, WorkflowEvent::summary($payload)) + ['@annotation' => $annotation];
     }
 
     /** @return array{type:string, property_id:int, '@value':string, is_public:false} */

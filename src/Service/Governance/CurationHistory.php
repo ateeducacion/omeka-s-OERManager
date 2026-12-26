@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Service\Governance;
 
 use OERManager\Service\CurationEvent;
+use OERManager\Service\Workflow\WorkflowEvent;
 
 /**
  * Modelo de presentación del historial de curación (ADR-0015).
@@ -61,6 +62,45 @@ final class CurationHistory
             ];
         }
 
+        return $rows;
+    }
+
+    /**
+     * The workflow's transitions as rows of the same history (ADR-0044): no
+     * changes, and an `event` that says what happened and the reason or reply.
+     *
+     * @param list<array{when:string,contributor:string,summary:string,payload:array<string,mixed>}> $events
+     * @return list<array<string,mixed>>
+     */
+    public static function workflowRows(array $events): array
+    {
+        return array_map(static fn (array $event): array => [
+            'when' => (string) $event['when'],
+            'whenLabel' => self::formatWhen((string) $event['when']),
+            'contributor' => (string) $event['contributor'],
+            'summary' => (string) $event['summary'],
+            'isUndo' => false,
+            'changes' => [],
+            'event' => [
+                'action' => (string) $event['payload']['action'],
+                'label' => WorkflowEvent::LABELS[$event['payload']['action']],
+                'detail' => (string) $event['payload']['detail'],
+            ],
+        ], $events);
+    }
+
+    /**
+     * Both kinds of row, newest first. At the same instant the workflow goes
+     * first: «Confirmar y publicar» writes the anchoring and then publishes.
+     *
+     * @param list<array<string,mixed>> $curation
+     * @param list<array<string,mixed>> $workflow
+     * @return list<array<string,mixed>>
+     */
+    public static function merge(array $curation, array $workflow): array
+    {
+        $rows = [...$workflow, ...$curation];
+        usort($rows, static fn (array $a, array $b): int => $b['when'] <=> $a['when']);
         return $rows;
     }
 
@@ -200,7 +240,7 @@ final class CurationHistory
      * Un `when` que no se pudiera parsear (dato de otra fuente, versión futura
      * del formato) cae al propio crudo en vez de reventar el historial entero.
      */
-    private static function formatWhen(string $when): string
+    public static function formatWhen(string $when): string
     {
         try {
             $date = new \DateTimeImmutable($when);

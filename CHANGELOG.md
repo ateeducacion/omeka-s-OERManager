@@ -15,6 +15,11 @@ The contents of the last release candidate, once accepted by real users on a cop
   URL (a version later than 1.0.1). Otherwise they are loaded as ZIP files, as before, and the result says
   why. (TASK-072)
 
+### Added
+
+- The history shows each proposal, rejection with its reason, withdrawal and publication. Whoever proposes
+  again a rejected resource can answer the curator. (TASK-103)
+
 ## [1.0.0-rc.1] - 2026-12-24
 
 Release candidate of the first version, to rehearse the deployment and the acceptance. **Not for production yet.**
