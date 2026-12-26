@@ -36,6 +36,8 @@ The contents of the last release candidate, once accepted by real users on a cop
   reject or discard, with their CSV. (TASK-111)
 - Count of openings and downloads of each published REA, off by default and without personal data, with its block
   in the statistics and its CSV. (TASK-112)
+- «Mis recursos educativos» shows the openings and downloads of each published REA, and offers its record of
+  publication to print when an administrator turns it on. (TASK-113)
 
 ## [1.0.0-rc.1] - 2026-12-24
 

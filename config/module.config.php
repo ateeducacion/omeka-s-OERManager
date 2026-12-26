@@ -72,7 +72,8 @@ return [
                     ),
                     // TASK-106: the wizard's duplicate warning, before publishing.
                     $container->get(Service\Wizard\DuplicateFinder::class),
-                    $container->get(Service\Workflow\WorkflowNotifier::class)
+                    $container->get(Service\Workflow\WorkflowNotifier::class),
+                    $container->get(Service\Usage\UsageCounter::class)
                 );
             },
             Controller\Site\UsageController::class => fn ($container) => new Controller\Site\UsageController(

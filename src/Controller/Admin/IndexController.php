@@ -41,7 +41,9 @@ use OERManager\Service\RecatalogService;
 use OERManager\Service\ResourceTypeVocab;
 use OERManager\Service\Wizard\ResourceTypeExtensions;
 use OERManager\Service\Wizard\DuplicateFinder;
+use OERManager\Service\Usage\UsageCounter;
 use OERManager\Service\Workflow\Actor;
+use OERManager\Service\Workflow\PublicationRecord;
 use OERManager\Service\Workflow\ReasonVocabularies;
 use OERManager\Service\Workflow\ReaState;
 use OERManager\Service\Workflow\ReaStateReader;
@@ -151,7 +153,9 @@ class IndexController extends AbstractActionController
         // TASK-106: the wizard's duplicate warning, also for whoever publishes.
         private readonly ?DuplicateFinder $duplicateFinder = null,
         // TASK-110: e-mail notices of the workflow.
-        private readonly ?WorkflowNotifier $notifier = null
+        private readonly ?WorkflowNotifier $notifier = null,
+        // TASK-113: how much each REA of the owner is used.
+        private readonly ?UsageCounter $usageCounter = null
     ) {
         $this->masterViewQuery = $masterViewQuery;
         $this->curriculumSearch = $curriculumSearch;
@@ -356,7 +360,8 @@ class IndexController extends AbstractActionController
      * proposer, who withdraws it. `continueUrl` is the wizard, which resumes a
      * private Borrador or Rechazado REA (ReaWizardController::resumable()).
      *
-     * @return array{mayEdit:bool, mayWithdraw:bool, continueUrl:?string, siteUrl:?string}
+     * @return array{mayEdit:bool, mayWithdraw:bool, continueUrl:?string, siteUrl:?string,
+     *     usage:?array{open:int, download:int}, recordUrl:?string}
      */
     private function proposalRights(ItemRepresentation $item): array
     {
@@ -380,15 +385,41 @@ class IndexController extends AbstractActionController
             'continueUrl' => $canContinue
                 ? $this->url()->fromRoute(ReaWizardController::ROUTE) . '?id=' . (int) $item->id()
                 : null,
-            'siteUrl' => $this->publicUrl($item),
+            'siteUrl' => $url = $this->publicUrl($item),
+            // TASK-113: null while it is not counted, or for a REA nobody can open.
+            'usage' => null === $url || null === ($totals = $this->usageCounter?->totals())
+                ? null
+                : $totals[(int) $item->id()] ?? ['open' => 0, 'download' => 0],
+            'recordUrl' => null !== $url
+                && $this->settings->get(GovernanceSettings::PUBLICATION_RECORD)
+                && null !== PublicationRecord::of($item)
+                ? $this->url()->fromRoute('admin/oer-manager', ['action' => 'publication-record'])
+                    . '?id=' . (int) $item->id()
+                : null,
         ];
     }
 
+    /** The record of publication, to print or save (TASK-113, ADR-0052): only for the REA's owner. */
+    public function publicationRecordAction()
+    {
+        $item = $this->settings->get(GovernanceSettings::PUBLICATION_RECORD) ? $this->panelItem() : null;
+        $url = null !== $item && $this->isOwner($item) ? $this->publicUrl($item, true) : null;
+        $record = null === $url ? null : PublicationRecord::of($item);
+        if (null === $record) {
+            return $this->rowNotFound();
+        }
+        return $this->rowView('oer-manager/admin/index/publication-record', $record + [
+            'url' => $url,
+            'proposer' => (string) $this->identity()->getName(),
+            'issuer' => (string) $this->settings->get('installation_title', ''),
+        ]);
+    }
+
     /** The page of a public REA on the REA site, or null when a visitor would not reach it. */
-    private function publicUrl(ItemRepresentation $item): ?string
+    private function publicUrl(ItemRepresentation $item, bool $absolute = false): ?string
     {
         $site = $item->isPublic() ? ($item->sites()[$this->reaSite->governingSiteId()] ?? null) : null;
-        return null !== $site && $site->isPublic() ? (string) $item->siteUrl($site->slug()) : null;
+        return null !== $site && $site->isPublic() ? (string) $item->siteUrl($site->slug(), $absolute) : null;
     }
 
     /**

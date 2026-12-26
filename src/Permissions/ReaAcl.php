@@ -69,6 +69,8 @@ final class ReaAcl
                 'my-proposals',
                 // TASK-094: one row of that page, after a change in the panel.
                 'my-proposals-row',
+                // TASK-113: the record of publication of a REA of their own.
+                'publication-record',
                 // TASK-035 §3 (owner decision 2026-11-18): the detail panel,
                 // opened from «Mis propuestas», and the re-cataloguer. Which
                 // REA and in which state is RecatalogRule's call (their own,
@@ -124,6 +126,7 @@ final class ReaAcl
                 // TASK-077: curators also add REA with the wizard, from «Mis propuestas».
                 'my-proposals',
                 'my-proposals-row',
+                'publication-record',
             ],
         ],
         StatsController::class => [

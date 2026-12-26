@@ -29,4 +29,9 @@ class ItemRepresentation extends AbstractResourceEntityRepresentation
     {
         return null;
     }
+
+    public function siteUrl($siteSlug = null, $canonical = false)
+    {
+        return ($canonical ? 'https://example.org' : '') . "/s/$siteSlug/item";
+    }
 }
