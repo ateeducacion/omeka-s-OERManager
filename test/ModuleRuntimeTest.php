@@ -114,6 +114,104 @@ class ModuleRuntimeTest extends TestCase
         }
     }
 
+    /** TASK-107: a proposer who asks for the master view is sent to their list; whoever may see it is not. */
+    public function testAProposerIsSentFromTheMasterViewToTheirList(): void
+    {
+        foreach (['rea_proponente' => true, 'rea_curador' => false] as $role => $isSent) {
+            $response = new class {
+                public ?int $status = null;
+                public array $headers = [];
+                public function getHeaders(): static
+                {
+                    return $this;
+                }
+                public function addHeaderLine(string $name, string $value): void
+                {
+                    $this->headers[$name] = $value;
+                }
+                public function setStatusCode(int $status): void
+                {
+                    $this->status = $status;
+                }
+            };
+            $event = new class ($response) extends \Laminas\Mvc\MvcEvent {
+                public function __construct(private object $answer)
+                {
+                }
+                public function getRouteMatch()
+                {
+                    return new class {
+                        public function getMatchedRouteName(): string
+                        {
+                            return 'admin/oer-manager';
+                        }
+                        public function getParam(string $name): string
+                        {
+                            return 'index';
+                        }
+                    };
+                }
+                public function getResponse()
+                {
+                    return $this->answer;
+                }
+            };
+            $acl = new class ($role) {
+                public function __construct(private string $role)
+                {
+                }
+                public function userIsAllowed(string $resource, string $privilege): bool
+                {
+                    return 'my-proposals' === $privilege || 'rea_curador' === $this->role;
+                }
+            };
+            $module = $this->module(['Omeka\Acl' => $acl, 'ViewHelperManager' => $this->urls()]);
+
+            $this->assertSame($isSent ? $response : null, $module->sendProposerHome($event));
+            $this->assertSame($isSent ? 302 : null, $response->status);
+            $this->assertSame($isSent ? ['Location' => '/admin/oer-manager/my-proposals'] : [], $response->headers);
+        }
+    }
+
+    /** TASK-107: only the dashboard is replaced, and only for proposers. */
+    public function testAfterSigningInAProposerGoesToTheirList(): void
+    {
+        $module = $this->module(['ViewHelperManager' => $this->urls()]);
+        $storage = \Laminas\Session\Container::getDefaultManager()->getStorage();
+        foreach ([
+            ['rea_proponente', '/admin', '/admin/oer-manager/my-proposals'],
+            ['rea_proponente', '/admin/item/5', '/admin/item/5'],
+            ['rea_curador', '/admin', '/admin'],
+        ] as [$role, $target, $expected]) {
+            $storage->offsetSet('redirect_url', $target);
+            $user = new class ($role) {
+                public function __construct(private string $role)
+                {
+                }
+                public function getRole(): string
+                {
+                    return $this->role;
+                }
+            };
+            $module->chooseLoginTarget(new Event('user.login', $user));
+            $this->assertSame($expected, $storage->offsetGet('redirect_url'), $role . ' ' . $target);
+        }
+        $storage->offsetSet('redirect_url', '/admin');
+        $module->chooseLoginTarget(new Event('user.login', 'not a user'));
+        $this->assertSame('/admin', $storage->offsetGet('redirect_url'));
+    }
+
+    private function urls(): object
+    {
+        return new class {
+            public function get(string $name): \Closure
+            {
+                return static fn (string $route, array $params = []): string =>
+                    '/' . $route . (isset($params['action']) ? '/' . $params['action'] : '');
+            }
+        };
+    }
+
     /** TASK-064 (ADR-0022): the upgrade removes the settings of the ADR-0009 graph, and only those. */
     public function testUpgradeDeletesTheLegacyCurriculumSettings(): void
     {
