@@ -148,8 +148,17 @@ Rollback: write down the previous role of each user, and give it back.
 3. With omeka-s-cli 1.0.1 or later, keep a copy: `omeka-s-cli oer:config-export -o oer-config.json`. The file
    holds ids, so it is valid only for the same installation: do not import the rehearsal's into production.
 
-Check: the page saves without warnings about the sites, the item set or the suggested types. Rollback: `oer:config-import` of the
-earlier copy.
+**If the «Currículo» site changes later**, the permissions do not follow it. OERManager looks only at the site
+configured at that moment, also when a role is taken away or the module is uninstalled, and does not record which
+permissions it gave. By hand, on the permissions page of each site, and saving it:
+
+1. On the new site, give «viewer» to everybody with a REA role. Saving those users again does not give it.
+2. On the old site, remove the «viewer» permission of the team, unless it is also the REA site. If it still holds the
+   curriculum, whoever keeps that permission can edit it once they have no REA role (step 6, ADR-0039). Check that
+   nobody who left the team earlier is still there.
+
+Check: the configuration page saves without warnings about the sites, the item set or the suggested types.
+Rollback: `oer:config-import` of the earlier copy.
 
 ## 8. Existing REA
 
