@@ -12,7 +12,8 @@ import {
   storageKey, recoverable, subjectGroups, treeGroups, licenceFor, formatBytes, withFirstValue,
   typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty, contentKey,
-  TITLE_TERM, LICENCE_TERM, TEACHES_TERM, ASSESSES_TERM,
+  allowsNoCourse, neededToPropose, subReady, reachableSub, nextSub, previousSub,
+  TITLE_TERM, LICENCE_TERM, CREATOR_TERM, HOLDER_TERM, TEACHES_TERM, ASSESSES_TERM,
 } from './core/wizardModel.js';
 import { canAddAxis } from './core/axisLimit.js';
 import { pendingAxes, subjectsKey } from './core/axisSuggestions.js';
@@ -106,7 +107,7 @@ const nextId = (prefix) => prefix + '-' + (++uid);
 // ---- State -----------------------------------------------------------------
 
 const STEPS = ['Tu recurso', 'Datos', 'Curso y materia', 'Revisar y proponer'];
-const SUB_NAMES = ['Etapa', 'Curso', 'Materia', 'Saberes', 'Criterios', 'Ejes'];
+const SUB_NAMES = ['Etapa', 'Curso', 'Materia', 'Saberes', 'Criterios', 'Temáticas'];
 
 const fields = cfg ? cfg.schema.data : [];
 const fieldOf = (term) => fields.find((field) => field.term === term);
@@ -117,6 +118,8 @@ const ui = {
   step: 1, sub: 1, maxStep: 1, busy: false, error: null, uploadError: null, uploading: null,
   prefilled: false, recover: null, lists: {}, loading: {}, failed: {}, q: '', axisQ: '', userBlocks: {}, typeOpen: false, typeCat: null, typeQ: '',
   duplicates: null, focus: true,
+  // TASK-104: the question of step ③ that «Siguiente» found without an answer.
+  need: null,
   // TASK-080: the anchoring each uploaded `.elpx` declares, by resource key (never saved).
   declared: {},
   // TASK-088: accepted anew each time the page opens, never kept in the browser's draft.
@@ -238,7 +241,8 @@ const loaders = {
 
 function go(step, sub) {
   ui.step = Math.min(4, Math.max(1, Number(step) || 1));
-  ui.sub = ui.step === 3 ? Math.min(6, Math.max(1, Number(sub) || ui.sub || 1)) : 1;
+  ui.sub = ui.step === 3 ? reachableSub(state, sub || ui.sub) : 1;
+  ui.need = null;
   ui.maxStep = Math.max(ui.maxStep, step);
   ui.error = null;
   ui.q = '';
@@ -251,15 +255,24 @@ function go(step, sub) {
 }
 
 function next() {
-  if (ui.step === 3 && ui.sub < 6) {
-    return go(3, ui.sub + 1);
+  if (ui.step === 3) {
+    const { sub, need } = nextSub(state, ui.sub);
+    if (need) {
+      ui.need = need;
+      ui.focus = false;
+      render();
+      return root.querySelector('[data-wz-need]')?.focus();
+    }
+    if (sub < 7) {
+      return go(3, sub);
+    }
   }
   go(ui.step + 1, 1);
 }
 
 function back() {
   if (ui.step === 3 && ui.sub > 1) {
-    return go(3, ui.sub - 1);
+    return go(3, previousSub(state, ui.sub));
   }
   if (ui.step > 1) {
     go(ui.step - 1, ui.step - 1 === 3 ? 6 : 1);
@@ -498,12 +511,22 @@ function dataField(field) {
       oninput: (e) => setValue(field.term, e.target.value) });
     control.value = current;
   }
-  return h('div', { class: 'oer-wz-field' }, fieldHead(field, id), help, control);
+  // The holder is often the author: one click, never by itself, since it is a legal statement.
+  const same = field.term === HOLDER_TERM && fieldOf(CREATOR_TERM)
+    ? h('button', { type: 'button', class: 'oer-wz-link', style: 'align-self: flex-start', onclick: () => {
+      const author = ((state.values[CREATOR_TERM] || [])[0] || '').trim();
+      if (author) {
+        control.value = author;
+        setValue(field.term, author);
+      }
+      control.focus();
+    } }, t('Es quien figura en la autoría')) : null;
+  return h('div', { class: 'oer-wz-field' }, fieldHead(field, id), help, control, same);
 }
 
 /** The field's name, a red asterisk when required (the admin's convention) and «obligatorio» in words. */
 function labelParts(field) {
-  return [field.label, field.required ? [h('span', { class: 'oer-wz-req', 'aria-hidden': 'true' }, ' *'),
+  return [field.label, neededToPropose(field) ? [h('span', { class: 'oer-wz-req', 'aria-hidden': 'true' }, ' *'),
     h('span', { class: 'oer-wz-optional' }, ' · ' + t('obligatorio'))] : null];
 }
 
@@ -606,6 +629,9 @@ function stepData() {
 // ---- Step ③: anchoring -----------------------------------------------------
 
 function subValue(i) {
+  if (state.noCourse && i < 5) {
+    return t('No corresponde');
+  }
   const marked = (n) => (n ? t(n === 1 ? '%d marcado' : '%d marcados', n) : null);
   return [
     state.stage?.title || (state.stage ? '…' : t('Sin elegir')),
@@ -618,7 +644,7 @@ function subValue(i) {
 }
 
 function subTabs() {
-  const locked = [false, !state.stage, !state.courses.length, !state.subject, !state.subject, false];
+  const locked = SUB_NAMES.map((_, i) => !subReady(state, i + 1));
   return h('nav', { class: 'oer-wz-tabs', 'aria-label': t('Curso y materia') }, h('ol', {}, SUB_NAMES.map((name, i) =>
     h('li', {}, h('button', { type: 'button', class: 'oer-wz-tab', disabled: locked[i], 'aria-current': ui.sub === i + 1 ? 'step' : 'false',
       onclick: () => go(3, i + 1) }, h('span', {}, t(name)), h('span', { class: 'oer-wz-tab-value', 'data-wz-sub': String(i) }, subValue(i)))))));
@@ -644,14 +670,20 @@ function subStage() {
     return notice('important', 'alert', h('p', { class: 'oer-wz-notice-title' }, t('No hay currículo disponible para anclar el recurso.')),
       h('p', {}, t('Puedes guardar el borrador y continuar más tarde. Si el problema sigue, avisa al equipo de la Mediateca.')));
   }
+  const none = allowsNoCourse(cfg.requiredTerms) ? h('div', { class: 'oer-wz-grid', style: 'margin-top: 10px' },
+    choice('radio', name, state.noCourse, () => {
+      Object.assign(state, { noCourse: true, stage: null, courses: [], subject: null, teaches: [], assesses: [] });
+      changed();
+      go(3, 6);
+    }, t('No corresponde a un curso'), t('Por ejemplo, una guía para docentes o un recurso de uso general.'), 'resource')) : null;
   return h('fieldset', { class: 'oer-wz-field' }, h('legend', {}, h('h3', { style: 'margin-bottom: 10px' }, t('¿En qué etapa se usa?'))),
     h('div', { class: 'oer-wz-grid' }, stages.map((stage) => choice('radio', name, state.stage?.id === stage.id, () => {
       if (state.stage?.id !== stage.id) {
-        Object.assign(state, { stage: { id: stage.id, title: stage.title }, courses: [], subject: null, teaches: [], assesses: [] });
+        Object.assign(state, { noCourse: false, stage: { id: stage.id, title: stage.title }, courses: [], subject: null, teaches: [], assesses: [] });
       }
       changed();
       go(3, 2);
-    }, stage.title, null, 'school'))));
+    }, stage.title, null, 'school'))), none);
 }
 
 function subCourse() {
@@ -770,7 +802,7 @@ function subAxes() {
   const listBox = h('div', { class: 'oer-wz-axes' });
   const limit = h('p', { class: 'oer-wz-help', role: 'status' });
   const suggested = loaders.suggestedAxes(state.subject ? state.subject.ids : []);
-  const suggestions = h('div', { role: 'group', 'aria-label': t('Ejes sugeridos por la materia') });
+  const suggestions = h('div', { role: 'group', 'aria-label': t('Temáticas sugeridas por la materia') });
   // TASK-086: one button per axis the subject suggests; it is never ticked by itself.
   const paintSuggestions = () => {
     const pending = pendingAxes(suggested, state.axes.map((a) => a.id));
@@ -778,7 +810,7 @@ function subAxes() {
     suggestions.className = pending.length ? 'oer-wz-suggest oer-wz-declared' : '';
     suggestions.replaceChildren(...(pending.length ? [icon('bulb'),
       h('div', { class: 'oer-wz-declared-body' }, h('p', {}, t(pending.length === 1
-        ? 'Por la materia elegida, este eje puede encajar:' : 'Por la materia elegida, estos ejes pueden encajar:')),
+        ? 'Por la materia elegida, esta temática puede encajar:' : 'Por la materia elegida, estas temáticas pueden encajar:')),
       h('div', { class: 'oer-wz-suggest-row' }, pending.map((axis) => h('button', { type: 'button', class: 'oer-wz-btn', title: axis.description || null, onclick: () => {
         toggle(axis, true);
         const box = listBox.querySelector('input[data-axis="' + axis.id + '"]');
@@ -836,11 +868,11 @@ function subAxes() {
   paintSuggestions();
   const searchId = nextId('wz-axis-q');
   return h('fieldset', { class: 'oer-wz-field', style: 'gap: 14px' },
-    h('legend', {}, h('h3', {}, t('Ejes temáticos'), h('span', { class: 'oer-wz-optional', style: 'font-size: 15px' }, ' · ' + t('opcional')))),
-    h('p', { class: 'oer-wz-help', style: 'font-size: 15px' }, t('Marca los ejes que trabaja tu recurso, tres como máximo. Puedes dejarlo en blanco.')),
+    h('legend', {}, h('h3', {}, t('Temáticas'), h('span', { class: 'oer-wz-optional', style: 'font-size: 15px' }, ' · ' + t('opcional')))),
+    h('p', { class: 'oer-wz-help', style: 'font-size: 15px' }, t('Marca las temáticas que trabaja tu recurso, tres como máximo. Puedes dejarlo en blanco.')),
     suggestions,
     h('div', { class: 'oer-wz-search' },
-      h('label', { for: searchId, class: 'oer-wz-visually-hidden' }, t('Buscar un eje temático')),
+      h('label', { for: searchId, class: 'oer-wz-visually-hidden' }, t('Buscar una temática')),
       icon('search'),
       h('input', { id: searchId, class: 'oer-wz-input', type: 'search', placeholder: t('Buscar, por ejemplo: sostenibilidad'), value: ui.axisQ,
         oninput: (e) => { ui.axisQ = e.target.value; paintList(); } })),
@@ -912,11 +944,23 @@ function declaredNotice() {
     ...buttons);
 }
 
+/** «Siguiente» did not move: say what to choose, where the teacher is looking. */
+function needNotice() {
+  const texts = {
+    stage: allowsNoCourse(cfg.requiredTerms) ? 'Elige una etapa para seguir, o indica que el recurso no corresponde a un curso.' : 'Elige una etapa para seguir.',
+    course: 'Marca al menos un curso para seguir.',
+    subject: 'Elige una materia para seguir.',
+  };
+  return ui.need ? h('div', { role: 'alert', tabindex: '-1', 'data-wz-need': '' },
+    notice('important', 'alert', h('p', {}, t(texts[ui.need])))) : null;
+}
+
 function stepAnchoring() {
-  const subs = [subStage, () => (state.stage ? subCourse() : subStage()), () => (state.courses.length ? subSubject() : subCourse()),
-    () => (state.subject ? subTerms(TEACHES_TERM) : subSubject()), () => (state.subject ? subTerms(ASSESSES_TERM) : subSubject()), subAxes];
+  // reachableSub() keeps `ui.sub` on a question that can be asked.
+  const subs = [subStage, subCourse, subSubject, () => subTerms(TEACHES_TERM), () => subTerms(ASSESSES_TERM), subAxes];
+  ui.sub = reachableSub(state, ui.sub);
   return [heading(t('¿Para qué curso y materia?'), t('Así lo encontrará el profesorado que busca recursos para su clase.')),
-    declaredNotice(), subTabs(), subs[ui.sub - 1](),
+    declaredNotice(), subTabs(), needNotice(), subs[ui.sub - 1](),
     h('div', { class: 'oer-wz-summary' }, h('span', { class: 'oer-wz-cap' }, t('Hasta ahora')), h('span', { 'data-wz-summary': '' }, summary(state)))];
 }
 
@@ -957,6 +1001,10 @@ function stepReview() {
         h('button', { type: 'button', class: 'oer-wz-link', onclick: () => go(item.step, item.sub) }, t('Completar'), icon('next'))))))));
   } else {
     parts.push(h('p', { role: 'status' }, notice('ok', 'check', h('span', {}, t('Está todo lo necesario para proponerlo.')))));
+  }
+  if (fieldOf(HOLDER_TERM) && !((state.values[HOLDER_TERM] || [])[0] || '').trim()) {
+    parts.push(notice('', 'alert', h('p', {}, t('No has indicado el titular de los derechos. Sin él, el recurso no llevará el sello REA.')),
+      h('div', { class: 'oer-wz-notice-actions' }, h('button', { type: 'button', class: 'oer-wz-link', onclick: () => go(2, 1) }, t('Completar')))));
   }
   if (ui.duplicates && ui.duplicates.length) {
     parts.push(h('div', { role: 'region', 'aria-label': t('Puede que ya esté en la Mediateca') }, notice('', 'copy',

@@ -76,7 +76,8 @@ class ReaWizardSave
      *   a media the REA already has; a `{kind:url}` is refused, ADR-0025 addendum 2),
      *   `alignment` (term => ids), `propose` (bool), `declaration` (the version of the
      *   responsible declaration the person accepted, needed to propose, TASK-088), `reply`
-     *   (what the proposer answers after a rejection, ADR-0044)
+     *   (what the proposer answers after a rejection, ADR-0044), `noCourse` (bool, the resource
+     *   belongs to no course, TASK-104)
      * @param array{data:list<array<string,mixed>>} $schema ReaWizardSchema data fields with their `options`
      * @return array<string,mixed>
      */
@@ -141,7 +142,8 @@ class ReaWizardSave
             $contributor,
             (bool) ($state['propose'] ?? false),
             $state['declaration'] ?? null,
-            is_string($state['reply'] ?? null) ? $state['reply'] : ''
+            is_string($state['reply'] ?? null) ? $state['reply'] : '',
+            true === ($state['noCourse'] ?? false)
         );
         if (!$answer['ok'] && [] !== $media['created']) {
             $answer['created'] = $media['created'];
@@ -174,7 +176,8 @@ class ReaWizardSave
         string $contributor,
         bool $propose,
         mixed $declaration,
-        string $reply
+        string $reply,
+        bool $noCourse
     ): array {
         $step = self::STEP_MEDIA;
         try {
@@ -214,7 +217,7 @@ class ReaWizardSave
             $item = $this->api->read('items', $id)->getContent();
             $hasResource = [] !== (array) ($item->media() ?? []) || null !== $item->value(ReaWizardSchema::LINK_TERM);
             $missing = MinimumRule::missing(
-                ['resource' => $hasResource, 'values' => $values, 'alignment' => $alignment],
+                ['resource' => $hasResource, 'values' => $values, 'alignment' => $alignment, 'noCourse' => $noCourse],
                 $required
             );
             if ($missing) {

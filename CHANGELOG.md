@@ -19,6 +19,8 @@ The contents of the last release candidate, once accepted by real users on a cop
 
 - The history shows each proposal, rejection with its reason, withdrawal and publication. Whoever proposes
   again a rejected resource can answer the curator. (TASK-103)
+- The wizard accepts resources that belong to no course, always asks for the rights holder, says what is
+  missing before moving on and shows the curriculum in full. (TASK-104)
 
 ## [1.0.0-rc.1] - 2026-12-24
 

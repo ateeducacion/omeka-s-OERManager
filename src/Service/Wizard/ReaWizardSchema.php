@@ -48,6 +48,19 @@ final class ReaWizardSchema
     public const DESCRIPTION_TERM = 'dcterms:description';
     public const TITLE_TERM = 'dcterms:title';
 
+    /**
+     * Names in the teacher's language for terms whose vocabulary label is English or a bare
+     * identifier. The template's alternate label always wins.
+     */
+    private const LABELS = [
+        'lrmi:learningResourceType' => 'Tipo de recurso', // @translate
+        'schema:isPartOf' => 'Proyecto o programa', // @translate
+        'lrmi:educationalRole' => 'A quién se dirige', // @translate
+        'lrmi:timeRequired' => 'Duración', // @translate
+        'schema:timeRequired' => 'Duración', // @translate
+        'schema:accessibilityFeature' => 'Accesibilidad', // @translate
+    ];
+
     /** One line of help in the teacher's language for the terms the module knows. */
     private const HELP = [
         'dcterms:title' => 'El nombre con el que otros docentes encontrarán tu recurso.', // @translate
@@ -57,6 +70,14 @@ final class ReaWizardSchema
         'dcterms:creator' => 'Quién lo ha hecho: personas, centro o equipo.', // @translate
         // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
         'schema:isPartOf' => 'Si el recurso nació en un proyecto o programa educativo, indícalo.', // @translate
+        'dcterms:rightsHolder' => 'Persona o entidad que tiene los derechos y autoriza la publicación.', // @translate
+        'lrmi:educationalRole' => 'Por ejemplo: alumnado, profesorado o familias.', // @translate
+        // Shown when the administrator adds the property to the REA template.
+        'dcterms:language' => 'El idioma del contenido.', // @translate
+        'lrmi:timeRequired' => 'Cuánto se tarda en usarlo en clase, más o menos.', // @translate
+        'schema:timeRequired' => 'Cuánto se tarda en usarlo en clase, más o menos.', // @translate
+        // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
+        'schema:accessibilityFeature' => 'Qué ayudas ofrece: subtítulos, textos alternativos, transcripción…', // @translate
     ];
 
     /**
@@ -84,7 +105,7 @@ final class ReaWizardSchema
             $alternate = trim((string) ($property['alternateLabel'] ?? ''));
             $data[] = [
                 'term' => $term,
-                'label' => '' !== $alternate ? $alternate : (string) $property['label'],
+                'label' => '' !== $alternate ? $alternate : (self::LABELS[$term] ?? (string) $property['label']),
                 'required' => (bool) $property['required'],
                 'control' => self::control($term, $dataType),
                 'dataType' => $dataType,
@@ -99,6 +120,17 @@ final class ReaWizardSchema
         }
         if (!isset($seen[self::LICENCE_TERM])) {
             $data[] = self::synthetic(self::LICENCE_TERM, 'Licencia', 'licence'); // @translate
+        }
+        // The declaration says the holder has been named, and the REA seal needs it: there must be
+        // a place to name it. Next to the authorship, which it is told apart from.
+        if (!isset($seen[GovernanceFields::RIGHTS_HOLDER])) {
+            $at = array_search(GovernanceFields::CREATOR, array_column($data, 'term'), true);
+            $holder = self::synthetic(
+                GovernanceFields::RIGHTS_HOLDER,
+                'Titular de los derechos', // @translate
+                'text'
+            );
+            array_splice($data, false === $at ? count($data) : $at + 1, 0, [$holder]);
         }
         return ['data' => $data, 'anchoring' => self::ANCHORING_TERMS];
     }
