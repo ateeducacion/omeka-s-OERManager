@@ -26,7 +26,8 @@ view ended in an error page.
    and «Currículo» sites, as «viewer», and says so. It never changes one that exists.
 2. Only when the role is given. A permission removed later by an administrator stays removed.
 3. When the role is taken away, the «viewer» permission on the «Currículo» site goes too: IsolatedSites ignores the role
-   of a permission, so whoever kept it could edit the curriculum (ADR-0039). The one on the REA site stays.
+   of a permission, so whoever kept it could edit the curriculum (ADR-0039). The one on the REA site stays. Uninstalling the module does the
+   same for the whole team.
 4. After signing in, a proposer goes to «Mis recursos educativos» instead of the dashboard. A link that brought them to
    the login keeps its target, and the dashboard is still there.
 5. A proposer who asks for the master view is taken to their list. The privilege stays refused.

@@ -185,6 +185,13 @@ class Module extends AbstractModule implements InitProviderInterface
     {
         $acl = $serviceLocator->get('Omeka\Acl');
         $connection = $serviceLocator->get('Omeka\Connection');
+        // TASK-107: without the role, that permission would let them edit the curriculum (ADR-0039).
+        $settings = $serviceLocator->get('Omeka\Settings');
+        Listener\ReaTeamAccess::closeCurriculumForTeam(
+            $connection,
+            Service\GovernanceSettings::parseId($settings->get(Service\Curriculum\CurriculumSite::SETTING)),
+            Service\GovernanceSettings::parseId($settings->get(Service\ReaSite::SETTING))
+        );
         $targets = Permissions\ReaAcl::uninstallTargets($acl->hasRole(Permissions\ReaAcl::SITE_EDITOR));
         foreach ($targets as $role => $target) {
             $connection->executeStatement('UPDATE user SET role = ? WHERE role = ?', [$target, $role]);

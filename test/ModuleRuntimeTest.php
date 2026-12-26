@@ -92,8 +92,21 @@ class ModuleRuntimeTest extends TestCase
                     return 1;
                 }
             };
-            $module = $this->module(['Omeka\Acl' => $acl, 'Omeka\Connection' => $connection]);
+            $settings = new \Omeka\Settings\Settings();
+            $settings->set('oermanager_rea_site_id', 1);
+            $settings->set('oermanager_curriculum_site_id', $isolated ? 13 : 1);
+            $module = $this->module([
+                'Omeka\Acl' => $acl,
+                'Omeka\Connection' => $connection,
+                'Omeka\Settings' => $settings,
+            ]);
             $module->uninstall($module->getServiceLocator());
+            if ($isolated) {
+                // TASK-107: the curriculum is closed first, while the roles are still there; never the REA site.
+                [$sql, $params] = array_shift($connection->statements);
+                $this->assertStringStartsWith('DELETE FROM site_permission', $sql);
+                $this->assertSame([13, 'viewer', 'rea_proponente', 'rea_curador'], $params);
+            }
             $this->assertSame([
                 ['UPDATE user SET role = ? WHERE role = ?', [$targets[0], 'rea_proponente']],
                 ['UPDATE user SET role = ? WHERE role = ?', [$targets[1], 'rea_curador']],

@@ -79,6 +79,22 @@ final class ReaTeamAccess
         }
     }
 
+    /**
+     * On uninstall every REA role is taken away at once, without the events
+     * above: the same rule in one statement. Before the roles change.
+     */
+    public static function closeCurriculumForTeam(object $connection, ?int $curriculumSite, ?int $reaSite): void
+    {
+        if (null === $curriculumSite || $curriculumSite === $reaSite) {
+            return;
+        }
+        $connection->executeStatement(
+            'DELETE FROM site_permission WHERE site_id = ? AND role = ?'
+                . ' AND user_id IN (SELECT id FROM user WHERE role IN (?, ?))',
+            [$curriculumSite, 'viewer', ...self::ROLES]
+        );
+    }
+
     private function open(int $id): void
     {
         $opened = [];
