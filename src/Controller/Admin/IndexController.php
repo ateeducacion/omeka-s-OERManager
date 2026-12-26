@@ -50,6 +50,7 @@ use OERManager\Service\Workflow\RecatalogRule;
 use OERManager\Service\Workflow\DeclarationHtml;
 use OERManager\Service\Workflow\ResponsibleDeclaration;
 use OERManager\Service\Workflow\WorkflowEvent;
+use OERManager\Service\Workflow\WorkflowNotifier;
 use OERManager\Service\Workflow\WorkflowReason;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
@@ -148,7 +149,9 @@ class IndexController extends AbstractActionController
         // TASK-092: the names the drop-downs of the configuration page offer.
         private readonly ?ConfigChoices $configChoices = null,
         // TASK-106: the wizard's duplicate warning, also for whoever publishes.
-        private readonly ?DuplicateFinder $duplicateFinder = null
+        private readonly ?DuplicateFinder $duplicateFinder = null,
+        // TASK-110: e-mail notices of the workflow.
+        private readonly ?WorkflowNotifier $notifier = null
     ) {
         $this->masterViewQuery = $masterViewQuery;
         $this->curriculumSearch = $curriculumSearch;
@@ -2030,6 +2033,9 @@ class IndexController extends AbstractActionController
             );
         }
         $refusal = $messages[$result['error'] ?? ''] ?? $messages['invalid'];
+        if ($ok) {
+            $this->notifier?->notify($name, $id, (int) $this->identity()?->getId() ?: null);
+        }
         if ($ajax) {
             if ($ok) {
                 // TASK-070: the counts follow what really happened. It drops

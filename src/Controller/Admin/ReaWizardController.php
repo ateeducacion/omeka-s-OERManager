@@ -23,6 +23,8 @@ use OERManager\Service\Wizard\UploadPolicy;
 use OERManager\Service\Wizard\WizardUploadStore;
 use OERManager\Service\Workflow\RecatalogRule;
 use OERManager\Service\Workflow\ResponsibleDeclaration;
+use OERManager\Service\Workflow\WorkflowEvent;
+use OERManager\Service\Workflow\WorkflowNotifier;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Service\Workflow\WorkflowStatus;
 use Omeka\Api\Representation\ItemRepresentation;
@@ -118,7 +120,8 @@ class ReaWizardController extends AbstractActionController
         callable $vocabEntries,
         ?callable $isUploadedFile = null,
         private readonly ?DeclaredAnchoring $anchoring = null,
-        ?callable $isInstalled = null
+        ?callable $isInstalled = null,
+        private readonly ?WorkflowNotifier $notifier = null
     ) {
         $this->templateProperties = \Closure::fromCallable($templateProperties);
         $this->vocabEntries = \Closure::fromCallable($vocabEntries);
@@ -268,6 +271,9 @@ class ReaWizardController extends AbstractActionController
         if (!$result['ok']) {
             $code = (string) $result['error'];
             return new JsonModel($result + ['message' => self::MESSAGES[$code] ?? self::MESSAGES['unexpected']]);
+        }
+        if ($result['proposed']) {
+            $this->notifier?->notify(WorkflowEvent::PROPOSE, (int) $result['id'], $this->userId());
         }
         $message = $result['proposed']
             ? 'Has propuesto el recurso educativo. El equipo de curación lo revisará.' // @translate

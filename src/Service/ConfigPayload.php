@@ -71,6 +71,9 @@ class ConfigPayload
         );
         // TASK-098: the responsible declaration (ADR-0040).
         $data[GovernanceSettings::DECLARATION_TEXT] = (string) $get(GovernanceSettings::DECLARATION_TEXT, '');
+        // TASK-110: e-mail notices (ADR-0050).
+        $data[GovernanceSettings::MAIL_NOTICES] = (bool) $get(GovernanceSettings::MAIL_NOTICES);
+        $data[GovernanceSettings::MAIL_TEAM] = (string) $get(GovernanceSettings::MAIL_TEAM, '');
         // TASK-067: the REA site (ADR-0023 §1.4).
         $data[ReaSite::SETTING] = $get(ReaSite::SETTING);
         // TASK-069: the «Currículo» site (ADR-0023 §1.5).
@@ -160,6 +163,11 @@ class ConfigPayload
         $settings[GovernanceSettings::DECLARATION_TEXT] = GovernanceSettings::parseDeclaration(
             $post[GovernanceSettings::DECLARATION_TEXT] ?? null
         );
+        // TASK-110: only valid addresses are kept.
+        $settings[GovernanceSettings::MAIL_NOTICES] = !empty($post[GovernanceSettings::MAIL_NOTICES]);
+        $settings[GovernanceSettings::MAIL_TEAM] = implode("\n", GovernanceSettings::parseAddresses(
+            $post[GovernanceSettings::MAIL_TEAM] ?? null
+        ));
         // TASK-067: null = not configured, «REA sin sitio REA» not evaluated.
         // The controller checks that the site exists before saving it.
         $settings[ReaSite::SETTING] = GovernanceSettings::parseId($post[ReaSite::SETTING] ?? null);

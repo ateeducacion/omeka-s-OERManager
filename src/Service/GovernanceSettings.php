@@ -75,6 +75,11 @@ final class GovernanceSettings
      */
     public const DECLARATION_TEXT = 'oermanager_declaration_text';
 
+    /** E-mail notices of the workflow, off by default, and who hears of a proposal (TASK-110, ADR-0050). */
+    public const MAIL_NOTICES = 'oermanager_mail_notices';
+    public const MAIL_TEAM = 'oermanager_mail_team';
+    private const MAX_ADDRESSES = 20;
+
     public const MAX_DECLARATION_LEN = 20000;
 
     /** Tope del titular por defecto: es una etiqueta, no un texto libre. */
@@ -135,5 +140,17 @@ final class GovernanceSettings
         $scheme = strtolower((string) parse_url($uri, PHP_URL_SCHEME));
         $isWeb = false !== filter_var($uri, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true);
         return $isWeb && mb_strlen($uri) <= 500 ? $uri : '';
+    }
+
+    /**
+     * The valid addresses of a text with one per line or separated by commas.
+     *
+     * @return list<string>
+     */
+    public static function parseAddresses(mixed $raw): array
+    {
+        $parts = preg_split('/[\s,;]+/', is_scalar($raw) ? (string) $raw : '', -1, PREG_SPLIT_NO_EMPTY) ?: [];
+        $valid = array_filter($parts, static fn (string $a): bool => false !== filter_var($a, FILTER_VALIDATE_EMAIL));
+        return array_slice(array_values(array_unique($valid)), 0, self::MAX_ADDRESSES);
     }
 }

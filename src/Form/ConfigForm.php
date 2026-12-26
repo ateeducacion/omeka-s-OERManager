@@ -203,6 +203,27 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             ],
         ]);
 
+        // TASK-110, ADR-0050.
+        $this->add([
+            'name' => GovernanceSettings::MAIL_NOTICES,
+            'type' => 'Checkbox',
+            'options' => [
+                'label' => 'Avisar por correo', // @translate
+                'info' => 'Avisa al equipo cuando llega una propuesta, y a quien la hizo cuando se rechaza, con el motivo, o se publica. Usa el correo de Omeka: comprueba antes que funciona. Las importaciones no envían avisos.', // @translate
+            ],
+            'attributes' => ['id' => GovernanceSettings::MAIL_NOTICES],
+        ]);
+
+        $this->add([
+            'name' => GovernanceSettings::MAIL_TEAM,
+            'type' => 'Textarea',
+            'options' => [
+                'label' => 'Correos que reciben las propuestas', // @translate
+                'info' => 'Una dirección por línea, veinte como máximo. Mejor un buzón del equipo que direcciones personales. Las que no son válidas se quitan al guardar. Vacío: nadie recibe aviso de las propuestas.', // @translate
+            ],
+            'attributes' => ['id' => GovernanceSettings::MAIL_TEAM, 'rows' => 3],
+        ]);
+
         $this->addChoice(
             GovernanceSettings::REA_TEMPLATE_ID,
             'Plantilla de los recursos educativos', // @translate

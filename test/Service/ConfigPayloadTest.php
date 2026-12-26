@@ -362,4 +362,17 @@ final class ConfigPayloadTest extends TestCase
         $this->assertNull(ConfigPayload::write([$key => ''])[$key]);
         $this->assertSame(4, ConfigPayload::read(static fn (string $k, $default = null) => $key === $k ? 4 : $default)[$key]);
     }
+
+    /** TASK-110: off unless ticked, and only valid addresses are kept. */
+    public function testTheMailNotices(): void
+    {
+        $this->assertFalse(ConfigPayload::write([])[GovernanceSettings::MAIL_NOTICES]);
+        $this->assertFalse(ConfigPayload::read(self::reader([]))[GovernanceSettings::MAIL_NOTICES]);
+        $saved = ConfigPayload::write([
+            GovernanceSettings::MAIL_NOTICES => '1',
+            GovernanceSettings::MAIL_TEAM => "rea@example.org\r\nnope",
+        ]);
+        $this->assertTrue($saved[GovernanceSettings::MAIL_NOTICES]);
+        $this->assertSame('rea@example.org', $saved[GovernanceSettings::MAIL_TEAM]);
+    }
 }
