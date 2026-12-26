@@ -426,8 +426,8 @@ export function fromItem(item) {
   state.id = item.id;
   state.status = item.status || null;
   state.rejection = item.rejection || '';
-  // Without a course it could only be proposed by saying so: a rejected one keeps the answer.
-  state.noCourse = Boolean(state.rejection) && !(align[COURSE_TERM] || []).length;
+  // «No corresponde a un curso» is not stored, and a REA without a course may also have been proposed
+  // from its page or by import: `noCourse` stays false and the question is asked again (ADR-0045).
   // PHP sends an empty map as []: string keys set on an Array are lost by JSON.stringify.
   state.values = item.values && !Array.isArray(item.values) ? item.values : {};
   state.resources = (Array.isArray(item.media) ? item.media : [])
