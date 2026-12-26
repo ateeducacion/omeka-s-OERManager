@@ -85,7 +85,7 @@ final class StatsExportCommandTest extends TestCase
     /** @return iterable<string, array{0: array<string,string>, 1: string}> */
     public static function invalidInput(): iterable
     {
-        yield 'nothing chosen' => [[], 'Choose --type completeness|coverage or --dimension'];
+        yield 'nothing chosen' => [[], 'Choose --type completeness|coverage|service or --dimension'];
         yield 'unknown dimension' => [['dimension' => 'nope'], 'Choose --type'];
         yield 'cross with itself' => [['dimension' => 'etapa', 'cross' => 'etapa'], 'Choose --type'];
         yield 'bad year' => [['type' => 'completeness', 'year' => '20x6'], "Year must be a year, got: '20x6'."];

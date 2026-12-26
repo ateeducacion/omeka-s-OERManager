@@ -15,6 +15,8 @@ use OERManager\Service\Stats\DimensionCrosser;
 use OERManager\Service\Stats\CsvExport;
 use OERManager\Service\Stats\StatsLayout;
 use OERManager\Service\Stats\StatsReport;
+use OERManager\Service\Stats\WorkflowEventReader;
+use OERManager\Service\Workflow\WorkflowEvent;
 use Omeka\Api\Manager;
 use Omeka\Api\Response;
 use Omeka\Api\Representation\ItemRepresentation;
@@ -23,6 +25,9 @@ use PHPUnit\Framework\TestCase;
 
 class StatsControllerTest extends TestCase
 {
+    /** @var list<array<string,mixed>> rows of the workflow events */
+    private array $events = [];
+
     /**
      * One REA per entry: [id, year]. Each REA links to the same term (id 7,
      * «Course») in every resource dimension and carries licence «CC BY».
@@ -68,7 +73,8 @@ class StatsControllerTest extends TestCase
             new CompletenessAggregator(),
             new CsvExport(),
             $checker,
-            new CurriculumOutline($api, $this->createMock(CurriculumTerms::class))
+            new CurriculumOutline($api, $this->createMock(CurriculumTerms::class)),
+            new WorkflowEventReader(fn (): array => $this->events)
         ));
         $controller->plugins = ['response' => new \Laminas\Http\Response(), 'params' => new class {
             public array $query = [];
@@ -185,6 +191,31 @@ class StatsControllerTest extends TestCase
             $this->assertSame('unknown_dimension', $controller->exportAction()->getVariable('error'));
             $this->assertSame(404, $controller->getResponse()->getStatusCode());
         }
+    }
+
+    /** TASK-111: only the REA of the page count, and the year is that of the decision. */
+    public function testTheReviewServiceIsShownAndExported(): void
+    {
+        $row = static fn (int $id, string $day, string $action, string $to, string $detail = ''): array => [
+            'id' => $id,
+            'moment' => $day,
+            'payload' => WorkflowEvent::encode(WorkflowEvent::build($action, null, $to, $detail)),
+        ];
+        $this->events = [
+            $row(1, '2026-03-01', 'propose', 'Propuesto'),
+            $row(1, '2026-03-04', 'reject', 'Rechazado', 'Licencia'),
+            $row(999, '2026-03-04', 'reject', 'Rechazado', 'Otro'),
+        ];
+        $controller = $this->controller([[1, 2025]], 1);
+        $controller->plugins['params']->query = ['year' => '2026'];
+        $service = $controller->indexAction()->getVariable('service');
+        $this->assertSame(1, $service['decisions']['reject']);
+        $this->assertSame(3, $service['days']['median']);
+
+        $controller->plugins['params']->query = ['type' => 'service', 'year' => '2026'];
+        $csv = $controller->exportAction()->getContent();
+        $this->assertStringContainsString('"motivo de rechazo",Licencia,1', $csv);
+        $this->assertStringNotContainsString('Otro', $csv);
     }
 
     public function testMateriaCsvFollowsTheStageAndCourseFilter(): void

@@ -1,0 +1,74 @@
+<?php
+/**
+ * The review service (TASK-111): waits, decisions and reasons.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var array $service ServiceFigures::build()
+ * @var ?int $year
+ * @var string $exportUrl
+ */
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+// «menos de un día», «1 día», «3 días»; a dash without data.
+$days = static fn (?int $n): string => match ($n) {
+    null => '—',
+    0 => $t('menos de un día'),
+    1 => $t('1 día'),
+    default => sprintf($t('%d días'), $n),
+};
+$decisions = $service['decisions'];
+$first = $service['firstTime'];
+$figures = [
+    [$service['waiting']['count'], $t('en espera ahora'), null === $service['waiting']['oldest'] ? ''
+        : sprintf($t('la más antigua, desde hace %s'), $days($service['waiting']['oldest']))],
+    [$decisions['total'], $t('decisiones'), sprintf(
+        $t('publicados: %d; rechazados: %d; descartados: %d'),
+        $decisions['publish'],
+        $decisions['reject'],
+        $decisions['discard']
+    )],
+    [$days($service['days']['median']), $t('de espera hasta la decisión (mediana)'), null === $service['days']['p90'] ? ''
+        : sprintf($t('en nueve de cada diez, como máximo: %s'), $days($service['days']['p90']))],
+    [0 === $first['published'] ? '—' : sprintf('%d %%', round(100 * $first['straight'] / $first['published'])),
+        $t('publicados sin ningún rechazo previo'), sprintf($t('%d de %d'), $first['straight'], $first['published'])],
+];
+?>
+<section class="oer-stats-section oer-stats-service">
+    <div class="oer-stats-heading">
+        <h2><?php echo $e($t('Revisión de propuestas')); ?></h2>
+        <a href="<?php echo $this->escapeHtmlAttr($exportUrl); ?>"><?php echo $e($t('Exportar CSV')); ?></a>
+    </div>
+    <p class="oer-stats-hint"><?php echo $e(null === $year
+        ? $t('Cuenta lo registrado en el historial de cada recurso educativo.')
+        : sprintf($t('Decisiones tomadas en %d, según el historial de cada recurso educativo. Lo que está en espera es siempre lo de ahora.'), $year)); ?></p>
+    <dl class="oer-stats-figures">
+        <?php foreach ($figures as [$value, $label, $detail]): ?>
+        <div>
+            <dt><?php echo $e($label); ?></dt>
+            <dd class="oer-stats-figure"><?php echo $e((string) $value); ?></dd>
+            <?php if ('' !== $detail): ?><dd class="oer-stats-hint"><?php echo $e($detail); ?></dd><?php endif; ?>
+        </div>
+        <?php endforeach; ?>
+    </dl>
+    <?php foreach (['reject' => $t('Motivos de rechazo'), 'discard' => $t('Motivos de descarte')] as $action => $title): ?>
+        <?php $rows = array_filter($service['reasons'], static fn (array $row): bool => $action === $row['action']); ?>
+        <?php if ($rows): ?>
+    <table class="oer-stats-reasons">
+        <caption><?php echo $e($title); ?></caption>
+        <thead><tr>
+            <th scope="col"><?php echo $e($t('Motivo')); ?></th>
+            <th scope="col"><?php echo $e($t('Veces')); ?></th>
+        </tr></thead>
+        <tbody>
+        <?php foreach ($rows as $row): ?>
+            <tr>
+                <th scope="row"><?php echo $e('' === $row['reason'] ? $t('Otros o sin motivo') : $row['reason']); ?></th>
+                <td><?php echo (int) $row['count']; ?></td>
+            </tr>
+        <?php endforeach; ?>
+        </tbody>
+    </table>
+        <?php endif; ?>
+    <?php endforeach; ?>
+</section>
