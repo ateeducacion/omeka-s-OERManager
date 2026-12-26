@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  missing, missingItems, firstIncomplete, summary, savePayload, contentKey, recoverable, storageKey,
+  missing, missingItems, firstIncomplete, summary, savePayload, contentKey, allowsNoCourse, neededToPropose, subReady, reachableSub, nextSub, previousSub, termText, recoverable, storageKey,
   subjectGroups, treeGroups, licenceFor, formatBytes, emptyState, fromItem, withFirstValue, typeGroups, blockOpen, axisList, suggestedType, flatTypes, typeMatches, typeLabelParts, moveResource, withResources, mainFileName,
   declaredGroups, applyDeclared, anchoringEmpty,
 } from '../../asset/js/core/wizardModel.js';
@@ -66,7 +66,7 @@ test('the summary reads like the prototype', () => {
   const s = emptyState();
   s.stage = { id: 3, title: 'ESO' };
   s.axes = [{ id: 70, title: 'Sostenibilidad' }];
-  assert.equal(summary(s), 'ESO · 1 eje temático');
+  assert.equal(summary(s), 'ESO · 1 temática');
 });
 
 test('the save payload carries values, the resources in order and every anchoring term', () => {
@@ -81,6 +81,7 @@ test('the save payload carries values, the resources in order and every anchorin
       'lrmi:educationalLevel': [11, 12], 'schema:about': [21, 22], 'lrmi:teaches': [31, 32, 33],
       'lrmi:assesses': [41], 'dcterms:relation': [70],
     },
+    noCourse: false,
     propose: true,
     declaration: 'v1',
   });
@@ -443,4 +444,43 @@ test('ADR-0044: contentKey tells a changed REA from one given back as it came', 
   assert.equal(contentKey(s), before);
   s.values['dcterms:title'] = ['B'];
   assert.notEqual(contentKey(s), before);
+});
+
+test('TASK-104: a sub-step opens only when it has what it needs', () => {
+  const s = emptyState();
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => subReady(s, n)), [true, false, false, false, false, true]);
+  assert.equal(reachableSub(s, 3), 1);
+  assert.deepEqual(nextSub(s, 1), { sub: 1, need: 'stage' });
+  s.stage = { id: 3, title: 'ESO' };
+  assert.equal(reachableSub(s, 4), 2);
+  assert.deepEqual(nextSub(s, 2), { sub: 2, need: 'course' });
+  const done = complete();
+  assert.equal(reachableSub(done, 5), 5);
+  assert.deepEqual([3, 4, 5, 6].map((n) => nextSub(done, n).sub), [4, 5, 6, 7]);
+  assert.equal(previousSub(done, 1), 0);
+  assert.equal(previousSub(emptyState(), 6), 1);
+});
+
+test('TASK-104: a resource of no course goes from the stage to the themes', () => {
+  const s = { ...complete(), noCourse: true, stage: null, courses: [], subject: null, teaches: [], assesses: [] };
+  assert.deepEqual(missing(s, ['dcterms:title']), []);
+  assert.deepEqual(missing(s, ['schema:about']), ['subject']);
+  assert.deepEqual(nextSub(s, 1), { sub: 6 });
+  assert.equal(previousSub(s, 6), 1);
+  assert.equal(summary(s), 'No corresponde a un curso');
+  assert.equal(savePayload(s, true).noCourse, true);
+  assert.equal(allowsNoCourse(['dcterms:title']), true);
+  assert.equal(allowsNoCourse(['lrmi:educationalLevel']), false);
+});
+
+test('TASK-104: the fields needed to propose are marked from the start', () => {
+  assert.equal(neededToPropose({ term: 'dcterms:license', required: false }), true);
+  assert.equal(neededToPropose({ term: 'dcterms:creator', required: false }), false);
+  assert.equal(neededToPropose({ term: 'dcterms:creator', required: true }), true);
+});
+
+test('TASK-104: a cut title gives way to the full definition, without repeating the code', () => {
+  assert.equal(termText({ notation: 'S1', title: 'S1 · Uso de los…', definition: 'Uso de los números' }), 'Uso de los números');
+  assert.equal(termText({ notation: 'S1', title: 'S1 · Conteo', definition: 'Largo' }), 'Conteo');
+  assert.equal(termText({ notation: '', title: 'Uso de…', definition: '' }), 'Uso de…');
 });

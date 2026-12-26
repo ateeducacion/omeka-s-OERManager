@@ -73,4 +73,13 @@ final class MinimumRuleTest extends TestCase
         $this->assertFalse(MinimumRule::meetsTemplate($state, ['dcterms:creator']));
         $this->assertFalse(MinimumRule::meetsTemplate($state, ['lrmi:assesses']));
     }
+
+    /** TASK-104: a resource of no course misses neither course nor subject, unless the template requires them. */
+    public function testAResourceOfNoCourseNeedsNeitherCourseNorSubject(): void
+    {
+        $state = ['alignment' => [], 'noCourse' => true] + self::complete();
+        $this->assertSame([], MinimumRule::missing($state, ['dcterms:title']));
+        $this->assertSame(['course'], MinimumRule::missing($state, ['lrmi:educationalLevel']));
+        $this->assertSame(['course', 'subject'], MinimumRule::missing(['noCourse' => false] + $state, []));
+    }
 }

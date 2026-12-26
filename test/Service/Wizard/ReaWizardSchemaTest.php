@@ -20,7 +20,7 @@ final class ReaWizardSchemaTest extends TestCase
             self::prop('dcterms:title', ['literal'], true, 'Título del recurso'),
             self::prop('dcterms:description'),
         ]);
-        $this->assertSame(['dcterms:title', 'dcterms:description', 'dcterms:license'], array_column($schema['data'], 'term'));
+        $this->assertSame(['dcterms:title', 'dcterms:description', 'dcterms:license', 'dcterms:rightsHolder'], array_column($schema['data'], 'term'));
         $this->assertSame('Título del recurso', $schema['data'][0]['label']);
         $this->assertSame('L dcterms:description', $schema['data'][1]['label']);
         $this->assertTrue($schema['data'][0]['required']);
@@ -47,6 +47,7 @@ final class ReaWizardSchemaTest extends TestCase
             'dcterms:license' => 'licence',
             'dcterms:references' => 'url',
             'dcterms:creator' => 'text',
+            'dcterms:rightsHolder' => 'text',
         ], $controls);
         $vocabs = array_column($schema['data'], 'vocabId', 'term');
         $this->assertSame(7, $vocabs['lrmi:learningResourceType']);
@@ -59,15 +60,15 @@ final class ReaWizardSchemaTest extends TestCase
         $this->assertContains('schema:accessibilitySummary', ReaWizardSchema::MACHINE_TERMS);
         $terms = array_merge(ReaWizardSchema::ANCHORING_TERMS, ReaWizardSchema::MACHINE_TERMS);
         $schema = ReaWizardSchema::fromTemplate(array_map(fn (string $t) => self::prop($t), [...$terms, 'dcterms:title']));
-        $this->assertSame(['dcterms:title', 'dcterms:license'], array_column($schema['data'], 'term'));
+        $this->assertSame(['dcterms:title', 'dcterms:license', 'dcterms:rightsHolder'], array_column($schema['data'], 'term'));
         $this->assertSame(ReaWizardSchema::ANCHORING_TERMS, $schema['anchoring']);
     }
 
     public function testTheTitleAndTheLicenceAreAlwaysThereEvenIfTheTemplateLacksThem(): void
     {
         $schema = ReaWizardSchema::fromTemplate([self::prop('dcterms:description')]);
-        $this->assertSame(['dcterms:title', 'dcterms:description', 'dcterms:license'], array_column($schema['data'], 'term'));
-        $this->assertSame(['text', 'textarea', 'licence'], array_column($schema['data'], 'control'));
+        $this->assertSame(['dcterms:title', 'dcterms:description', 'dcterms:license', 'dcterms:rightsHolder'], array_column($schema['data'], 'term'));
+        $this->assertSame(['text', 'textarea', 'licence', 'text'], array_column($schema['data'], 'control'));
         $this->assertSame(ReaWizardSchema::ANCHORING_TERMS, $schema['anchoring']);
     }
 
@@ -80,12 +81,12 @@ final class ReaWizardSchemaTest extends TestCase
             self::prop('dcterms:hasPart', ['resource']),
             self::prop('schema:url', ['uri']),
         ]);
-        $this->assertSame(['dcterms:title', 'dcterms:license'], array_column($schema['data'], 'term'));
+        $this->assertSame(['dcterms:title', 'dcterms:license', 'dcterms:rightsHolder'], array_column($schema['data'], 'term'));
     }
 
     public function testHelpOnlyForTheKnownTerms(): void
     {
-        $schema = ReaWizardSchema::fromTemplate([self::prop('dcterms:title'), self::prop('dcterms:language')]);
+        $schema = ReaWizardSchema::fromTemplate([self::prop('dcterms:title'), self::prop('ex:other')]);
         $this->assertNotSame('', $schema['data'][0]['help']);
         $this->assertSame('', $schema['data'][1]['help']);
     }
@@ -93,7 +94,7 @@ final class ReaWizardSchemaTest extends TestCase
     public function testATermListedTwiceIsShownOnce(): void
     {
         $schema = ReaWizardSchema::fromTemplate([self::prop('dcterms:title'), self::prop('dcterms:title')]);
-        $this->assertSame(['dcterms:title', 'dcterms:license'], array_column($schema['data'], 'term'));
+        $this->assertSame(['dcterms:title', 'dcterms:license', 'dcterms:rightsHolder'], array_column($schema['data'], 'term'));
     }
 
     public function testRequiredTermsAndGovernance(): void
@@ -127,5 +128,32 @@ final class ReaWizardSchemaTest extends TestCase
             ReaWizardSchema::vocabOptions('resource', [41371 => 'Impulsa', 41372 => 'Radio'])
         );
         $this->assertSame([], ReaWizardSchema::vocabOptions(null, []));
+    }
+
+    /** TASK-104: the holder has a place next to the authorship, once, whatever the template says. */
+    public function testTheRightsHolderIsAlwaysOfferedNextToTheAuthorship(): void
+    {
+        $schema = ReaWizardSchema::fromTemplate([self::prop('dcterms:creator'), self::prop('dcterms:license')]);
+        $this->assertSame(
+            ['dcterms:title', 'dcterms:creator', 'dcterms:rightsHolder', 'dcterms:license'],
+            array_column($schema['data'], 'term')
+        );
+        $own = ReaWizardSchema::fromTemplate([self::prop('dcterms:rightsHolder', ['literal'], true, 'Titular')]);
+        $holders = array_filter($own['data'], static fn (array $f): bool => 'dcterms:rightsHolder' === $f['term']);
+        $this->assertCount(1, $holders);
+        $this->assertSame('Titular', reset($holders)['label']);
+        $this->assertTrue(ReaWizardSchema::isGovernance('dcterms:rightsHolder'));
+    }
+
+    /** TASK-104: Spanish names for what the vocabularies call in English; the template's own label wins. */
+    public function testKnownTermsHaveASpanishNameUnlessTheTemplateGivesOne(): void
+    {
+        $schema = ReaWizardSchema::fromTemplate([
+            self::prop('lrmi:learningResourceType', ['customvocab:7']),
+            self::prop('lrmi:educationalRole', ['literal'], false, 'Público'),
+        ]);
+        $labels = array_column($schema['data'], 'label', 'term');
+        $this->assertSame('Tipo de recurso', $labels['lrmi:learningResourceType']);
+        $this->assertSame('Público', $labels['lrmi:educationalRole']);
     }
 }

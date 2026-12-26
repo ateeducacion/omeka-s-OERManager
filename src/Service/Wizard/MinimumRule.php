@@ -14,7 +14,9 @@ use OERManager\Service\Governance\GovernanceFields;
  * `asset/js/core/wizardModel.js`, which shows «Le falta» from these codes.
  *
  * The state is the wizard's: `resource` (bool), `values` (term => strings)
- * and `alignment` (term => ids).
+ * and `alignment` (term => ids). `noCourse` (bool) is the teacher saying that
+ * the resource belongs to no course (TASK-104): then neither the course nor
+ * the subject is missing, unless the template itself requires them.
  */
 final class MinimumRule
 {
@@ -28,7 +30,7 @@ final class MinimumRule
     private const SUBJECT_TERM = 'schema:about';
 
     /**
-     * @param array{resource?:bool,values?:array<string,list<string>>,alignment?:array<string,list<int>>} $state
+     * @param array{noCourse?:bool,resource?:bool,values?:array<string,list<string>>,alignment?:array<string,list<int>>} $state
      * @param list<string> $requiredTerms the template's required properties, in its order
      * @return list<string> missing codes, in the order «Le falta» lists them
      */
@@ -58,10 +60,12 @@ final class MinimumRule
         if (!self::has($state, GovernanceFields::LICENCE)) {
             $missing[] = self::LICENCE;
         }
-        if (!self::has($state, self::COURSE_TERM)) {
+        $noCourse = (bool) ($state['noCourse'] ?? false);
+        $needs = static fn (string $term): bool => !$noCourse || in_array($term, $requiredTerms, true);
+        if ($needs(self::COURSE_TERM) && !self::has($state, self::COURSE_TERM)) {
             $missing[] = self::COURSE;
         }
-        if (!self::has($state, self::SUBJECT_TERM)) {
+        if ($needs(self::SUBJECT_TERM) && !self::has($state, self::SUBJECT_TERM)) {
             $missing[] = self::SUBJECT;
         }
         return array_merge($missing, $anchoring);

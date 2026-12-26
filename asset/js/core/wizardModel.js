@@ -28,6 +28,8 @@ export const ASSESSES_TERM = 'lrmi:assesses';
 export const AXES_TERM = 'dcterms:relation';
 export const LICENCE_TERM = 'dcterms:license';
 export const TITLE_TERM = 'dcterms:title';
+export const CREATOR_TERM = 'dcterms:creator';
+export const HOLDER_TERM = 'dcterms:rightsHolder';
 
 /** Sub-steps of step ③, in order. */
 export const SUBS = Object.freeze(['stage', 'course', 'subject', 'teaches', 'assesses', 'axes']);
@@ -48,14 +50,14 @@ const ANCHOR_PLACE = Object.freeze({
 const ANCHOR_LABEL = Object.freeze({
   [TEACHES_TERM]: 'Los saberes que trabaja',
   [ASSESSES_TERM]: 'Los criterios de evaluación',
-  [AXES_TERM]: 'Los ejes temáticos',
+  [AXES_TERM]: 'Las temáticas',
 });
 
 export function emptyState() {
   return {
     id: null, status: null, rejection: '', resources: [], values: {},
     stage: null, courses: [], subject: null, teaches: [], assesses: [], axes: [],
-    suggested: {}, reply: '',
+    suggested: {}, reply: '', noCourse: false,
   };
 }
 
@@ -90,13 +92,68 @@ export function missing(state, requiredTerms) {
   if (!hasTerm(state, LICENCE_TERM)) {
     out.push('licence');
   }
-  if (!hasTerm(state, COURSE_TERM)) {
+  // TASK-104: a resource of no course misses neither, unless the template requires them.
+  const needs = (term) => !state.noCourse || (requiredTerms || []).includes(term);
+  if (needs(COURSE_TERM) && !hasTerm(state, COURSE_TERM)) {
     out.push('course');
   }
-  if (!hasTerm(state, SUBJECT_TERM)) {
+  if (needs(SUBJECT_TERM) && !hasTerm(state, SUBJECT_TERM)) {
     out.push('subject');
   }
   return out.concat(anchoring);
+}
+
+/** Whether the wizard may offer «No corresponde a un curso»: not when the template requires one. */
+export function allowsNoCourse(requiredTerms) {
+  return ![COURSE_TERM, SUBJECT_TERM].some((term) => (requiredTerms || []).includes(term));
+}
+
+/** Whether the data field must be filled to propose, as `missing()` counts it. */
+export function neededToPropose(field) {
+  return Boolean(field.required) || field.term === TITLE_TERM || field.term === LICENCE_TERM;
+}
+
+/** What each sub-step of ③ needs chosen before it can be shown, in SUBS' order. */
+const SUB_NEEDS = Object.freeze([
+  () => true,
+  (s) => Boolean(s.stage),
+  (s) => s.courses.length > 0,
+  (s) => Boolean(s.subject),
+  (s) => Boolean(s.subject),
+  () => true,
+]);
+
+/** Whether sub-step `sub` (1-6) has what it needs. */
+export function subReady(state, sub) {
+  return SUB_NEEDS[sub - 1](state) && !(state.noCourse && sub > 1 && sub < 6);
+}
+
+/** The sub-step that can be shown when `sub` is asked for: itself, or the first one still to answer. */
+export function reachableSub(state, sub) {
+  let at = Math.min(6, Math.max(1, Number(sub) || 1));
+  while (!subReady(state, at)) {
+    at -= 1;
+  }
+  return at;
+}
+
+/**
+ * Where «Siguiente» leads inside step ③: `{sub}`, or `{sub, need}` when it
+ * stays because the current question has no answer yet. Sub 7 is step ④.
+ */
+export function nextSub(state, sub) {
+  if (state.noCourse) {
+    return { sub: sub < 6 ? 6 : 7 };
+  }
+  const need = sub === 1 && !state.stage ? 'stage'
+    : sub === 2 && !state.courses.length ? 'course'
+      : sub === 3 && !state.subject ? 'subject' : null;
+  return need ? { sub, need } : { sub: sub + 1 };
+}
+
+/** Where «Atrás» leads inside step ③; 0 is step ②. */
+export function previousSub(state, sub) {
+  return sub === 1 ? 0 : reachableSub(state, sub - 1);
 }
 
 /** «Le falta» rows: what is missing, in the teacher's words, and where to fix it. */
@@ -129,10 +186,7 @@ export function firstIncomplete(state, requiredTerms) {
   if (!first) {
     return { step: 4, sub: 1 };
   }
-  if (first.step === 3 && !state.stage) {
-    return { step: 3, sub: 1 };
-  }
-  return { step: first.step, sub: first.sub || 1 };
+  return { step: first.step, sub: first.step === 3 ? reachableSub(state, first.sub) : 1 };
 }
 
 function joinAnd(items) {
@@ -149,6 +203,9 @@ function count(n, one, many) {
 /** «Para 1.º y 2.º de ESO · Matemáticas · 3 saberes · 1 criterio». */
 export function summary(state) {
   const parts = [];
+  if (state.noCourse) {
+    parts.push('No corresponde a un curso');
+  }
   if (state.courses.length) {
     parts.push('Para ' + joinAnd(state.courses.map((c) => c.title)));
   } else if (state.stage?.title) {
@@ -164,7 +221,7 @@ export function summary(state) {
     parts.push(count(state.assesses.length, 'criterio', 'criterios'));
   }
   if (state.axes.length) {
-    parts.push(count(state.axes.length, 'eje temático', 'ejes temáticos'));
+    parts.push(count(state.axes.length, 'temática', 'temáticas'));
   }
   return parts.join(' · ') || 'Todavía no has elegido etapa, curso ni materia.';
 }
@@ -192,6 +249,7 @@ export function savePayload(state, propose, declaration = '') {
       [ASSESSES_TERM]: ids(state.assesses),
       [AXES_TERM]: ids(state.axes),
     },
+    noCourse: Boolean(state.noCourse),
     propose: Boolean(propose),
     declaration,
     // ADR-0044: the answer to a rejection travels only with the new proposal.
@@ -267,6 +325,19 @@ function normalise(text) {
 }
 
 /**
+ * A curriculum term in full (TASK-104). The curriculum cuts long titles with
+ * «…» and starts them with the code, which is shown apart: its definition has
+ * the whole text.
+ */
+export function termText(node) {
+  const title = String(node.title || '').trim();
+  const prefix = (node.notation || '') + ' · ';
+  const short = node.notation && title.startsWith(prefix) ? title.slice(prefix.length).trim() : title;
+  const definition = String(node.definition || '').trim();
+  return definition && (short.endsWith('…') || !short) ? definition : short;
+}
+
+/**
  * Knowledge or criteria of the chosen course subjects, by block, as tick
  * boxes: every selectable term at any depth, once, filtered by `query`.
  */
@@ -276,10 +347,10 @@ export function treeGroups(trees, dimension, query = '') {
   const seen = new Set();
   const visit = (node, block) => {
     if (node.selectable && !seen.has(node.id)) {
-      const text = normalise(node.title + ' ' + (node.notation || ''));
+      const text = normalise(node.title + ' ' + (node.definition || '') + ' ' + (node.notation || ''));
       if (!needle || text.includes(needle)) {
         seen.add(node.id);
-        block.items.push({ id: node.id, code: node.notation || '', title: node.title });
+        block.items.push({ id: node.id, code: node.notation || '', title: termText(node) });
       }
     }
     for (const child of node.children || []) {
@@ -288,7 +359,7 @@ export function treeGroups(trees, dimension, query = '') {
   };
   for (const tree of trees || []) {
     for (const root of tree[dimension] || []) {
-      const name = [root.notation, root.title].filter(Boolean).join(' · ');
+      const name = [root.notation, termText(root)].filter(Boolean).join(' · ');
       if (!blocks.has(name)) {
         blocks.set(name, { block: name, items: [] });
       }
@@ -355,6 +426,8 @@ export function fromItem(item) {
   state.id = item.id;
   state.status = item.status || null;
   state.rejection = item.rejection || '';
+  // Without a course it could only be proposed by saying so: a rejected one keeps the answer.
+  state.noCourse = Boolean(state.rejection) && !(align[COURSE_TERM] || []).length;
   // PHP sends an empty map as []: string keys set on an Array are lost by JSON.stringify.
   state.values = item.values && !Array.isArray(item.values) ? item.values : {};
   state.resources = (Array.isArray(item.media) ? item.media : [])
@@ -514,6 +587,7 @@ export function declaredGroups(suggestion) {
 
 /** Fills step ③ with a declared anchoring: stage, courses and, given one, a subject with its leaves. */
 export function applyDeclared(state, suggestion, group) {
+  state.noCourse = false;
   state.stage = suggestion.stage ? { id: suggestion.stage.id, title: suggestion.stage.title } : null;
   state.courses = (suggestion.courses || []).map((c) => ({ id: c.id, title: c.title }));
   state.subject = group ? { name: group.name, ids: [...group.ids] } : null;
@@ -524,5 +598,5 @@ export function applyDeclared(state, suggestion, group) {
 
 /** The declared anchoring is offered only while step ③ is untouched. */
 export function anchoringEmpty(state) {
-  return !state.stage && !state.courses.length && !state.subject && !state.teaches.length && !state.assesses.length;
+  return !state.noCourse && !state.stage && !state.courses.length && !state.subject && !state.teaches.length && !state.assesses.length;
 }
