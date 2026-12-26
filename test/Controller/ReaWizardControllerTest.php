@@ -13,6 +13,7 @@ use OERManager\Service\Wizard\DuplicateFinder;
 use OERManager\Service\Wizard\MediaMetadataReader;
 use OERManager\Service\Wizard\ReaWizardSave;
 use OERManager\Service\Wizard\WizardUploadStore;
+use OERManager\Service\Workflow\WorkflowNotifier;
 use OERManager\Service\Workflow\WorkflowService;
 use OERManager\Test\Support\RepresentationFactory;
 use Omeka\Api\Manager as ApiManager;
@@ -28,6 +29,7 @@ final class ReaWizardControllerTest extends TestCase
     use RepresentationFactory;
 
     private ReaWizardController $controller;
+    private WorkflowNotifier $notifier;
     /** What the uploaded package declares (TASK-080), null for none. */
     private ?array $declared = null;
     private $save;
@@ -90,7 +92,9 @@ final class ReaWizardControllerTest extends TestCase
                 fn (string $path): ?array => $this->declared,
                 static fn (array $declared): array => ['lrmi:educationalLevel' => [10], 'unresolved' => []],
                 static fn (int $id): ?array => 10 === $id ? ['title' => '4º Primaria', 'cur:etapa' => 0] : null
-            )
+            ),
+            null,
+            $this->notifier = $this->createMock(WorkflowNotifier::class)
         );
         $this->params = new class {
             public array $post = ['csrf' => 'valid'];
@@ -439,5 +443,23 @@ final class ReaWizardControllerTest extends TestCase
             [['id' => 4, 'title' => 'Fracciones', 'reason' => 'title', 'url' => 'admin/id/show/4']],
             $this->data('duplicates')['duplicates']
         );
+    }
+
+    /** TASK-110: a draft tells nobody; a proposal does. */
+    public function testAProposalIsNotifiedAndADraftIsNot(): void
+    {
+        $told = [];
+        $this->notifier->method('notify')->willReturnCallback(function (string $action, int $id) use (&$told): void {
+            $told[] = [$action, $id];
+        });
+        $this->params->post = ['csrf' => 'valid', 'state' => '{"values":{}}'];
+        $this->save->method('save')->willReturnOnConsecutiveCalls(
+            ['ok' => true, 'id' => 100, 'proposed' => false],
+            ['ok' => true, 'id' => 100, 'proposed' => true]
+        );
+        $this->data('save');
+        $this->assertSame([], $told);
+        $this->data('save');
+        $this->assertSame([['propose', 100]], $told);
     }
 }

@@ -1887,4 +1887,20 @@ class IndexControllerTest extends TestCase
         $this->assertSame('integrity', $this->data('publishProposal')['error']);
         $this->assertSame(1, $removed);
     }
+
+    /** TASK-110: told once the transition is stored, and only then. */
+    public function testOnlyAStoredTransitionIsNotified(): void
+    {
+        $told = [];
+        $this->dependencies['notifier']->method('notify')
+            ->willReturnCallback(function (string $action, int $id) use (&$told): void {
+                $told[] = [$action, $id];
+            });
+        $this->workflowStatus = WorkflowStatus::DISCARDED;
+        $this->controller->rejectProposalAction();
+        $this->assertSame([], $told);
+        $this->workflowStatus = WorkflowStatus::PROPOSED;
+        $this->controller->rejectProposalAction();
+        $this->assertSame([['reject', 7]], $told);
+    }
 }

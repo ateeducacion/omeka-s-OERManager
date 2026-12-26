@@ -71,7 +71,8 @@ return [
                         $container->get('OERManager\Service\Governance\VocabEntries\Licence')
                     ),
                     // TASK-106: the wizard's duplicate warning, before publishing.
-                    $container->get(Service\Wizard\DuplicateFinder::class)
+                    $container->get(Service\Wizard\DuplicateFinder::class),
+                    $container->get(Service\Workflow\WorkflowNotifier::class)
                 );
             },
             Controller\Admin\StatsController::class => function ($container) {
@@ -142,7 +143,8 @@ return [
                     ),
                     // TASK-109: whether Omeka has the property of a descriptive field.
                     static fn (string $term): bool =>
-                        [] !== $api->search('properties', ['term' => $term])->getContent()
+                        [] !== $api->search('properties', ['term' => $term])->getContent(),
+                    $container->get(Service\Workflow\WorkflowNotifier::class)
                 );
             },
             // TASK-011: batch AI proposal.
@@ -434,6 +436,42 @@ return [
                     $container->get('Omeka\Settings'),
                     $container->get(Service\Curation\CurationWriter::class),
                     $container->get(Service\Curriculum\CurriculumTerms::class)
+                );
+            },
+            // TASK-110: e-mail notices, with Omeka's own mailer.
+            Service\Workflow\WorkflowNotifier::class => function ($container) {
+                $url = $container->get('ViewHelperManager')->get('Url');
+                $canonical = ['force_canonical' => true];
+                return new Service\Workflow\WorkflowNotifier(
+                    $container->get('Omeka\ApiManager'),
+                    $container->get('Omeka\Settings'),
+                    static function (string $to, string $subject, string $body) use ($container): void {
+                        $mailer = $container->get('Omeka\Mailer');
+                        $message = $mailer->createMessage([
+                            'encoding' => 'UTF-8', 'to' => $to, 'subject' => $subject, 'body' => $body,
+                        ]);
+                        // A plain body says no charset by itself, and the accents would depend on the reader.
+                        $message->getHeaders()->addHeaders([
+                            'MIME-Version' => '1.0',
+                            'Content-Type' => 'text/plain; charset=UTF-8',
+                            'Content-Transfer-Encoding' => '8bit',
+                        ]);
+                        $mailer->send($message);
+                    },
+                    static fn (string $text): string => $container->get('MvcTranslator')->translate($text),
+                    static function (string $kind, $item) use ($container, $url, $canonical): ?string {
+                        if ('public' !== $kind) {
+                            return $url('admin/oer-manager', 'queue' === $kind ? [] : ['action' => 'my-proposals'], [
+                                'query' => 'queue' === $kind ? ['status' => 'proposed'] : [],
+                            ] + $canonical);
+                        }
+                        $site = $item->sites()[$container->get(Service\ReaSite::class)->governingSiteId()] ?? null;
+                        return null !== $site && $site->isPublic()
+                            ? (string) $item->siteUrl($site->slug(), true)
+                            : null;
+                    },
+                    static fn (\Throwable $e) => $container->get('Omeka\Logger')
+                        ->err('OERManager workflow notice: ' . get_class($e))
                 );
             },
             // «Cola (N)» (TASK-067): two COUNT-only searches.

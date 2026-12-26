@@ -30,6 +30,8 @@ The contents of the last release candidate, once accepted by real users on a cop
   already has knowledge or criteria keeps its course. (TASK-108)
 - The wizard asks, without requiring it, for the language, the duration in minutes, the accessibility features and
   the use of artificial intelligence. (TASK-109)
+- E-mail notices, off by default: the team hears of each proposal, and its author of the rejection, with the
+  reason, or the publication. (TASK-110)
 
 ## [1.0.0-rc.1] - 2026-12-24
 
