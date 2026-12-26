@@ -17,7 +17,7 @@ final class ReaTeamAccessTest extends TestCase
     protected function setUp(): void
     {
         $this->connection = new class {
-            public array $roles = [5 => 'site_editor'];
+            public array $roles = [5 => 'site_editor', 9 => 'rea_proponente'];
             public array $sites = [1 => 'REA', 13 => 'Currículo'];
             public array $permissions = [];
             public function fetchOne(string $sql, array $params): mixed
@@ -38,9 +38,16 @@ final class ReaTeamAccessTest extends TestCase
                 unset($this->permissions[$key]);
                 return 1;
             }
-            public function insert(string $table, array $row): void
+            /** The INSERT … SELECT: only for whoever has a REA role in the database and no permission yet. */
+            public function executeStatement(string $sql, array $params): int
             {
-                $this->permissions["$row[site_id]-$row[user_id]"] = $row['role'];
+                [$site, $permission, $user, $proposer, $curator] = $params;
+                $isTeam = in_array($this->roles[$user] ?? null, [$proposer, $curator], true);
+                if (!$isTeam || isset($this->permissions["$site-$user"])) {
+                    return 0;
+                }
+                $this->permissions["$site-$user"] = $permission;
+                return 1;
             }
         };
     }
@@ -87,6 +94,19 @@ final class ReaTeamAccessTest extends TestCase
         $this->assertSame(['13-5' => 'viewer'], $this->connection->permissions, 'never had a REA role');
     }
 
+    /** Somebody else takes the role away between the save and the permission. */
+    public function testARoleAlreadyTakenAwayOpensNothing(): void
+    {
+        $access = $this->access();
+        $event = $this->event('update', $this->user(5, 'rea_curador'));
+        $access->afterHydrate($event);
+        $this->connection->roles[5] = 'author';
+        $access->afterSave($event);
+
+        $this->assertSame([], $this->connection->permissions);
+        $this->assertSame([], $this->notices);
+    }
+
     public function testOtherRolesAndMissingSitesAreLeftAlone(): void
     {
         $this->access()->afterSave($this->event('create', $this->user(9, 'editor')));
@@ -102,6 +122,7 @@ final class ReaTeamAccessTest extends TestCase
         $access = $this->access();
         $event = $this->event('update', $this->user($id, $role));
         $access->afterHydrate($event);
+        $this->connection->roles[$id] = $role;
         $access->afterSave($event);
     }
 

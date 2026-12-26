@@ -100,19 +100,17 @@ final class ReaTeamAccess
         $opened = [];
         foreach (array_unique(array_filter([($this->reaSite)(), ($this->curriculumSite)()])) as $siteId) {
             $title = $this->connection->fetchOne('SELECT title FROM site WHERE id = ?', [$siteId]);
-            $has = $this->connection->fetchOne(
-                'SELECT 1 FROM site_permission WHERE site_id = ? AND user_id = ?',
-                [$siteId, $id]
+            // One statement, so that the role is read when the permission is written: if somebody
+            // else takes the role away meanwhile, this adds nothing or closeCurriculum() removes it.
+            $added = false === $title ? 0 : $this->connection->executeStatement(
+                'INSERT INTO site_permission (site_id, user_id, role)'
+                    . ' SELECT ?, u.id, ? FROM user u WHERE u.id = ? AND u.role IN (?, ?) AND NOT EXISTS'
+                    . ' (SELECT 1 FROM site_permission p WHERE p.site_id = ? AND p.user_id = u.id)',
+                [$siteId, 'viewer', $id, ...self::ROLES, $siteId]
             );
-            if (false === $title || false !== $has) {
-                continue;
+            if ($added) {
+                $opened[] = (string) $title;
             }
-            $this->connection->insert('site_permission', [
-                'site_id' => $siteId,
-                'user_id' => $id,
-                'role' => 'viewer',
-            ]);
-            $opened[] = (string) $title;
         }
         if ([] !== $opened) {
             ($this->notify)($opened, true);

@@ -14,7 +14,8 @@ final class ProposerEntry
     /**
      * After signing in, a proposer goes to «Mis recursos educativos» and not to
      * the dashboard, which counts vocabularies and templates. Only instead of
-     * the dashboard: a link that brought them to the login keeps its target.
+     * the plain dashboard: a link that brought them to the login keeps its target,
+     * also when it is the dashboard with a query.
      */
     public static function replacesTarget(?string $role, ?string $target, string $dashboard): bool
     {
@@ -22,7 +23,8 @@ final class ProposerEntry
             return false;
         }
         $path = static fn (string $url): string => rtrim((string) parse_url($url, PHP_URL_PATH), '/');
-        return null === $target || '' === $target || $path($target) === $path($dashboard);
+        return null === $target || '' === $target
+            || (null === parse_url($target, PHP_URL_QUERY) && $path($target) === $path($dashboard));
     }
 
     /**
