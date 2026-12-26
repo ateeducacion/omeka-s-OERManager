@@ -154,9 +154,11 @@ permissions it gave. First write down the permissions of both sites: going back 
 because `oer:config-import` brings back only the settings. Then, on the permissions page of each site, and saving it:
 
 1. On the new site, give «viewer» to everybody with a REA role. Saving those users again does not give it.
-2. On the old site, remove the «viewer» permission of the team, unless it is also the REA site. If it still holds the
-   curriculum, whoever keeps that permission can edit it once they have no REA role (step 6, ADR-0039). Check that
-   nobody who left the team earlier is still there.
+2. On the old site, remove the «viewer» permission of everybody with a REA role, and of whoever had one before and is
+   still on that page. Leave the other users as they are. Skip this if the old site is also the REA site.
+   If the old site still holds the curriculum, whoever keeps that permission can edit it once they have no REA role
+   (step 6, ADR-0039).
+3. Open both pages again: everybody with a REA role is on the new site and, unless it is the REA site, not on the old one.
 
 Check: the configuration page saves without warnings about the sites, the item set or the suggested types.
 Rollback: `oer:config-import` of the earlier copy.
