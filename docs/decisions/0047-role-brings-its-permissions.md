@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-26).** TASK-107. Asked for by the owner after the evaluation of the system (proposals O9 and O16).
+**Aceptado (2026-12-26)**, by the owner. TASK-107. Asked for by the owner after the evaluation of the system (proposals O9 and O16).
 Extends ADR-0023 §1.4 (the reach comes from the site permissions), which stays as it is.
 
 ## Contexto
