@@ -24,6 +24,8 @@ The contents of the last release candidate, once accepted by real users on a cop
 - The menu separates «Propuestas pendientes» from «Públicos sin publicar», and each proposal says who sent it
   and how long ago. The drawer warns of possible duplicates before publishing and opens on the resource.
   The resource type can be assigned in batch. (TASK-106)
+- Giving somebody a REA role also gives them permission on the REA and «Currículo» sites. A proposer lands on
+  «Mis recursos educativos» after signing in, and no longer gets an error page. (TASK-107)
 
 ## [1.0.0-rc.1] - 2026-12-24
 

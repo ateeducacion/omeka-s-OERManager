@@ -29,7 +29,7 @@ final class CurriculumSite
     public const SETTING = 'oermanager_curriculum_site_id';
 
     // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-    public const NO_SITE = 'Sin sitio Currículo configurado: con IsolatedSites, los curadores y proponentes que no son administradores no verán el currículo ni los ejes temáticos.'; // @translate
+    public const NO_SITE = 'Sin sitio Currículo configurado: con IsolatedSites, los curadores y proponentes que no son administradores no verán el currículo ni las temáticas.'; // @translate
     // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
     public const SET_OUTSIDE = 'El conjunto %1$d no está en el sitio Currículo (%2$d): los curadores y proponentes no lo encontrarán.'; // @translate
     // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
@@ -37,7 +37,7 @@ final class CurriculumSite
     // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
     public const RETIRED_OUTSIDE = 'Hay %1$d de %2$d términos retirados fuera del sitio Currículo (%3$d): para curadores y proponentes no se avisará de ellos.'; // @translate
     // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-    public const AXES_OUTSIDE = 'Hay %1$d de %2$d ejes temáticos fuera del sitio Currículo (%3$d): los curadores y proponentes no los verán. Asígnalos con la edición por lotes.'; // @translate
+    public const AXES_OUTSIDE = 'Hay %1$d de %2$d temáticas fuera del sitio Currículo (%3$d): los curadores y proponentes no las verán. Asígnalas con la edición por lotes.'; // @translate
 
     private \Closure $count;
 

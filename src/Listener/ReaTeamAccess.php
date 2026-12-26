@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OERManager\Listener;
+
+use OERManager\Permissions\ReaAcl;
+
+/**
+ * Giving somebody a REA role is enough to let them work (TASK-107, ADR-0047):
+ * with it come the permissions they need on the REA site and on the
+ * «Currículo» site. Without them IsolatedSites hides the curriculum and refuses
+ * the resource, and nothing on the user's page says so.
+ *
+ * It only adds what is missing, as «viewer», the least a site offers, and only
+ * at the moment the role is given: a permission that an administrator removes
+ * later stays removed.
+ *
+ * Taking the role away also takes the «viewer» permission on the «Currículo»
+ * site: IsolatedSites ignores the role of a permission, so whoever keeps it
+ * could edit and delete the curriculum once CurriculumProtection, which looks at
+ * the two REA roles, no longer applies (ADR-0039). Any other permission stays.
+ *
+ * SQL on Omeka's own `site_permission`, as ReaSite does: the API would replace
+ * the whole list of permissions of the site to add one.
+ */
+final class ReaTeamAccess
+{
+    private const ROLES = [ReaAcl::PROPOSER, ReaAcl::CURATOR];
+
+    /** @var array<int, bool> user id => a REA role is given (true) or taken away (false) in the write under way */
+    private array $changed = [];
+
+    /**
+     * @param \Closure(): ?int $reaSite the configured id, whether or not the site exists
+     * @param \Closure(): ?int $curriculumSite likewise
+     * @param \Closure(list<string>, bool): void $notify titles of the sites, and whether they were opened or closed
+     */
+    public function __construct(
+        private readonly object $connection,
+        private readonly \Closure $reaSite,
+        private readonly \Closure $curriculumSite,
+        private readonly \Closure $notify
+    ) {
+    }
+
+    /** api.hydrate.post: the database still holds the previous role. */
+    public function afterHydrate(object $event): void
+    {
+        $user = $event->getParam('entity');
+        $id = (int) $user->getId();
+        if (0 === $id) {
+            return;
+        }
+        unset($this->changed[$id]);
+        $before = $this->connection->fetchOne('SELECT role FROM user WHERE id = ?', [$id]);
+        $now = in_array($user->getRole(), self::ROLES, true);
+        if ($user->getRole() !== $before && ($now || in_array($before, self::ROLES, true))) {
+            $this->changed[$id] = $now;
+        }
+    }
+
+    /** api.create.post and api.update.post: the user is already stored. */
+    public function afterSave(object $event): void
+    {
+        $user = $event->getParam('response')?->getContent();
+        if (!is_object($user) || !method_exists($user, 'getRole')) {
+            return;
+        }
+        $id = (int) $user->getId();
+        $given = 'create' === $event->getParam('request')->getOperation()
+            ? in_array($user->getRole(), self::ROLES, true)
+            : ($this->changed[$id] ?? null);
+        unset($this->changed[$id]);
+        if (true === $given) {
+            $this->open($id);
+        } elseif (false === $given) {
+            $this->closeCurriculum($id);
+        }
+    }
+
+    private function open(int $id): void
+    {
+        $opened = [];
+        foreach (array_unique(array_filter([($this->reaSite)(), ($this->curriculumSite)()])) as $siteId) {
+            $title = $this->connection->fetchOne('SELECT title FROM site WHERE id = ?', [$siteId]);
+            $has = $this->connection->fetchOne(
+                'SELECT 1 FROM site_permission WHERE site_id = ? AND user_id = ?',
+                [$siteId, $id]
+            );
+            if (false === $title || false !== $has) {
+                continue;
+            }
+            $this->connection->insert('site_permission', [
+                'site_id' => $siteId,
+                'user_id' => $id,
+                'role' => 'viewer',
+            ]);
+            $opened[] = (string) $title;
+        }
+        if ([] !== $opened) {
+            ($this->notify)($opened, true);
+        }
+    }
+
+    private function closeCurriculum(int $id): void
+    {
+        $siteId = ($this->curriculumSite)();
+        if (null === $siteId || $siteId === ($this->reaSite)()) {
+            return;
+        }
+        $closed = $this->connection->delete('site_permission', [
+            'site_id' => $siteId,
+            'user_id' => $id,
+            'role' => 'viewer',
+        ]);
+        if ($closed) {
+            $title = $this->connection->fetchOne('SELECT title FROM site WHERE id = ?', [$siteId]);
+            ($this->notify)([(string) $title], false);
+        }
+    }
+}

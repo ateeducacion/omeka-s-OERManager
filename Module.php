@@ -78,7 +78,60 @@ class Module extends AbstractModule implements InitProviderInterface
         $application = method_exists($event, 'getApplication') ? $event->getApplication() : null;
         if ($application) {
             $application->getEventManager()->attach(MvcEvent::EVENT_RENDER, [$this, 'labelQueue'], 100);
+            // TASK-107: just before the core checks the permission (priority 1000).
+            $application->getEventManager()->attach(MvcEvent::EVENT_DISPATCH, [$this, 'sendProposerHome'], 1001);
         }
+    }
+
+    /**
+     * A proposer who asks for the master view gets their own list, not an
+     * error page (TASK-107). Nothing opens: the privilege stays refused.
+     */
+    public function sendProposerHome(MvcEvent $event): mixed
+    {
+        $match = $event->getRouteMatch();
+        $acl = $this->getServiceLocator()->get('Omeka\Acl');
+        $mistaken = $match && Listener\ProposerEntry::isMistakenMasterView(
+            $match->getMatchedRouteName(),
+            $match->getParam('action'),
+            static fn (string $privilege): bool => $acl->userIsAllowed(
+                Controller\Admin\IndexController::class,
+                $privilege
+            )
+        );
+        if (!$mistaken) {
+            return null;
+        }
+        $response = $event->getResponse();
+        $response->getHeaders()->addHeaderLine('Location', $this->myResourcesUrl());
+        $response->setStatusCode(302);
+        return $response;
+    }
+
+    /** `user.login` of the core and `cas.user.login` of CAS, before either reads the target (TASK-107). */
+    public function chooseLoginTarget(object $event): void
+    {
+        $user = $event->getTarget();
+        if (!is_object($user) || !method_exists($user, 'getRole')) {
+            return;
+        }
+        $url = $this->getServiceLocator()->get('ViewHelperManager')->get('url');
+        $session = \Laminas\Session\Container::getDefaultManager()->getStorage();
+        if (
+            Listener\ProposerEntry::replacesTarget(
+                $user->getRole(),
+                $session->offsetGet('redirect_url'),
+                $url('admin')
+            )
+        ) {
+            $session->offsetSet('redirect_url', $this->myResourcesUrl());
+        }
+    }
+
+    private function myResourcesUrl(): string
+    {
+        $url = $this->getServiceLocator()->get('ViewHelperManager')->get('url');
+        return $url('admin/oer-manager', ['action' => 'my-proposals']);
     }
 
     /**
@@ -151,6 +204,15 @@ class Module extends AbstractModule implements InitProviderInterface
 
     public function attachListeners(SharedEventManagerInterface $sharedEventManager)
     {
+        // TASK-107 (ADR-0047): the REA role brings the site permissions it needs.
+        $access = fn (): Listener\ReaTeamAccess => $this->getServiceLocator()->get(Listener\ReaTeamAccess::class);
+        $users = 'Omeka\Api\Adapter\UserAdapter';
+        $sharedEventManager->attach($users, 'api.hydrate.post', fn ($event) => $access()->afterHydrate($event));
+        $sharedEventManager->attach($users, 'api.create.post', fn ($event) => $access()->afterSave($event));
+        $sharedEventManager->attach($users, 'api.update.post', fn ($event) => $access()->afterSave($event));
+        foreach (['user.login', 'cas.user.login'] as $login) {
+            $sharedEventManager->attach('*', $login, [$this, 'chooseLoginTarget']);
+        }
         // Integridad RDF (TASK-005, RF-006): valida y registra issues tras guardar un item.
         $sharedEventManager->attach(
             'Omeka\Api\Adapter\ItemAdapter',

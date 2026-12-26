@@ -116,11 +116,13 @@ Rollback: unmark the field; it stops blocking at once.
 1. Give each person **one** role: «Proponente de recursos educativos» (`rea_proponente`) or «Curador de recursos
    educativos» (`rea_curador`). A curator can also propose. Other roles, `site_admin` included, get nothing from
    this module.
-2. Give each one a permission on the REA site, and a **viewer** permission on the «Currículo» site.
+2. The role brings a permission on the REA site and a **viewer** permission on the «Currículo» site (ADR-0047), **if
+   both sites are already chosen in the configuration (step 7)**. Otherwise, or for people who already had the role,
+   give them by hand.
    **Give nobody else a permission on the «Currículo» site.** IsolatedSites does not look at the role of that
    permission: any other user who holds one, viewer included, can edit and delete the curriculum. OERManager
    prevents it only for its own two roles (ADR-0039).
-3. **Save the permissions page**: adding a user to the list saves nothing by itself.
+3. By hand, **save the permissions page**: adding a user to the list saves nothing by itself.
 
 Check, with a real person of each role and never as a global administrator (it hides permission faults): the
 proposer sees «Mis recursos educativos» and the curriculum stages in the wizard; the curator sees the queue.
