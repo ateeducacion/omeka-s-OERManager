@@ -67,7 +67,7 @@ class ModuleRuntimeTest extends TestCase
         ));
         $this->assertTrue($acl->isAllowed('global_admin', $index, 'config'));
         $events = $this->createMock(\Laminas\EventManager\SharedEventManagerInterface::class);
-        $events->expects($this->exactly(22))->method("attach");
+        $events->expects($this->exactly(27))->method("attach");
         $module->attachListeners($events);
         $module->install($module->getServiceLocator());
         $this->assertIsArray($module->getConfig());
@@ -92,13 +92,124 @@ class ModuleRuntimeTest extends TestCase
                     return 1;
                 }
             };
-            $module = $this->module(['Omeka\Acl' => $acl, 'Omeka\Connection' => $connection]);
+            $settings = new \Omeka\Settings\Settings();
+            $settings->set('oermanager_rea_site_id', 1);
+            $settings->set('oermanager_curriculum_site_id', $isolated ? 13 : 1);
+            $module = $this->module([
+                'Omeka\Acl' => $acl,
+                'Omeka\Connection' => $connection,
+                'Omeka\Settings' => $settings,
+            ]);
             $module->uninstall($module->getServiceLocator());
+            if ($isolated) {
+                // TASK-107: the curriculum is closed first, while the roles are still there; never the REA site.
+                [$sql, $params] = array_shift($connection->statements);
+                $this->assertStringStartsWith('DELETE FROM site_permission', $sql);
+                $this->assertSame([13, 'viewer', 'rea_proponente', 'rea_curador'], $params);
+            }
             $this->assertSame([
                 ['UPDATE user SET role = ? WHERE role = ?', [$targets[0], 'rea_proponente']],
                 ['UPDATE user SET role = ? WHERE role = ?', [$targets[1], 'rea_curador']],
             ], $connection->statements);
         }
+    }
+
+    /** TASK-107: a proposer who asks for the master view is sent to their list; whoever may see it is not. */
+    public function testAProposerIsSentFromTheMasterViewToTheirList(): void
+    {
+        foreach (['rea_proponente' => true, 'rea_curador' => false] as $role => $isSent) {
+            $response = new class {
+                public ?int $status = null;
+                public array $headers = [];
+                public function getHeaders(): static
+                {
+                    return $this;
+                }
+                public function addHeaderLine(string $name, string $value): void
+                {
+                    $this->headers[$name] = $value;
+                }
+                public function setStatusCode(int $status): void
+                {
+                    $this->status = $status;
+                }
+            };
+            $event = new class ($response) extends \Laminas\Mvc\MvcEvent {
+                public function __construct(private object $answer)
+                {
+                }
+                public function getRouteMatch()
+                {
+                    return new class {
+                        public function getMatchedRouteName(): string
+                        {
+                            return 'admin/oer-manager';
+                        }
+                        public function getParam(string $name): string
+                        {
+                            return 'index';
+                        }
+                    };
+                }
+                public function getResponse()
+                {
+                    return $this->answer;
+                }
+            };
+            $acl = new class ($role) {
+                public function __construct(private string $role)
+                {
+                }
+                public function userIsAllowed(string $resource, string $privilege): bool
+                {
+                    return 'my-proposals' === $privilege || 'rea_curador' === $this->role;
+                }
+            };
+            $module = $this->module(['Omeka\Acl' => $acl, 'ViewHelperManager' => $this->urls()]);
+
+            $this->assertSame($isSent ? $response : null, $module->sendProposerHome($event));
+            $this->assertSame($isSent ? 302 : null, $response->status);
+            $this->assertSame($isSent ? ['Location' => '/admin/oer-manager/my-proposals'] : [], $response->headers);
+        }
+    }
+
+    /** TASK-107: only the dashboard is replaced, and only for proposers. */
+    public function testAfterSigningInAProposerGoesToTheirList(): void
+    {
+        $module = $this->module(['ViewHelperManager' => $this->urls()]);
+        $storage = \Laminas\Session\Container::getDefaultManager()->getStorage();
+        foreach ([
+            ['rea_proponente', '/admin', '/admin/oer-manager/my-proposals'],
+            ['rea_proponente', '/admin/item/5', '/admin/item/5'],
+            ['rea_curador', '/admin', '/admin'],
+        ] as [$role, $target, $expected]) {
+            $storage->offsetSet('redirect_url', $target);
+            $user = new class ($role) {
+                public function __construct(private string $role)
+                {
+                }
+                public function getRole(): string
+                {
+                    return $this->role;
+                }
+            };
+            $module->chooseLoginTarget((new Event())->setTarget($user));
+            $this->assertSame($expected, $storage->offsetGet('redirect_url'), $role . ' ' . $target);
+        }
+        $storage->offsetSet('redirect_url', '/admin');
+        $module->chooseLoginTarget((new Event())->setTarget('not a user'));
+        $this->assertSame('/admin', $storage->offsetGet('redirect_url'));
+    }
+
+    private function urls(): object
+    {
+        return new class {
+            public function get(string $name): \Closure
+            {
+                return static fn (string $route, array $params = []): string =>
+                    '/' . $route . (isset($params['action']) ? '/' . $params['action'] : '');
+            }
+        };
     }
 
     /** TASK-064 (ADR-0022): the upgrade removes the settings of the ADR-0009 graph, and only those. */

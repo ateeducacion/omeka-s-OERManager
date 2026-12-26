@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-26).** TASK-103. Asked for by the owner after the evaluation of the system (proposals O1 and O14).
+**Aceptado (2026-12-26)**, by the owner. TASK-103. Asked for by the owner after the evaluation of the system (proposals O1 and O14).
 
 ## Contexto
 

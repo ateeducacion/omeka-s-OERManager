@@ -473,6 +473,17 @@ test('TASK-104: a resource of no course goes from the stage to the themes', () =
   assert.equal(allowsNoCourse(['lrmi:educationalLevel']), false);
 });
 
+test('TASK-104: a REA rejected without a course is asked for it again', () => {
+  const s = fromItem({
+    id: 100, status: 'Rechazado', rejection: 'Falta indicar el curso',
+    values: { 'dcterms:title': ['Fracciones'], 'dcterms:license': ['CC BY 4.0'] },
+    media: [{ id: 55, name: 'clase.pdf' }], alignment: {},
+  });
+  assert.equal(s.noCourse, false);
+  assert.deepEqual(missing(s, []), ['course', 'subject']);
+  assert.deepEqual(firstIncomplete(s, []), { step: 3, sub: 1 });
+});
+
 test('TASK-104: the fields needed to propose are marked from the start', () => {
   assert.equal(neededToPropose({ term: 'dcterms:license', required: false }), true);
   assert.equal(neededToPropose({ term: 'dcterms:creator', required: false }), false);

@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-26).** TASK-104. Asked for by the owner after the evaluation of the system (proposal O3). Changes the
+**Aceptado (2026-12-26)**, by the owner. TASK-104. Asked for by the owner after the evaluation of the system (proposal O3). Changes the
 minimum to propose that the wizard applies (`MinimumRule`, TASK-080).
 
 ## Contexto
@@ -23,8 +23,9 @@ it puts the resource in searches where it does not belong.
    leads to the themes.
 2. With that answer neither the course nor the subject is missing, in the browser and on the server.
 3. **The template wins**: when it requires the course or the subject, the option is not offered and does not count.
-4. The answer is not stored. The curator sees a proposal without anchoring and may reject it. A rejected REA without a
-   course is reopened with the answer given, since it could not have been proposed otherwise.
+4. The answer is not stored. The curator sees a proposal without anchoring and may reject it. The wizard asks a
+   rejected REA without a course for it again, and never assumes the answer: the REA may have been proposed from its
+   page, from the panel or by import, where nobody is asked, and rejected precisely because the course was missing.
 
 ## Consecuencias
 

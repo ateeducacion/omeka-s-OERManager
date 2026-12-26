@@ -243,6 +243,27 @@ return [
                 $container->get('Omeka\Logger')
             ),
             // `oermanager_governed=1` on item searches (spec §10).
+            // TASK-107: site permissions that come with a REA role.
+            Listener\ReaTeamAccess::class => fn ($container) => new Listener\ReaTeamAccess(
+                $container->get('Omeka\Connection'),
+                static fn (): ?int => Service\GovernanceSettings::parseId(
+                    $container->get('Omeka\Settings')->get(Service\ReaSite::SETTING)
+                ),
+                static fn (): ?int => Service\GovernanceSettings::parseId(
+                    $container->get('Omeka\Settings')->get(Service\Curriculum\CurriculumSite::SETTING)
+                ),
+                static function (array $titles, bool $opened) use ($container): void {
+                    if (!$container->get('Omeka\Status')->isAdminRequest()) {
+                        return;
+                    }
+                    (new \Omeka\Mvc\Controller\Plugin\Messenger())->addSuccess(sprintf(
+                        $container->get('MvcTranslator')->translate($opened
+                            ? 'Con el perfil, la persona ya tiene permiso en: %s.' // @translate
+                            : 'Al dejar el perfil, la persona ya no tiene permiso en: %s.'), // @translate
+                        implode(', ', $titles)
+                    ));
+                }
+            ),
             Listener\GovernedSearch::class => fn ($container) => new Listener\GovernedSearch(
                 $container->get(Service\ReaSite::class),
                 fn () => $container->get(Service\Curation\CurationWriter::class)->propertyId('curation:status')
@@ -934,6 +955,7 @@ return [
         'AdminModule' => [
             [
                 'label' => 'OER Manager', // @translate
+                'order' => -2,
                 'route' => 'admin/oer-manager',
                 'resource' => Controller\Admin\IndexController::class,
                 // TASK-067: curators only (a proposer would land on a 403).
@@ -979,6 +1001,8 @@ return [
             // «Mis recursos educativos» (TASK-067, TASK-099): the proposer's own entry.
             [
                 'label' => 'Mis recursos educativos', // @translate
+                // TASK-107: before the entries of other modules, whose order is 0.
+                'order' => -1,
                 'route' => 'admin/oer-manager',
                 'action' => 'my-proposals',
                 'resource' => Controller\Admin\IndexController::class,
