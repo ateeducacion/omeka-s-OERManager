@@ -16,6 +16,7 @@ use OERManager\Service\Stats\CsvExport;
 use OERManager\Service\Stats\StatsLayout;
 use OERManager\Service\Stats\StatsReport;
 use OERManager\Service\Stats\WorkflowEventReader;
+use OERManager\Service\Usage\UsageCounter;
 use OERManager\Service\Workflow\WorkflowEvent;
 use Omeka\Api\Manager;
 use Omeka\Api\Response;
@@ -27,6 +28,8 @@ class StatsControllerTest extends TestCase
 {
     /** @var list<array<string,mixed>> rows of the workflow events */
     private array $events = [];
+    /** @var array<int, array{open:int, download:int}>|null */
+    private ?array $usage = null;
 
     /**
      * One REA per entry: [id, year]. Each REA links to the same term (id 7,
@@ -63,6 +66,8 @@ class StatsControllerTest extends TestCase
                 default => new Response([$term], 1),
             }
         );
+        $counter = $this->createMock(UsageCounter::class);
+        $counter->method('totals')->willReturnCallback(fn (): ?array => $this->usage);
         $checker = $this->createMock(IntegrityChecker::class);
         $checker->method('check')->willReturn(new IntegrityResult());
         $controller = new StatsController(new StatsReport(
@@ -74,7 +79,8 @@ class StatsControllerTest extends TestCase
             new CsvExport(),
             $checker,
             new CurriculumOutline($api, $this->createMock(CurriculumTerms::class)),
-            new WorkflowEventReader(fn (): array => $this->events)
+            new WorkflowEventReader(fn (): array => $this->events),
+            $counter
         ));
         $controller->plugins = ['response' => new \Laminas\Http\Response(), 'params' => new class {
             public array $query = [];
@@ -216,6 +222,26 @@ class StatsControllerTest extends TestCase
         $csv = $controller->exportAction()->getContent();
         $this->assertStringContainsString('"motivo de rechazo",Licencia,1', $csv);
         $this->assertStringNotContainsString('Otro', $csv);
+    }
+
+    /** TASK-112: without the count there is no block; with it, only the REA of the page. */
+    public function testTheUsesAreShownAndExportedWhenTheyAreCounted(): void
+    {
+        $controller = $this->controller([[1, 2026], [2, 2026]], 2);
+        $this->assertNull($controller->indexAction()->getVariable('usage'));
+        $controller->plugins['params']->query = ['type' => 'usage'];
+        $this->assertSame(['error' => 'unknown_dimension'], $controller->exportAction()->getVariables());
+
+        $this->usage = [
+            1 => ['open' => 2, 'download' => 1],
+            2 => ['open' => 5, 'download' => 0],
+            999 => ['open' => 9, 'download' => 9],
+        ];
+        $controller = $this->controller([[1, 2026], [2, 2026]], 2);
+        $usage = $controller->indexAction()->getVariable('usage');
+        $this->assertSame([7, 1, [2, 1]], [$usage['open'], $usage['download'], array_column($usage['rows'], 'id')]);
+        $controller->plugins['params']->query = ['type' => 'usage'];
+        $this->assertStringContainsString("id,recurso,aperturas,descargas\n2,", $controller->exportAction()->getContent());
     }
 
     public function testMateriaCsvFollowsTheStageAndCourseFilter(): void

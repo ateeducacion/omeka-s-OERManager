@@ -327,6 +327,25 @@ class Module extends AbstractModule implements InitProviderInterface
             [$this, 'lockGovernedVisibility']
         );
         $sharedEventManager->attach('Omeka\Controller\Admin\Item', 'view.batch_edit.before', [$this, 'addBatchNotice']);
+        // TASK-112 (ADR-0051): the public page of a REA counts its uses, when it is turned on.
+        $sharedEventManager->attach('Omeka\Controller\Site\Item', 'view.show.after', [$this, 'addUsageMark']);
+    }
+
+    public function addUsageMark(Event $event): void
+    {
+        $services = $this->getServiceLocator();
+        $view = $event->getTarget();
+        $id = (int) $view->item?->id();
+        $user = $services->get('Omeka\AuthenticationService')->getIdentity();
+        if (!$services->get(Service\Usage\UsageCounter::class)->counts($id, $user)) {
+            return;
+        }
+        $view->headScript()->appendFile($view->assetUrl('js/usage.js', 'OERManager'), 'module');
+        printf(
+            '<span hidden data-oer-usage="%s" data-oer-usage-id="%d"></span>',
+            $view->escapeHtmlAttr($view->url(Controller\Site\UsageController::ROUTE)),
+            $id
+        );
     }
 
     private function governedActor(): Service\Workflow\Actor

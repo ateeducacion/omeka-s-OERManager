@@ -89,6 +89,7 @@
 | Whoever proposes can state the language, the duration, the accessibility and the use of AI with values that can be searched | RF-016 | ADR-0049 | TASK-109 | `DescriptiveFieldsTest`, `ReaWizardSaveTest`, `wizardModel.test.js` |
 | The team hears of each proposal, and its author of the rejection or publication, by e-mail when the administrator turns it on | RF-016 | ADR-0050 | TASK-110 | `WorkflowNotifierTest`, `IndexControllerTest`, `ReaWizardControllerTest`, `ConfigPayloadTest` |
 | Know how long a proposal waits and why it is given back | RF-019, RF-016 | ADR-0044 | TASK-111 | `ServiceFiguresTest`, `StatsControllerTest`, `StatsExportCommandTest` |
+| Know which REA are opened and downloaded, without personal data | RF-019, NFR-002 | ADR-0051 | TASK-112 | `UsageStoreTest`, `UsageCounterTest`, `StatsControllerTest`, `usage.test.js` |
 
 - **ADR-0024 (2026-11-20, TASK-065 B8).** Own visual identity for the curricular alignment editor, an exception to ADR-0014 rule 1 limited to that component: bundled fonts, tokens with measured contrast (`test/js/editorContrast.test.js`) and its own stylesheet. ADR-0014 keeps governing every other curation surface.
   - **Spec B8 addendum (2026-11-22, TASK-065).** «Explorar cursos» and «Ver materias» browse the curriculum graph of RF-014 without text, through `search-terms?browse=1`, which is bounded to one parent (NFR-004). The stage is still never written (ADR-0022). The grouping twisty stays inside ADR-0024's scope.

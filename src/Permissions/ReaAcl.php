@@ -9,6 +9,7 @@ use OERManager\Controller\Admin\GovernanceBatchController;
 use OERManager\Controller\Admin\IndexController;
 use OERManager\Controller\Admin\ReaWizardController;
 use OERManager\Controller\Admin\StatsController;
+use OERManager\Controller\Site\UsageController;
 
 /**
  * REA roles and OERManager's whole ACL (TASK-067, ADR-0023 §1).
@@ -188,6 +189,8 @@ final class ReaAcl
             }
         }
         $acl->deny(self::DENIED_ALLOW_ALL_ROLES, array_keys(self::GRANTS));
+        // ADR-0051: the count of uses comes from visitors; UsageCounter decides what counts.
+        $acl->allow(null, UsageController::class);
         // ADR-0026 layer 1: only on the module's roles, which hold no rule of
         // their own on these resources; a rule on site_editor or editor would
         // replace IsolatedSites' or the core's (one rule per triple, spec F12).

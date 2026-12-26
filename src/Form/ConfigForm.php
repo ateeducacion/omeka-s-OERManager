@@ -224,6 +224,17 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'attributes' => ['id' => GovernanceSettings::MAIL_TEAM, 'rows' => 3],
         ]);
 
+        // TASK-112, ADR-0051.
+        $this->add([
+            'name' => GovernanceSettings::COUNT_USAGE,
+            'type' => 'Checkbox',
+            'options' => [
+                'label' => 'Contar aperturas y descargas', // @translate
+                'info' => 'Cuenta cuántas veces se abre y se descarga cada recurso educativo publicado, por meses. No guarda quién, ni la dirección IP, ni usa cookies propias. No cuenta a quien lo propuso ni al equipo curador.', // @translate
+            ],
+            'attributes' => ['id' => GovernanceSettings::COUNT_USAGE],
+        ]);
+
         $this->addChoice(
             GovernanceSettings::REA_TEMPLATE_ID,
             'Plantilla de los recursos educativos', // @translate

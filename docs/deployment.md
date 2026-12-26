@@ -140,6 +140,8 @@ Rollback: write down the previous role of each user, and give it back.
    proposing asks for none. **[input]**
    «Avisar por correo» (ADR-0050) is off. Before turning it on, check that Omeka sends mail (a password reset is
    enough), and write the address of the team's mailbox. **[input]**
+   «Contar aperturas y descargas» (ADR-0051) is off too. Turn it on once the data protection officer knows, and
+   include `files/oermanager-usage` in the backups. **[input]**
 2. AI, optional: provider, base URL, models and key. The key is written there and never exported. «Activar
    visión» sends the files of the resources to the provider: switch it on only if that is authorised. The
    reference values are those of development, measured in `docs/evaluations/`.

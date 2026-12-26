@@ -423,7 +423,7 @@
     text-align: left;
 }
 
-.oer-stats-reasons th:last-child,
+.oer-stats-reasons thead th:not(:first-child),
 .oer-stats-reasons td {
     text-align: right;
     font-variant-numeric: tabular-nums;

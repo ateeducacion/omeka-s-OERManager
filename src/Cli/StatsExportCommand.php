@@ -21,10 +21,10 @@ final class StatsExportCommand extends AbstractOerCommand
         $definition
             ->name('oer:stats-export')
             ->description('Export one CSV of the statistics page, as its download links do')
-            ->option('--type <type>', 'completeness (integrity), coverage (stage, course, subject) or service (review)')
+            ->option('--type <type>', 'completeness, coverage (stage, course, subject), service (review) or usage')
             ->option('--dimension <name>', "Counts by dimension: {$dimensions}")
             ->option('--cross <name>', 'With --dimension: cross it with this other dimension')
-            ->option('--year <year>', 'Only REA created that year (with --type service: decisions made that year)')
+            ->option('--year <year>', 'Only REA created that year (service and usage: what happened that year)')
             ->option('--stage <id>', 'With --type coverage or --dimension materia: only this stage')
             ->option('--course <id>', 'With --dimension materia: only this course')
             ->option('-o --output <file>', 'Write the CSV to this file instead of standard output')
@@ -55,7 +55,8 @@ final class StatsExportCommand extends AbstractOerCommand
         $export = $this->services($context)->get(StatsReport::class)->export($query);
         if ($export === null) {
             throw new \InvalidArgumentException(sprintf(
-                'Choose --type completeness|coverage|service or --dimension %s, optionally with a different --cross.',
+                'Choose --type completeness|coverage|service|usage or --dimension %s, '
+                    . 'optionally with a different --cross. Usage is counted only when it is turned on.',
                 implode('|', StatsReport::DIMENSIONS)
             ));
         }

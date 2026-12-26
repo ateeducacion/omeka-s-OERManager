@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Service\Stats;
 
 use OERManager\Service\IntegrityChecker;
+use OERManager\Service\Usage\UsageCounter;
 
 /**
  * The statistics of the catalogue (RF-007, RF-019, ADR-0004, TASK-006,
@@ -61,7 +62,9 @@ final class StatsReport
         IntegrityChecker $integrityChecker,
         CurriculumOutline $curriculumOutline,
         // TASK-111: the transitions of the review service; null leaves its block out.
-        private readonly ?WorkflowEventReader $eventReader = null
+        private readonly ?WorkflowEventReader $eventReader = null,
+        // TASK-112: openings and downloads; null, or turned off, leaves its block out.
+        private readonly ?UsageCounter $usageCounter = null
     ) {
         $this->catalogSnapshot = $catalogSnapshot;
         $this->dimensionFacts = $dimensionFacts;
@@ -117,6 +120,7 @@ final class StatsReport
             'total' => count($facts),
             'hasUniverse' => $map->hasUniverse(),
             'service' => $this->service($dataset['facts'], $year),
+            'usage' => $this->usage($dataset['facts'], $year),
             'statsData' => [
                 'year' => $year,
                 'coverage' => $this->coverageMatrix->build($facts, $map, self::OTHER_STAGE),
@@ -152,6 +156,17 @@ final class StatsReport
                 ['error', $result['error']],
             ];
             return $this->csv(['estado', 'conteo'], $rows, $dataset['truncated'], "oer-completitud$suffix.csv");
+        }
+
+        if ('usage' === $type) {
+            $dataset = $this->collect(false);
+            $usage = $this->usage($dataset['facts'], $year);
+            return null === $usage ? null : $this->csv(
+                ['id', 'recurso', 'aperturas', 'descargas'],
+                array_map('array_values', $usage['rows']),
+                $dataset['truncated'],
+                "oer-uso$suffix.csv"
+            );
         }
 
         if ('service' === $type) {
@@ -249,6 +264,32 @@ final class StatsReport
     }
 
     /**
+     * Openings and downloads of the REA of the page, the most opened first.
+     * The year is that of the use.
+     *
+     * @param array<int, array<string, mixed>> $facts unfiltered
+     * @return array{open:int, download:int, rows:list<array{id:int, title:string, open:int, download:int}>}|null
+     */
+    private function usage(array $facts, ?int $year): ?array
+    {
+        $totals = $this->usageCounter?->totals($year);
+        if (null === $totals) {
+            return null;
+        }
+        $rows = [];
+        foreach (array_intersect_key($totals, $facts) as $id => $row) {
+            $rows[] = ['id' => $id, 'title' => (string) $facts[$id]['title']] + $row;
+        }
+        usort($rows, static fn (array $a, array $b): int => [$b['open'], $b['download'], $a['id']]
+            <=> [$a['open'], $a['download'], $b['id']]);
+        return [
+            'open' => array_sum(array_column($rows, 'open')),
+            'download' => array_sum(array_column($rows, 'download')),
+            'rows' => $rows,
+        ];
+    }
+
+    /**
      * The figures of the review service over the same REA as the rest of the
      * page. Here the year is that of each decision, not that of the REA.
      *
@@ -275,8 +316,9 @@ final class StatsReport
         $facts = [];
         $result = $this->catalogSnapshot->walk(function (array $items) use (&$facts, $withStatus): void {
             $page = $this->dimensionFacts->extract($items);
-            if ($withStatus) {
-                foreach ($items as $item) {
+            foreach ($items as $item) {
+                $page[(int) $item->id()]['title'] = (string) $item->displayTitle();
+                if ($withStatus) {
                     $page[(int) $item->id()]['status'] = $this->integrityChecker->check($item, false)->getStatus();
                 }
             }
