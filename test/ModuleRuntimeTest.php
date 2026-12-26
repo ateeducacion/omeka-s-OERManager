@@ -703,6 +703,11 @@ class ModuleRuntimeTest extends TestCase
         $this->assertArrayHasKey($provenance, $run($this->entity(5, $lr, [$free]), $stored, 'rea_proponente', null, $storedAnn));
         $this->assertArrayHasKey($provenance, $run($this->entity(5, 'dctype:Text', []), $stored, 'editor', null, $storedAnn));
         $this->assertArrayHasKey($provenance, $run($this->entity(null, $lr, [$record]), [], 'rea_proponente'));
+        // Taking the class off, erasing the record and putting the class back: each save is checked on its own.
+        $plain = [self::row('dctype:Text', $provenance, 'Rechazado', false, 41)];
+        $this->assertSame([], $run($this->entity(5, 'dctype:Text', [$record]), $stored, 'editor', null, $storedAnn));
+        $this->assertArrayHasKey($provenance, $run($this->entity(5, 'dctype:Text', []), $plain, 'editor', null, $storedAnn));
+        $this->assertSame([], $run($this->entity(5, $lr, [$record]), $plain, 'editor', null, $storedAnn));
 
         // ADR-0037: the accessibility warning of a governed REA, removed in the native form.
         $summary = 'schema:accessibilitySummary';

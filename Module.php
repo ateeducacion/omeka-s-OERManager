@@ -709,7 +709,7 @@ class Module extends AbstractModule implements InitProviderInterface
         $after = Service\Workflow\StatusGuard::fromEntityValues($entity->getValues());
         $isLearningResource = $lr === Service\Workflow\StatusGuard::term($entity->getResourceClass());
 
-        $before = [];
+        $stored = [];
         $wasLearningResource = false;
         if (null !== $entity->getId()) {
             $connection = $services->get('Omeka\Connection');
@@ -725,10 +725,9 @@ class Module extends AbstractModule implements InitProviderInterface
                 sprintf(self::WORKFLOW_ANNOTATIONS_SQL, implode(', ', array_fill(0, count($annotationIds), '?'))),
                 $annotationIds
             );
-            if ($wasLearningResource) {
-                $before = Service\Workflow\StatusGuard::fromRows($rows, $annotationRows);
-            }
+            $stored = Service\Workflow\StatusGuard::fromRows($rows, $annotationRows);
         }
+        $before = $wasLearningResource ? $stored : [];
 
         $identity = $services->get('Omeka\AuthenticationService')->getIdentity();
         /** @var Service\Workflow\StatusGuard $guard */
@@ -742,8 +741,8 @@ class Module extends AbstractModule implements InitProviderInterface
             $event->getParam('errorStore')->addError(Service\Workflow\WorkflowStatus::STATUS_TERM, $message);
         }
 
-        // ADR-0044: the history of the workflow is a record, not an editable field.
-        if ($guard->rejectsEvents($before, $after, $isRea, $identity?->getRole(), $scope->covers($entityId))) {
+        // ADR-0044: what the workflow recorded is not an editable field, whatever the item's class is now.
+        if ($guard->rejectsEvents($stored, $after, $identity?->getRole(), $scope->covers($entityId))) {
             $message = 'El registro de lo que hizo el flujo de curación no se puede añadir, cambiar ni borrar '
                 . 'a mano.'; // @translate
             $event->getParam('errorStore')->addError(Service\Workflow\StatusGuard::EVENTS_TERM, $message);
