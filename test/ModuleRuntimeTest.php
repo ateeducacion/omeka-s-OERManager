@@ -193,11 +193,11 @@ class ModuleRuntimeTest extends TestCase
                     return $this->role;
                 }
             };
-            $module->chooseLoginTarget(new Event('user.login', $user));
+            $module->chooseLoginTarget((new Event())->setTarget($user));
             $this->assertSame($expected, $storage->offsetGet('redirect_url'), $role . ' ' . $target);
         }
         $storage->offsetSet('redirect_url', '/admin');
-        $module->chooseLoginTarget(new Event('user.login', 'not a user'));
+        $module->chooseLoginTarget((new Event())->setTarget('not a user'));
         $this->assertSame('/admin', $storage->offsetGet('redirect_url'));
     }
 
