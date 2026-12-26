@@ -235,6 +235,17 @@ class ConfigForm extends Form implements InputFilterProviderInterface
             'attributes' => ['id' => GovernanceSettings::COUNT_USAGE],
         ]);
 
+        // TASK-113, ADR-0052.
+        $this->add([
+            'name' => GovernanceSettings::PUBLICATION_RECORD,
+            'type' => 'Checkbox',
+            'options' => [
+                'label' => 'Ofrecer la constancia de publicación', // @translate
+                'info' => 'Quien propuso un recurso educativo ya publicado puede imprimir, desde «Mis recursos educativos», una página que dice qué se publicó, cuándo y dónde. No lleva firma ni sello.', // @translate
+            ],
+            'attributes' => ['id' => GovernanceSettings::PUBLICATION_RECORD],
+        ]);
+
         $this->addChoice(
             GovernanceSettings::REA_TEMPLATE_ID,
             'Plantilla de los recursos educativos', // @translate

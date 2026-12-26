@@ -83,6 +83,9 @@ final class GovernanceSettings
     /** Count openings and downloads, off by default (TASK-112, ADR-0051). */
     public const COUNT_USAGE = 'oermanager_count_usage';
 
+    /** Offer the record of publication to each owner, off by default (TASK-113, ADR-0052). */
+    public const PUBLICATION_RECORD = 'oermanager_publication_record';
+
     public const MAX_DECLARATION_LEN = 20000;
 
     /** Tope del titular por defecto: es una etiqueta, no un texto libre. */

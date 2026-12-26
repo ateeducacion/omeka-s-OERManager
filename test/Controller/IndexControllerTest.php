@@ -71,6 +71,8 @@ class IndexControllerTest extends TestCase
 
     /** Ids the ReaStateReader double answers as governed REA of the REA site (9). */
     private array $governedIds = [7, 8];
+    private array $sites = [];
+    private string $publishedOn = '';
 
     private $choiceApi;
 
@@ -86,6 +88,13 @@ class IndexControllerTest extends TestCase
             if ($term === WorkflowStatus::STATUS_TERM && $this->workflowStatus !== '') {
                 $value = $this->createMock(ValueRepresentation::class);
                 $value->method('value')->willReturn($this->workflowStatus);
+                if ('' !== $this->publishedOn) {
+                    $stamp = $this->createMock(ValueRepresentation::class);
+                    $stamp->method('value')->willReturn($this->publishedOn);
+                    $annotation = $this->createMock(\Omeka\Api\Representation\ValueAnnotationRepresentation::class);
+                    $annotation->method('value')->willReturn($stamp);
+                    $value->method('valueAnnotation')->willReturn($annotation);
+                }
                 return $value;
             }
             if (\OERManager\Service\Ai\StoredProposal::TERM === $term && !empty($options['all'])) {
@@ -98,7 +107,7 @@ class IndexControllerTest extends TestCase
             return $options['default'] ?? null;
         });
         $this->item->method('values')->willReturn([]);
-        $this->item->method('sites')->willReturn([]);
+        $this->item->method('sites')->willReturnCallback(fn (): array => $this->sites);
         $this->item->method('userIsAllowed')->willReturnCallback(fn ($privilege) => 'update' === $privilege
             && $this->canUpdate);
         $this->item->method('isPublic')->willReturnCallback(fn () => $this->isPublic);
@@ -1015,6 +1024,60 @@ class IndexControllerTest extends TestCase
         $this->assertSame(1, $view->getVariable('total'));
         // TASK-035 §3: the page opens the same panel, whose re-cataloguer posts with this token.
         $this->assertNotSame('', (string) $view->getVariable('recatalogCsrf'));
+    }
+
+    /** TASK-113: the owner of a published REA sees its use, and its record when it is offered. */
+    public function testTheOwnerSeesTheUseAndTheRecordOfAPublishedRea(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_proponente');
+        $this->owner = new class {
+            public function id()
+            {
+                return 3;
+            }
+        };
+        $this->workflowStatus = WorkflowStatus::PUBLISHED;
+        $this->isPublic = true;
+        $this->params->query = ['id' => '7'];
+        $rights = fn (): array => $this->controller->myProposalsRowAction()->getVariables();
+        $this->assertNull($rights()['usage'], 'no page on the site, nothing to count');
+
+        $this->sites = [9 => new class {
+            public function isPublic(): bool
+            {
+                return true;
+            }
+            public function slug(): string
+            {
+                return 'rea';
+            }
+        }];
+        $totals = null;
+        $this->dependencies['usageCounter']->method('totals')
+            ->willReturnCallback(static function () use (&$totals): ?array {
+                return $totals;
+            });
+        $this->assertNull($rights()['usage'], 'not counted');
+        $totals = [];
+        $this->assertSame(['open' => 0, 'download' => 0], $rights()['usage']);
+        $totals = [7 => ['open' => 4, 'download' => 1]];
+        $this->assertSame(['open' => 4, 'download' => 1], $rights()['usage']);
+        $this->assertNull($rights()['recordUrl']);
+        $this->controller->publicationRecordAction();
+        $this->assertSame(404, $this->controller->plugins['response']->getStatusCode(), 'not offered');
+
+        // This REA has no date of publication, so there is nothing to certify either.
+        $this->dependencies['settings']->set('oermanager_publication_record', true);
+        $this->assertNull($rights()['recordUrl']);
+        $this->publishedOn = '2026-10-02T10:00:00+00:00';
+        $this->assertStringEndsWith('publication-record?id=7', $rights()['recordUrl']);
+        $view = $this->controller->publicationRecordAction();
+        $this->assertTrue($view->terminal());
+        $this->assertSame('2026-10-02', $view->getVariable('when')->format('Y-m-d'));
+
+        // Somebody else's REA: as if it did not exist.
+        $this->controller->plugins['identity'] = $this->user(4, 'rea_curador');
+        $this->assertSame($this->controller->plugins['response'], $this->controller->publicationRecordAction());
     }
 
     /** TASK-094: one row, as the page renders it, for the REA changed in the drawer. */

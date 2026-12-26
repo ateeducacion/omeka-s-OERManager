@@ -9,6 +9,8 @@
  * @var bool $mayWithdraw the REA is a proposal still in the queue
  * @var string|null $continueUrl the wizard on this REA, when its owner may correct and propose it
  * @var string|null $siteUrl its public page, when anyone can see it
+ * @var array{open:int, download:int}|null $usage null while it is not counted (TASK-113)
+ * @var string|null $recordUrl its record of publication, when it is offered
  * @var bool|null $highlight the REA the wizard has just saved
  * @var string $recatalogCsrf
  */
@@ -64,6 +66,13 @@ $warning = $item->value(GovernanceFields::ACCESSIBILITY);
             ?><b><?php echo $escape($translate('Motivo:')); ?></b> <?php echo $escape($note);
         endif;
         ?></span>
+        <?php if (!empty($usage)): ?>
+        <span class="oer-owner-state"><?php echo $escape(sprintf(
+            $translate('Aperturas: %d. Descargas: %d.'),
+            $usage['open'],
+            $usage['download']
+        )); ?></span>
+        <?php endif; ?>
         <?php if ($warning): ?>
             <?php echo $this->partial('oer-manager/common/accessibility-warning', ['text' => (string) $warning->value()]); ?>
         <?php endif; ?>
@@ -87,6 +96,10 @@ $warning = $item->value(GovernanceFields::ACCESSIBILITY);
            aria-label="<?php echo $escape($translate('Ver en el sitio') . ': ' . $name); ?>"><?php echo $escape($translate('Ver en el sitio')); ?></a>
     <?php else: ?>
         <span class="oer-owner-state"><?php echo $escape($translate('Nada pendiente')); ?></span>
+    <?php endif; ?>
+    <?php if (!empty($recordUrl)): ?>
+        <a class="oer-owner-record" href="<?php echo $escape($recordUrl); ?>" target="_blank" rel="noopener"
+           aria-label="<?php echo $escape($translate('Constancia de publicación') . ': ' . $name); ?>"><?php echo $escape($translate('Constancia de publicación')); ?></a>
     <?php endif; ?>
     </td>
 </tr>

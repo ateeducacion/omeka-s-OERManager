@@ -1,0 +1,81 @@
+/* TASK-113: the record of publication, on screen and on one A4 page. */
+
+@page {
+    size: A4;
+    margin: 25mm;
+}
+
+body {
+    margin: 0;
+    background: #ffffff;
+    color: #1f2933;
+    font: 1rem/1.5 Lato, "Helvetica Neue", Arial, sans-serif;
+}
+
+main {
+    max-width: 42rem;
+    margin: 3rem auto;
+    padding: 0 1.5rem;
+}
+
+h1 {
+    margin: 0 0 2rem;
+    font-size: 1.9rem;
+    line-height: 1.2;
+}
+
+.issuer {
+    margin: 0 0 0.5rem;
+    font-weight: bold;
+}
+
+dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.75rem 1.5rem;
+    margin: 1.5rem 0 2.5rem;
+    padding: 1.5rem 0;
+    border-top: 1px solid #8a94a0;
+    border-bottom: 1px solid #8a94a0;
+}
+
+dt {
+    font-weight: bold;
+}
+
+dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.note {
+    font-size: 0.9rem;
+}
+
+.hint {
+    margin-top: 2rem;
+    color: #4a5561;
+    font-size: 0.9rem;
+}
+
+@media (max-width: 30rem) {
+    dl {
+        display: block;
+    }
+
+    dd {
+        margin-bottom: 0.75rem;
+    }
+}
+
+@media print {
+    main {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .hint {
+        display: none;
+    }
+}

@@ -41,7 +41,7 @@ final class ReaAclTest extends TestCase
             // the panel reads to their own REA: IndexControllerTest).
             // No master view, visibility, governance, AI, batches or statistics.
             IndexController::class => [
-                'propose', 'my-proposals', 'my-proposals-row', 'withdraw-proposal',
+                'propose', 'my-proposals', 'my-proposals-row', 'withdraw-proposal', 'publication-record',
                 'drawer-details', 'drawer-history', 'search-terms', 'curriculum-tree',
                 'recatalog-preview', 'recatalog-apply', 'recatalog-last-event', 'recatalog-undo',
             ],
@@ -56,7 +56,7 @@ final class ReaAclTest extends TestCase
                 'ai-propose', 'ai-propose-status', 'ai-propose-cancel', 'ai-proposal-discard',
                 'propose', 'reject-proposal', 'publish-proposal', 'discard', 'unpublish', 'reopen', 'withdraw-proposal',
                 // TASK-077: curators gain «Mis propuestas».
-                'my-proposals', 'my-proposals-row',
+                'my-proposals', 'my-proposals-row', 'publication-record',
             ],
             StatsController::class => ['index', 'export', 'layout'],
             GovernanceBatchController::class => ['form', 'preview', 'apply', 'status', 'cancel', 'recent', 'undo'],

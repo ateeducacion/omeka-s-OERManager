@@ -74,6 +74,7 @@ class ConfigPayload
         // TASK-110: e-mail notices (ADR-0050).
         $data[GovernanceSettings::MAIL_NOTICES] = (bool) $get(GovernanceSettings::MAIL_NOTICES);
         $data[GovernanceSettings::COUNT_USAGE] = (bool) $get(GovernanceSettings::COUNT_USAGE);
+        $data[GovernanceSettings::PUBLICATION_RECORD] = (bool) $get(GovernanceSettings::PUBLICATION_RECORD);
         $data[GovernanceSettings::MAIL_TEAM] = (string) $get(GovernanceSettings::MAIL_TEAM, '');
         // TASK-067: the REA site (ADR-0023 §1.4).
         $data[ReaSite::SETTING] = $get(ReaSite::SETTING);
@@ -167,6 +168,7 @@ class ConfigPayload
         // TASK-110: only valid addresses are kept.
         $settings[GovernanceSettings::MAIL_NOTICES] = !empty($post[GovernanceSettings::MAIL_NOTICES]);
         $settings[GovernanceSettings::COUNT_USAGE] = !empty($post[GovernanceSettings::COUNT_USAGE]);
+        $settings[GovernanceSettings::PUBLICATION_RECORD] = !empty($post[GovernanceSettings::PUBLICATION_RECORD]);
         $settings[GovernanceSettings::MAIL_TEAM] = implode("\n", GovernanceSettings::parseAddresses(
             $post[GovernanceSettings::MAIL_TEAM] ?? null
         ));

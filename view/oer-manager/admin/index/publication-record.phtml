@@ -1,0 +1,55 @@
+<?php
+/**
+ * The record of publication (TASK-113, ADR-0052): a page of its own, to print
+ * or save as PDF from the browser.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var string $title
+ * @var list<string> $creators
+ * @var string $licence
+ * @var \DateTimeImmutable $when
+ * @var string $url
+ * @var string $proposer
+ * @var string $issuer
+ */
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$date = fn (\DateTimeInterface $day): string => $this->i18n()->dateFormat(\DateTime::createFromInterface($day), 'long');
+$rows = array_filter([
+    $t('Título') => $title,
+    $t('Autoría') => implode(', ', $creators),
+    $t('Propuesto por') => $proposer,
+    $t('Publicado el') => $date($when),
+    $t('Licencia') => $licence,
+    $t('Dirección') => $url,
+]);
+?>
+<!DOCTYPE html>
+<html lang="<?php echo $this->escapeHtmlAttr($this->lang()); ?>">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <title><?php echo $e($t('Constancia de publicación') . ': ' . $title); ?></title>
+    <link rel="stylesheet" href="<?php echo $this->escapeHtmlAttr($this->assetUrl('css/oer-publication-record.css', 'OERManager')); ?>">
+</head>
+<body>
+<main>
+    <?php if ('' !== $issuer): ?><p class="issuer"><?php echo $e($issuer); ?></p><?php endif; ?>
+    <h1><?php echo $e($t('Constancia de publicación')); ?></h1>
+    <p><?php echo $e($t('Este recurso educativo se ha revisado y está publicado en el catálogo:')); ?></p>
+    <dl>
+        <?php foreach ($rows as $label => $value): ?>
+        <dt><?php echo $e($label); ?></dt>
+        <dd><?php echo $e($value); ?></dd>
+        <?php endforeach; ?>
+    </dl>
+    <p class="note"><?php echo $e(sprintf(
+        $t('Página generada el %s con los datos del catálogo. No lleva firma ni sello: se comprueba abriendo la dirección del recurso.'),
+        $date(new \DateTimeImmutable())
+    )); ?></p>
+    <p class="hint"><?php echo $e($t('Para guardarla, usa «Imprimir» en tu navegador y elige «Guardar como PDF».')); ?></p>
+</main>
+</body>
+</html>
