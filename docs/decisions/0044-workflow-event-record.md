@@ -28,7 +28,8 @@ curator as a new one, and nobody could tell later who rejected it or why. NFR-00
    given back, why, and what the proposer answered.
 4. **Undo ignores these records.** A transition is reverted with another transition.
 5. **Nobody writes these records by hand.** `StatusGuard` compares them before and after each save, as it does with the
-   status: outside a transition only `global_admin` may add, change, reorder or remove one. Other provenance stays free.
+   status: outside a transition only `global_admin` may add, change, reorder or remove one, whatever the
+   class of the item. The responsible declarations (ADR-0035) are covered too. Other provenance stays free.
 6. **The wizard warns, without blocking,** when a rejected REA goes back as it came.
 
 ## Consecuencias
@@ -36,7 +37,7 @@ curator as a new one, and nobody could tell later who rejected it or why. NFR-00
 - A REA gains one value per transition.
 - Transitions before this change are not recorded; nothing is made up for them.
 - Everyone who reads the history, the REA's owner included, sees the name of who decided.
-- The records are the base for measuring waiting times and reasons (TASK-107).
+- The records are the base for measuring waiting times and reasons.
 
 ---
 

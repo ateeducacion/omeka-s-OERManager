@@ -30,7 +30,8 @@ final class MinimumRule
     private const SUBJECT_TERM = 'schema:about';
 
     /**
-     * @param array{noCourse?:bool,resource?:bool,values?:array<string,list<string>>,alignment?:array<string,list<int>>} $state
+     * @param array{noCourse?:bool,resource?:bool,
+     *     values?:array<string,list<string>>,alignment?:array<string,list<int>>} $state
      * @param list<string> $requiredTerms the template's required properties, in its order
      * @return list<string> missing codes, in the order «Le falta» lists them
      */
