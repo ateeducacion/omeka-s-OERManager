@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Test\Service\Workflow;
 
 use OERManager\Service\Workflow\StatusGuard;
+use OERManager\Service\Workflow\WorkflowEvent;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -149,5 +150,47 @@ final class StatusGuardTest extends TestCase
             $this->assertFalse($guard->rejectsAccessibility($before, $after, 'rea_curador', true));
             $this->assertFalse($guard->rejectsAccessibility($before, $after, 'global_admin', false));
         }
+    }
+
+    /** ADR-0044: a workflow event cannot be added, changed, reordered or removed by hand. */
+    public function testTheWorkflowEventsOnlyChangeInsideTheScope(): void
+    {
+        $guard = new StatusGuard();
+        $term = StatusGuard::EVENTS_TERM;
+        $event = static fn (string $text, string $who = 'Cu') => self::v($text, [], self::stamp($who));
+        $before = [$term => [$event('Rechazado'), $event('Propuesto')]];
+        $changes = [
+            'removed' => [],
+            'one removed' => [$term => [$event('Propuesto')]],
+            'added' => [$term => [...$before[$term], $event('Publicado')]],
+            'who' => [$term => [$event('Rechazado', 'Otro'), $event('Propuesto')]],
+            'order' => [$term => array_reverse($before[$term])],
+        ];
+        $this->assertFalse($guard->rejectsEvents($before, $before, true, 'rea_proponente', false));
+        foreach ($changes as $case => $after) {
+            foreach (['rea_proponente', 'rea_curador', 'editor', null] as $role) {
+                $this->assertTrue($guard->rejectsEvents($before, $after, true, $role, false), $case);
+            }
+            $this->assertFalse($guard->rejectsEvents($before, $after, true, 'rea_curador', true), $case);
+            $this->assertFalse($guard->rejectsEvents($before, $after, true, 'global_admin', false), $case);
+            $this->assertFalse($guard->rejectsEvents($before, $after, false, 'editor', false), $case);
+        }
+    }
+
+    /** Other provenance (typed by hand, curation events) stays out of the comparison. */
+    public function testOnlyTheMarkedProvenanceIsGuarded(): void
+    {
+        $row = static fn (string $text, ?int $annotation) => ['term' => 'dcterms:provenance', 'type' => 'literal',
+            'value' => $text, 'uri' => null, 'lang' => null, 'value_resource_id' => null, 'is_public' => '0',
+            'value_annotation_id' => $annotation];
+        $marker = static fn (int $id, string $text) => ['resource_id' => $id, 'term' => 'dcterms:provenance',
+            'type' => 'literal', 'value' => $text, 'uri' => null, 'lang' => null, 'value_resource_id' => null,
+            'is_public' => '0'];
+        $values = StatusGuard::fromRows(
+            [$row('A mano', null), $row('Curación', 1), $row('Rechazado', 2), $row('Con espacios', 3)],
+            [$marker(1, \OERManager\Service\CurationEvent::MARKER), $marker(2, WorkflowEvent::MARKER),
+                $marker(3, ' ' . WorkflowEvent::MARKER . "\n")]
+        );
+        $this->assertSame(['Rechazado', 'Con espacios'], array_column($values['dcterms:provenance'], 'text'));
     }
 }

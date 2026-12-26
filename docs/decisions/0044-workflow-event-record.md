@@ -27,7 +27,9 @@ curator as a new one, and nobody could tell later who rejected it or why. NFR-00
 3. **The history tab shows both kinds of record in one list**, and the drawer of a proposed REA says when it was last
    given back, why, and what the proposer answered.
 4. **Undo ignores these records.** A transition is reverted with another transition.
-5. **The wizard warns, without blocking,** when a rejected REA goes back as it came.
+5. **Nobody writes these records by hand.** `StatusGuard` compares them before and after each save, as it does with the
+   status: outside a transition only `global_admin` may add, change, reorder or remove one. Other provenance stays free.
+6. **The wizard warns, without blocking,** when a rejected REA goes back as it came.
 
 ## Consecuencias
 

@@ -691,6 +691,19 @@ class ModuleRuntimeTest extends TestCase
         $errors = $other->run(6, fn () => $run($this->entity(5, $lr, [$status('Publicado')]), $proposed, 'rea_curador', $other));
         $this->assertNotSame([], $errors);
 
+        // ADR-0044: an event of the workflow, forged or erased in the native form; free provenance passes.
+        $provenance = 'dcterms:provenance';
+        $marker = \OERManager\Service\Workflow\WorkflowEvent::MARKER;
+        $record = $this->valueEntity($provenance, 'Rechazado', false, [$this->valueEntity($provenance, $marker)]);
+        $stored = [self::row($lr, $provenance, 'Rechazado', false, 41)];
+        $storedAnn = [['resource_id' => 41, 'term' => $provenance, 'type' => 'literal', 'value' => $marker,
+            'uri' => null, 'lang' => null, 'value_resource_id' => null, 'is_public' => '0']];
+        $free = $this->valueEntity($provenance, 'Donado por el centro');
+        $this->assertSame([], $run($this->entity(5, $lr, [$free, $record]), $stored, 'rea_proponente', null, $storedAnn));
+        $this->assertArrayHasKey($provenance, $run($this->entity(5, $lr, [$free]), $stored, 'rea_proponente', null, $storedAnn));
+        $this->assertArrayHasKey($provenance, $run($this->entity(5, 'dctype:Text', []), $stored, 'editor', null, $storedAnn));
+        $this->assertArrayHasKey($provenance, $run($this->entity(null, $lr, [$record]), [], 'rea_proponente'));
+
         // ADR-0037: the accessibility warning of a governed REA, removed in the native form.
         $summary = 'schema:accessibilitySummary';
         $warned = [self::row($lr, $summary, 'Sin subtítulos')];
