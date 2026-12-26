@@ -139,6 +139,8 @@ return [
                         $vocab = $api->read('custom_vocabs', $id)->getContent();
                         return Service\Wizard\ReaWizardSchema::vocabOptions($vocab->type(), $vocab->listValues());
                     },
+                    static fn (int $id): bool => $container->get(Service\Workflow\ReaStateReader::class)->item($id)
+                        ->governed($container->get(Service\ReaSite::class)->governingSiteId()),
                     null,
                     // TASK-080: the anchoring a `.elpx` declares, resolved as the user against `cur:`.
                     Service\Wizard\DeclaredAnchoring::forApi(

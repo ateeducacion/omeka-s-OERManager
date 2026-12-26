@@ -39,6 +39,13 @@ The contents of the last release candidate, once accepted by real users on a cop
 - «Mis recursos educativos» shows the openings and downloads of each published REA, and offers its record of
   publication to print when an administrator turns it on. (TASK-113)
 
+### Fixed
+
+- Whoever creates a resource can no longer write the curators' accessibility warning, which was shown to visitors
+  once published. (TASK-114)
+- The panel, the wizard and the record of publication refuse items that are not educational resources of the
+  catalogue. (TASK-114)
+
 ## [1.0.0-rc.1] - 2026-12-24
 
 Release candidate of the first version, to rehearse the deployment and the acceptance. **Not for production yet.**

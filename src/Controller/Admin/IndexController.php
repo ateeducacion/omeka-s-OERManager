@@ -828,6 +828,9 @@ class IndexController extends AbstractActionController
         }
 
         $id = (int) $this->params()->fromPost('id');
+        if (!$this->isGovernedRea($id)) {
+            return new JsonModel(['updated' => false, 'error' => 'not_found', 'message' => self::NOT_FOUND_MESSAGE]);
+        }
         $raw = $this->collectGovernanceFields();
         $identity = $this->identity();
         $contributor = $identity ? $identity->getName() : 'unknown';
@@ -1310,7 +1313,11 @@ class IndexController extends AbstractActionController
         $profile = RecatalogRule::profile($identity ? (string) $identity->getRole() : null);
         // A proposer is told about someone else's REA exactly what they are
         // told about a missing one, as in the panel (security review).
-        if (null === $item || RecatalogRule::readDenied($profile, $this->isOwner($item))) {
+        // The same goes for an item that is not a governed REA (ADR-0026, R10).
+        if (
+            null === $item || !$this->isGovernedRea($id)
+            || RecatalogRule::readDenied($profile, $this->isOwner($item))
+        ) {
             return ['updated' => false, 'error' => 'not_found', 'message' => self::NOT_FOUND_MESSAGE];
         }
         $code = $this->recatalogDenial($item);
@@ -1368,14 +1375,15 @@ class IndexController extends AbstractActionController
     }
 
     /**
-     * Item de la petición, o null si el id no vale, no se puede leer o el
+     * Item de la petición, o null si el id no vale, no se puede leer, no es un
+     * REA gobernado (ADR-0026, R10) o el
      * usuario es un proponente y el REA no es suyo (revisión de seguridad de
      * TASK-035: misma respuesta que «no existe», para no revelarlo).
      */
     private function panelItem()
     {
         $id = (int) $this->params()->fromQuery('id');
-        if ($id <= 0) {
+        if ($id <= 0 || !$this->isGovernedRea($id)) {
             return null;
         }
         try {
@@ -1463,6 +1471,9 @@ class IndexController extends AbstractActionController
         $id = (int) $this->params()->fromPost('id');
         if ($id <= 0) {
             return new JsonModel(['error' => 'id']);
+        }
+        if (!$this->isGovernedRea($id)) {
+            return new JsonModel(['error' => 'not_found']);
         }
         try {
             $item = $this->api()->read('items', $id)->getContent();

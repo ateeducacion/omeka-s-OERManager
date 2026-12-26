@@ -83,6 +83,8 @@ class IndexControllerTest extends TestCase
         $this->api = $this->createMock(Manager::class);
         $this->item = $this->createMock(ItemRepresentation::class);
         $this->item->method('id')->willReturn(7);
+        $this->item->method('resourceClass')
+            ->willReturn(new \Omeka\Api\Representation\ResourceClassRepresentation());
         $this->item->method('displayTitle')->willReturn('Course');
         $this->item->method('value')->willReturnCallback(function ($term, $options = []) {
             if ($term === WorkflowStatus::STATUS_TERM && $this->workflowStatus !== '') {
@@ -783,6 +785,29 @@ class IndexControllerTest extends TestCase
         $result = $this->data('governanceApply');
         $this->assertFalse($result['updated']);
         $this->assertSame(['dcterms:license' => 'not-http-uri'], $result['errors']);
+    }
+
+    /** ADR-0026 (R10): an item that is not a governed REA is, for the panel, one that does not exist. */
+    public function testThePanelNeitherReadsNorChangesAnItemThatIsNotAGovernedRea(): void
+    {
+        $this->controller->plugins['identity'] = $this->user(3, 'rea_curador');
+        $this->owner = $this->ownedBy(3);
+        $this->params->query = ['id' => '7'];
+        $settings = $this->dependencies['settings'];
+        $settings->set(LlmSettings::ENABLED, true);
+        $settings->set(LlmSettings::MODEL, 'model');
+        $settings->set('oermanager_publication_record', true);
+        $this->governedIds = [];
+
+        $this->dependencies['governanceService']->expects($this->never())->method('apply');
+        $this->dependencies['recatalogService']->expects($this->never())->method('apply');
+        $this->dependencies['jobDispatcher']->expects($this->never())->method('dispatch');
+        foreach (['governanceApply', 'recatalogApply', 'recatalogUndo', 'aiPropose'] as $action) {
+            $this->assertSame('not_found', $this->data($action)['error'], $action);
+        }
+        $this->assertNull($this->controller->drawerDetailsAction()->getVariable('panel'));
+        $this->controller->publicationRecordAction();
+        $this->assertSame(404, $this->controller->plugins['response']->getStatusCode());
     }
 
     public function testGovernanceApplyErrorsAreSanitized(): void

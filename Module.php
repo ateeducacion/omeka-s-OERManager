@@ -841,16 +841,50 @@ class Module extends AbstractModule implements InitProviderInterface
             $event->getParam('errorStore')->addError(Service\Workflow\StatusGuard::EVENTS_TERM, $message);
         }
 
-        // ADR-0037: asked last, as it reads the database. A new item has no warning to protect.
+        // ADR-0037: asked last, as it reads the database. An item that becomes a governed REA with this
+        // write, new or not, has no warning yet: the one it brings was not written by a curator.
+        $warning = Service\Governance\GovernanceFields::ACCESSIBILITY;
+        if ([] === ($stored[$warning] ?? []) && [] === ($after[$warning] ?? [])) {
+            return;
+        }
+        $wasGoverned = $wasLearningResource && $this->isGovernedItem($entityId);
+        if (null !== $entityId) {
+            // Read before the write: nobody may find it afterwards.
+            $services->get(Service\Workflow\ReaStateReader::class)->forget($entityId);
+        }
         if (
-            $wasLearningResource
-            && $guard->rejectsAccessibility($before, $after, $identity?->getRole(), $scope->covers($entityId))
-            && $this->isGovernedItem($entityId)
+            ($wasGoverned || $this->willBeGoverned($entity, $after))
+            && $guard->rejectsAccessibility(
+                $wasGoverned ? $stored : [],
+                $after,
+                $identity?->getRole(),
+                $scope->covers($entityId)
+            )
         ) {
             $message = 'El aviso de accesibilidad de un recurso educativo solo lo cambian los curadores, '
                 . 'desde el panel de la vista maestra.'; // @translate
-            $event->getParam('errorStore')->addError(Service\Governance\GovernanceFields::ACCESSIBILITY, $message);
+            $event->getParam('errorStore')->addError($warning, $message);
         }
+    }
+
+    /**
+     * Whether the hydrated item is a governed REA once saved. ReaWriteGuard has
+     * already put a new one on the REA site.
+     *
+     * @param array<string, list<array>> $after
+     */
+    private function willBeGoverned(object $entity, array $after): bool
+    {
+        $siteIds = [];
+        foreach (method_exists($entity, 'getSites') ? $entity->getSites() : [] as $site) {
+            $siteIds[] = (int) $site->getId();
+        }
+        return Service\Workflow\GovernedRea::is(
+            Service\Workflow\StatusGuard::term($entity->getResourceClass()),
+            $siteIds,
+            [] !== ($after[Service\Workflow\WorkflowStatus::STATUS_TERM] ?? []),
+            $this->getServiceLocator()->get(Service\ReaSite::class)->governingSiteId()
+        );
     }
 
     /**
