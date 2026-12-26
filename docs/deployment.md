@@ -150,7 +150,8 @@ Rollback: write down the previous role of each user, and give it back.
 
 **If the «Currículo» site changes later**, the permissions do not follow it. OERManager looks only at the site
 configured at that moment, also when a role is taken away or the module is uninstalled, and does not record which
-permissions it gave. By hand, on the permissions page of each site, and saving it:
+permissions it gave. First write down the permissions of both sites: going back means restoring them by hand too,
+because `oer:config-import` brings back only the settings. Then, on the permissions page of each site, and saving it:
 
 1. On the new site, give «viewer» to everybody with a REA role. Saving those users again does not give it.
 2. On the old site, remove the «viewer» permission of the team, unless it is also the REA site. If it still holds the
