@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-26).** TASK-104. Asked for by the owner after the evaluation of the system (proposal O3). Changes the
+**Aceptado (2026-12-26)**, by the owner. TASK-104. Asked for by the owner after the evaluation of the system (proposal O3). Changes the
 minimum to propose that the wizard applies (`MinimumRule`, TASK-080).
 
 ## Contexto

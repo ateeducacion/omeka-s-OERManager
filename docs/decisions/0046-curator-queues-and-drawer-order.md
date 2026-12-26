@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-26).** TASK-106. Asked for by the owner after the evaluation of the system (proposals O5, O6 and
+**Aceptado (2026-12-26)**, by the owner. TASK-106. Asked for by the owner after the evaluation of the system (proposals O5, O6 and
 O12). Changes the single queue of ADR-0023 §3 in the menu, and point 4 of ADR-0042 («a curator keeps the drawer as it
 was»).
 
