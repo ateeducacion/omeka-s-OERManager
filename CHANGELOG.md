@@ -21,6 +21,9 @@ The contents of the last release candidate, once accepted by real users on a cop
   again a rejected resource can answer the curator. (TASK-103)
 - The wizard accepts resources that belong to no course, always asks for the rights holder, says what is
   missing before moving on and shows the curriculum in full. (TASK-104)
+- The menu separates «Propuestas pendientes» from «Públicos sin publicar», and each proposal says who sent it
+  and how long ago. The drawer warns of possible duplicates before publishing and opens on the resource.
+  The resource type can be assigned in batch. (TASK-106)
 
 ## [1.0.0-rc.1] - 2026-12-24
 

@@ -10,6 +10,7 @@
  * @var bool|null $matchesFilter only when the row is served alone
  */
 
+use OERManager\Service\Workflow\WorkflowEvent;
 use OERManager\Service\Workflow\WorkflowStatus;
 
 $translate = $this->plugin('translate');
@@ -52,6 +53,20 @@ $matchAttribute = isset($matchesFilter) ? ' data-matches-filter="' . ($matchesFi
                 (bool) $item->isPublic()
             );
             ?>
+            <?php
+            // TASK-106: who is waiting and since when, from the values the row already holds.
+            $waiting = WorkflowEvent::waiting($item, new \DateTimeImmutable());
+            if (null !== $waiting) :
+                $days = $waiting['days'];
+                $wait = 0 === $days
+                    ? $translate('hoy')
+                    : sprintf(1 === $days ? $translate('hace %d día') : $translate('hace %d días'), $days);
+                $since = $waiting['when']->format('d/m/Y');
+                ?>
+            <span class="oer-row-waiting"><?php echo $escape('' === $waiting['contributor']
+                ? sprintf($translate('Propuesto el %1$s, %2$s'), $since, $wait)
+                : sprintf($translate('Propuesto por %3$s el %1$s, %2$s'), $since, $wait, $waiting['contributor'])); ?></span>
+            <?php endif; ?>
             <ul class="actions">
                 <?php if (null !== $workflowBadge): ?>
                 <li><?php echo $this->partial('oer-manager/common/workflow-badge', ['badge' => $workflowBadge]); ?></li>

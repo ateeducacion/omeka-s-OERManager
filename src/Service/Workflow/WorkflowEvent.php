@@ -122,6 +122,33 @@ final class WorkflowEvent
     }
 
     /**
+     * Who proposed a REA and when, from the annotation of its status, so it
+     * also holds for proposals older than these events. Null when the REA is
+     * not a proposal or carries no readable date.
+     *
+     * @return array{contributor:string,when:\DateTimeImmutable,days:int}|null
+     */
+    public static function waiting(ItemRepresentation $item, \DateTimeImmutable $now): ?array
+    {
+        $status = $item->value(WorkflowStatus::STATUS_TERM);
+        $annotation = $status?->valueAnnotation();
+        if (null === $annotation || WorkflowStatus::PROPOSED !== WorkflowStatus::normalize((string) $status->value())) {
+            return null;
+        }
+        try {
+            $stamp = trim((string) $annotation->value('dcterms:modified')?->value());
+            $when = '' === $stamp ? null : new \DateTimeImmutable($stamp);
+        } catch (\Exception) {
+            $when = null;
+        }
+        return null === $when ? null : [
+            'contributor' => trim((string) $annotation->value('dcterms:contributor')?->value()),
+            'when' => $when,
+            'days' => $when > $now ? 0 : (int) $when->diff($now)->days,
+        ];
+    }
+
+    /**
      * What a curator needs before reviewing a proposal again: when it was last
      * given back and why, and what the proposer answered. Null when it never was.
      *

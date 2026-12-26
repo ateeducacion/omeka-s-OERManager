@@ -718,7 +718,7 @@ function renderAxisSuggestions($panel) {
     if (pending.length) {
         $box.append($('<p>').text(t('Sugeridos por la materia:')));
         pending.forEach((axis) => $box.append(button('button oer-ae-small oer-ae-axis-add', '+ ' + axis.title, {
-            'data-id': axis.id, 'data-title': axis.title, 'aria-label': t('Añadir eje') + ' ' + axis.title,
+            'data-id': axis.id, 'data-title': axis.title, 'aria-label': t('Añadir temática') + ' ' + axis.title,
             title: axis.description || null
         })));
     }

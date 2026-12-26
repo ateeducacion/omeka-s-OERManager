@@ -1,10 +1,10 @@
 import { DRAWER_RENDERED } from './drawer.js';
 import { WORKFLOW_CHANGED } from './workflowDrawer.js';
-import { leavesQueue, nextOpenItemId, countDelta, adjustCount } from '../core/queueNav.js';
+import { leavesQueue, nextOpenItemId, countDeltas, adjustCount } from '../core/queueNav.js';
 
 /**
  * TASK-070: after any workflow action in the panel the row shows its new
- * state and «Cola (N)» moves as the server says (down when the REA left the
+ * state and the counts of the queues move as the server says (down when the REA left the
  * queue, up when «Reabrir» or «Despublicar» brought it back). After
  * «Confirmar y publicar», «Rechazar» or «Descartar» the row is also marked
  * done and the re-rendered panel offers the next open REA of the page
@@ -12,9 +12,9 @@ import { leavesQueue, nextOpenItemId, countDelta, adjustCount } from '../core/qu
  * filter, not only «En cola».
  */
 const TABLE = '#oer-master-view-table';
-// The «Cola (N)» entry of the admin navigation. Its href carries the queue
-// filter (config/module.config.php, page `oer-queue`).
-const QUEUE_LINK = '#menu a[href*="status=queue"]';
+// The two queues of the admin navigation. The href of each carries its filter
+// (config/module.config.php, pages `oer-queue` and `oer-out-of-flow`).
+const queueLink = (queue) => `#menu a[href*="status=${queue}"]`;
 
 function rows() {
     return Array.from(document.querySelectorAll(`${TABLE} .oer-open-drawer[data-item-id]`))
@@ -45,12 +45,11 @@ function markRow(itemId, status, done) {
     note.textContent = status ? Omeka.jsTranslate(status) : '';
 }
 
-function moveQueueLabel(delta) {
-    if (0 === delta) {
-        return;
-    }
-    document.querySelectorAll(QUEUE_LINK).forEach((link) => {
-        link.textContent = adjustCount(link.textContent, delta);
+function moveQueueLabels(deltas) {
+    Object.entries(deltas).forEach(([queue, delta]) => {
+        document.querySelectorAll(queueLink(queue)).forEach((link) => {
+            link.textContent = adjustCount(link.textContent, delta);
+        });
     });
 }
 
@@ -92,7 +91,7 @@ export function initQueueFlow() {
         // The server says whether the REA left or entered the queue: a public
         // REA that is rejected stays in it, a private draft discarded was
         // never in it, a discarded REA reopened is back in it.
-        moveQueueLabel(countDelta(event.detail));
+        moveQueueLabels(countDeltas(event.detail));
         pending = done ? { itemId: String(itemId), at: Date.now() } : null;
     });
 

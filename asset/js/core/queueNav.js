@@ -48,23 +48,27 @@ export function nextOpenItemId(rows, currentId) {
 }
 
 /**
- * How «Cola (N)» moves after a workflow action, from what the server says
- * (TASK-070): -1 when the REA left the queue, +1 when «Reabrir» or
- * «Despublicar» brought it back, 0 otherwise.
+ * How the count of each queue moves after a workflow action, from what the
+ * server says (TASK-070, TASK-106): -1 in the queue the REA left, +1 in the
+ * one it entered. A public REA rejected goes from one to the other.
  */
-export function countDelta({ leftQueue = false, enteredQueue = false } = {}) {
+export function countDeltas({ leftQueue = null, enteredQueue = null } = {}) {
+    const deltas = {};
     if (leftQueue) {
-        return -1;
+        deltas[leftQueue] = -1;
     }
-    return enteredQueue ? 1 : 0;
+    if (enteredQueue) {
+        deltas[enteredQueue] = 1;
+    }
+    return deltas;
 }
 
-/** «Cola (12)» → «Cola (13)» with +1; never below zero; a label without a trailing count is kept. */
+/** «Públicos sin publicar (12)» → «… (13)» with +1; never below zero; a label without a trailing count is kept. */
 export function adjustCount(label, delta) {
     return String(label).replace(/\((\d+)\)\s*$/, (match, count) => `(${Math.max(0, Number(count) + delta)})`);
 }
 
-/** «Cola (12)» → «Cola (11)». */
+/** «Públicos sin publicar (12)» → «… (11)». */
 export function lowerCount(label) {
     return adjustCount(label, -1);
 }

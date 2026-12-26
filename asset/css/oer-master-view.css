@@ -447,6 +447,7 @@
 
 #oer-master-view-table .oer-title-cell {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
     gap: 8px;
@@ -465,11 +466,19 @@
     line-height: 20px;
 }
 
-/* Insignia del flujo (forma en oer-workflow-badge.css). «Propuesto» espera al
-   curador: es el estado que reclama su acción, y por eso lleva el acento
-   (ADR-0014 regla 2). «Rechazado» espera al autor, no al curador: va apagado. */
+/* Insignia del flujo (forma en oer-workflow-badge.css). TASK-106: «Propuesto»
+   es lo normal en la cola y no un problema, así que va en tinta, no en el rojo
+   del acento. «Rechazado» espera al autor, no al curador: va apagado. */
 #oer-master-view-table .oer-workflow-badge[data-status="proposed"] {
-    color: var(--oer-accent);
+    color: var(--oer-ink);
+}
+
+#oer-master-view-table .oer-row-waiting {
+    order: 1;
+    flex-basis: 100%;
+    color: var(--oer-muted);
+    font-size: 12px;
+    line-height: 1.4;
 }
 
 #oer-master-view-table .oer-workflow-badge[data-status="rejected"] {

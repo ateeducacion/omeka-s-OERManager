@@ -24,4 +24,9 @@ class ItemRepresentation extends AbstractResourceEntityRepresentation
     {
         return "";
     }
+
+    public function primaryMedia()
+    {
+        return null;
+    }
 }

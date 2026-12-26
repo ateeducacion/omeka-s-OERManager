@@ -70,7 +70,7 @@ final class StatsExportCommandTest extends TestCase
         $file = $this->files[] = tempnam(sys_get_temp_dir(), 'stats');
         $this->cli->run(new StatsExportCommand(), ['dimension' => 'eje', 'output' => $file]);
         $this->assertSame('', $this->cli->stdout);
-        $this->assertSame("\"Eje temático\",conteo\n", file_get_contents($file));
+        $this->assertSame("Temática,conteo\n", file_get_contents($file));
         $this->assertSame([['success', "Statistics CSV written to '{$file}'."]], $this->cli->messages);
     }
 

@@ -8,7 +8,7 @@ export const RECATALOG_DIMENSIONS = [
     ['schema:about', 'Asignatura'],
     ['lrmi:teaches', 'Saberes básicos'],
     ['lrmi:assesses', 'Criterios de evaluación'],
-    ['dcterms:relation', 'Eje temático']
+    ['dcterms:relation', 'Temática']
 ];
 
 function label(titles, id) {

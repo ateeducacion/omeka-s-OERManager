@@ -63,6 +63,8 @@
 
 .oer-heatmap,
 .oer-stats-cross {
+    /* The core's fixed layout ignores min-width and cut the subjects to four letters. */
+    table-layout: auto;
     border-collapse: separate;
     border-spacing: 0;
     font-size: var(--oer-stats-text);
@@ -106,13 +108,14 @@
     background: #ffffff;
     text-align: left;
     font-weight: normal;
-    white-space: nowrap;
+    min-width: 12rem;
     max-width: 18rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.3;
+    overflow-wrap: break-word;
 }
 
 .oer-heatmap .oer-heat-corner {
+    min-width: 12rem;
     left: 0;
     z-index: 3;
     text-align: left;
@@ -264,9 +267,8 @@
 }
 
 .oer-stats-bar-label {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
 }
 
 .oer-stats-bar-track {
@@ -351,8 +353,9 @@
     content: "▾ ";
 }
 
+/* flow-root: the total is a float and fell on the first row under a long stage name. */
 .oer-stats-group summary h4 {
-    display: block;
+    display: flow-root;
 }
 
 /* Completeness keeps the status triad (ADR-0014). */

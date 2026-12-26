@@ -7,7 +7,7 @@ if (PHP_SAPI !== 'cli') {
 
 /**
  * TASK-070, read-only: «En cola» returns exactly the REA that
- * WorkflowStatus::inQueue() accepts, and as many as «Cola (N)» counts.
+ * WorkflowStatus::inQueue() accepts, and as many as the two queues of the menu count.
  * Writes nothing. Run on a development or disposable catalogue only.
  *
  * Use, inside the container:
@@ -55,7 +55,7 @@ sort($expected);
 $queue = $resolver->resolve(['status' => 'queue']);
 $check(is_array($queue), 'status=queue is a constraint');
 $check($queue === $expected, sprintf('En cola = inQueue() (%d REA)', count($expected)));
-$check(count($expected) === $counter->count(), sprintf('Cola (N) = %d', $counter->count()));
+$check(count($expected) === $counter->count(), sprintf('the two queues = %d', $counter->count()));
 $check(null === $resolver->resolve(['status' => 'proposed']), 'status=proposed needs no constraint');
 
 exit($failed > 0 ? 1 : 0);

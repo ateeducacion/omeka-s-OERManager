@@ -6,20 +6,22 @@ import { TERMS, buildPayload, validate } from './governanceModel.js';
  * only lets the form warn early and decide what to show. No DOM.
  */
 
-export const BATCH_KEYS = ['licence', 'creator', 'publisher', 'rightsHolder'];
+export const BATCH_KEYS = ['licence', 'creator', 'publisher', 'rightsHolder', 'resourceType'];
 
 const KEY_TERM = {
     licence: TERMS.LICENCE,
     creator: TERMS.CREATOR,
     publisher: TERMS.PUBLISHER,
-    rightsHolder: TERMS.RIGHTS_HOLDER
+    rightsHolder: TERMS.RIGHTS_HOLDER,
+    resourceType: TERMS.RESOURCE_TYPE
 };
 
 const TOGGLE_TEXT = {
     licence: 'Asignar licencia',
     creator: 'Asignar autoría',
     publisher: 'Asignar editor',
-    rightsHolder: 'Asignar titular de derechos'
+    rightsHolder: 'Asignar titular de derechos',
+    resourceType: 'Asignar tipo de recurso'
 };
 
 /**

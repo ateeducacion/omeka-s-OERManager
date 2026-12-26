@@ -22,6 +22,7 @@ final class BatchRequest
         GovernanceFields::CREATOR,
         GovernanceFields::PUBLISHER,
         GovernanceFields::RIGHTS_HOLDER,
+        GovernanceFields::RESOURCE_TYPE,
     ];
 
     /**

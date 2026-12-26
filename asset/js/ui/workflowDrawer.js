@@ -175,8 +175,8 @@ export function initWorkflowDrawer() {
                         itemId,
                         action: actionOf(form.action),
                         status: result.status || null,
-                        leftQueue: true === result.leftQueue,
-                        enteredQueue: true === result.enteredQueue
+                        leftQueue: result.leftQueue || null,
+                        enteredQueue: result.enteredQueue || null
                     }
                 }));
                 if (itemId) {

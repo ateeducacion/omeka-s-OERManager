@@ -28,7 +28,7 @@ final class StatsReport
     private const DIMENSION_LABELS = [
         'etapa' => 'Curso', // @translate
         'materia' => 'Materia', // @translate
-        'eje' => 'Eje temático', // @translate
+        'eje' => 'Temática', // @translate
         'proyecto' => 'Proyecto', // @translate
         'licencia' => 'Licencia', // @translate
     ];

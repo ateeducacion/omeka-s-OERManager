@@ -271,7 +271,7 @@ final class RecatalogServiceTest extends TestCase
         $this->assertCount(1, $this->writes);
 
         $this->expectException(\RuntimeException::class);
-        $this->expectExceptionMessage('como máximo 3 ejes temáticos');
+        $this->expectExceptionMessage('como máximo 3 temáticas');
         $this->service->apply(1, ['dcterms:relation' => [11, 12, 13, 14]], 'Curator');
     }
 

@@ -22,10 +22,19 @@ test('each field toggle names its own field and carries only its own notice', ()
         ['licence', 'Asignar licencia'],
         ['creator', 'Asignar autoría'],
         ['publisher', 'Asignar editor'],
-        ['rightsHolder', 'Asignar titular de derechos']
+        ['rightsHolder', 'Asignar titular de derechos'],
+        ['resourceType', 'Asignar tipo de recurso']
     ]);
-    assert.deepEqual(toggles.map(({ notice }) => notice), [null, null, 'Vocabulario de editores no configurado', null]);
-    assert.deepEqual(fieldToggles(undefined).map(({ notice }) => notice), [null, null, null, null]);
+    assert.deepEqual(toggles.map(({ notice }) => notice), [null, null, 'Vocabulario de editores no configurado', null, null]);
+    assert.deepEqual(fieldToggles(undefined).map(({ notice }) => notice), [null, null, null, null, null]);
+});
+
+test('the resource type travels as a list, like the model of the drawer (TASK-106)', () => {
+    const pairs = previewPairs({
+        ticked: { resourceType: ['Vídeo'] }, mode: 'fill', csrf: 'x', selection: { scope: 'ids', ids: [3] }
+    });
+    assert.deepEqual(pairs[0], ['governance[lrmi:learningResourceType]', 'Vídeo']);
+    assert.equal(validateBatch({ resourceType: [''] })['lrmi:learningResourceType'], 'required');
 });
 
 test('a batch needs at least one ticked field, each with a value', () => {

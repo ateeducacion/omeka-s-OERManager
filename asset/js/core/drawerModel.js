@@ -11,7 +11,7 @@ export const TERM_LABELS = Object.freeze({
     'schema:about': 'Materia',
     'lrmi:assesses': 'Criterios de evaluación',
     'lrmi:teaches': 'Saberes básicos',
-    'dcterms:relation': 'Eje temático',
+    'dcterms:relation': 'Temática',
     'schema:isPartOf': 'Proyecto',
     'lrmi:learningResourceType': 'Tipo de recurso',
     'dcterms:license': 'Licencia',

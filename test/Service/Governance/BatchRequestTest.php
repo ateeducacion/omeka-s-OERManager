@@ -35,6 +35,15 @@ final class BatchRequestTest extends TestCase
         $this->assertSame(BatchRequest::MODE_REPLACE, $request->mode);
     }
 
+    /** TASK-106. */
+    public function testTheResourceTypeCanBeBatched(): void
+    {
+        $request = BatchRequest::fromPost([GovernanceFields::RESOURCE_TYPE => 'Vídeo'], 'fill');
+
+        $this->assertTrue($request->isValid());
+        $this->assertSame([GovernanceFields::RESOURCE_TYPE => ['Vídeo']], $request->raw);
+    }
+
     public function testATickedFieldWithoutAValueIsRequiredNotAClear(): void
     {
         $request = BatchRequest::fromPost([GovernanceFields::LICENCE => '  '], 'replace');

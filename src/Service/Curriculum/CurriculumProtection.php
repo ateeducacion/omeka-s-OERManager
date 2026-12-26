@@ -27,7 +27,7 @@ use Omeka\Settings\Settings;
 class CurriculumProtection
 {
     // phpcs:ignore Generic.Files.LineLength.TooLong -- one msgid for the catalogue
-    public const MESSAGE = 'El currículo y los ejes temáticos son de solo lectura: solo un administrador puede cambiarlos.'; // @translate
+    public const MESSAGE = 'El currículo y las temáticas son de solo lectura: solo un administrador puede cambiarlos.'; // @translate
 
     private const CLASS_PREFIX = 'cur:';
 

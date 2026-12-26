@@ -327,10 +327,10 @@ try {
     [, $curatorHome] = $c->request('GET', '/admin');
     [, $proposerHome] = $p->request('GET', '/admin');
     [, $editorHome] = $browsers['editor']->request('GET', '/admin');
-    check('curator navigation shows «Cola (N)»', 1 === preg_match('/Cola \((\d+)\)/', $curatorHome, $navCount));
+    check('curator navigation shows «Propuestas pendientes (N)»', 1 === preg_match('/Propuestas pendientes \((\d+)\)/', $curatorHome, $navCount));
     check('proposer navigation shows «Mis recursos educativos» and no «OER Manager»',
-        str_contains($proposerHome, 'Mis recursos educativos') && !str_contains($proposerHome, 'Cola ('));
-    check('editor navigation shows neither', !str_contains($editorHome, 'Mis recursos educativos') && !str_contains($editorHome, 'Cola ('));
+        str_contains($proposerHome, 'Mis recursos educativos') && !str_contains($proposerHome, 'Propuestas pendientes ('));
+    check('editor navigation shows neither', !str_contains($editorHome, 'Mis recursos educativos') && !str_contains($editorHome, 'Propuestas pendientes ('));
 
     // ------------------------------------------------------------ item page buttons
     section('Item page buttons follow each privilege');
@@ -407,7 +407,7 @@ try {
         && !$item->isPublic() && 'Licencia dudosa' === (string) $item->value('curation:note'), json_encode($r));
 
     [, $before] = $c->request('GET', '/admin');
-    preg_match('/Cola \((\d+)\)/', $before, $m1);
+    preg_match('/Propuestas pendientes \((\d+)\)/', $before, $m1);
     $r = $c->post('discard', ['id' => $r2, 'csrf' => $cCsrf, 'reason' => 'Duplicado']);
     $item = $read($r2);
     check('curator discards R2 (Descartado, private)', 'Descartado' === (string) $item->value('curation:status')
@@ -415,12 +415,12 @@ try {
     $r = $c->post('reopen', ['id' => $r2, 'csrf' => $cCsrf]);
     check('curator reopens R2 → Propuesto', 'Propuesto' === ($r['status'] ?? null), json_encode($r));
     [, $after] = $c->request('GET', '/admin');
-    preg_match('/Cola \((\d+)\)/', $after, $m2);
+    preg_match('/Propuestas pendientes \((\d+)\)/', $after, $m2);
     check('the counter counts the reopened REA (+1)', isset($m1[1], $m2[1]) && (int) $m2[1] === (int) $m1[1] + 1,
         ($m1[1] ?? '?') . ' → ' . ($m2[1] ?? '?'));
     $c->post('discard', ['id' => $r2, 'csrf' => $cCsrf, 'reason' => 'Duplicado']);
     [, $again] = $c->request('GET', '/admin');
-    preg_match('/Cola \((\d+)\)/', $again, $m3);
+    preg_match('/Propuestas pendientes \((\d+)\)/', $again, $m3);
     check('Descartado leaves the counter', isset($m3[1]) && (int) $m3[1] === (int) $m1[1], ($m3[1] ?? '?'));
     // The CLI has no route, so no isolation: restrict the same two COUNTs to
     // the curator's only site to compare with what isolation shows over HTTP.

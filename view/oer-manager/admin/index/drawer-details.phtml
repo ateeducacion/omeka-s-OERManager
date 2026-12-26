@@ -77,7 +77,7 @@ $termLabels = [
     'schema:about' => $translate('Materia'),
     'lrmi:assesses' => $translate('Criterios de evaluación'),
     'lrmi:teaches' => $translate('Saberes básicos'),
-    'dcterms:relation' => $translate('Eje temático'),
+    'dcterms:relation' => $translate('Temática'),
     'schema:isPartOf' => $translate('Proyecto'),
     GovernanceFields::RESOURCE_TYPE => $translate('Tipo de recurso'),
     IntegrityPolicy::LICENSE_TERM => $translate('Licencia'),
@@ -428,6 +428,18 @@ $recatalogAttr = $escape((string) json_encode(
             </span>
         </form>
         <?php endif; ?>
+        <?php if (!empty($duplicates)): ?>
+        <div class="oer-workflow-return">
+            <p><b><?php echo $escape($translate('Puede estar repetido.')); ?></b> <?php echo $escape($translate('Compara antes de publicar:')); ?></p>
+            <ul class="oer-workflow-duplicates">
+                <?php foreach ($duplicates as $duplicate): ?>
+                <li><a href="<?php echo $escape($this->url('admin/id', ['controller' => 'item', 'action' => 'show', 'id' => $duplicate['id']])); ?>" target="_blank" rel="noopener"><?php
+                    echo $escape('' === $duplicate['title'] ? $translate('(sin título)') : $duplicate['title']); ?></a> · <?php
+                    echo $escape('title' === $duplicate['reason'] ? $translate('mismo título') : $translate('mismo nombre de fichero')); ?></li>
+                <?php endforeach; ?>
+            </ul>
+        </div>
+        <?php endif; ?>
         <?php if (!empty($lastReturn)): ?>
         <div class="oer-workflow-return">
             <p><b><?php echo $escape(sprintf($translate('Devuelto antes, el %s.'), $lastReturn['when'])); ?></b> <?php echo $escape($lastReturn['reason']); ?></p>
@@ -456,21 +468,14 @@ $recatalogAttr = $escape((string) json_encode(
     // tabindex, arrows, Home/End) and remembers the choice. The core binds its
     // own `.section-nav` script on page load only, so it never sees these.
     // The first one is open until the script runs, so nothing jumps without JS.
+    // TASK-106 (ADR-0046): the resource first for everybody. Nobody can judge
+    // its anchoring or its licence without having seen it.
     $panelTabs = [
-        'curriculum' => $translate('Currículo'),
-        'governance' => $translate('Gobernanza'),
         'resource' => $translate('Recurso'),
+        'curriculum' => $translate('Currículo'),
+        'governance' => $isProposer ? $translate('Licencia y autoría') : $translate('Gobernanza'),
         'history' => $translate('Historial'),
     ];
-    // TASK-099 (ADR-0042): a proposer comes to see their resource; a curator, its anchoring.
-    if ($isProposer) {
-        $panelTabs = [
-            'resource' => $panelTabs['resource'],
-            'curriculum' => $panelTabs['curriculum'],
-            'governance' => $translate('Licencia y autoría'),
-            'history' => $panelTabs['history'],
-        ];
-    }
     $firstTab = array_key_first($panelTabs);
     $tabAttrs = static function (string $key) use ($escape, $firstTab): string {
         $on = $firstTab === $key;

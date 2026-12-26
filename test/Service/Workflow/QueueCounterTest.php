@@ -35,6 +35,7 @@ final class QueueCounterTest extends TestCase
         });
         $this->assertSame(7, (new QueueCounter(new MasterViewQuery($api), $api))->count());
         $this->assertCount(2, $searches);
+        $this->assertSame(['proposed' => 3, 'out_of_flow' => 4], (new QueueCounter(new MasterViewQuery($api), $api))->counts());
         $this->assertSame([['property' => 'curation:status', 'type' => 'eq', 'text' => 'Propuesto']], $searches[0]['property']);
         $this->assertTrue($searches[1]['is_public']);
         $this->assertSame(['Propuesto', 'Publicado', 'Descartado'], array_column($searches[1]['property'], 'text'));

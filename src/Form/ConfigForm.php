@@ -98,8 +98,8 @@ class ConfigForm extends Form implements InputFilterProviderInterface
     {
         $this->addChoice(
             CurriculumSearch::AXIS_SETTING,
-            'Ejes temáticos', // @translate
-            'La lista de ejes temáticos con la que se etiquetan los recursos educativos. Sin configurar, no se pueden elegir ejes.', // @translate
+            'Temáticas', // @translate
+            'La lista de temáticas con la que se etiquetan los recursos educativos. Sin configurar, no se puede elegir ninguna.', // @translate
             'Sin configurar' // @translate
         );
 
@@ -222,7 +222,7 @@ class ConfigForm extends Form implements InputFilterProviderInterface
         $this->addChoice(
             \OERManager\Service\Curriculum\CurriculumSite::SETTING,
             'Sitio del currículo', // @translate
-            'El sitio, sin publicar, al que pertenecen el currículo y los ejes temáticos. Si el módulo IsolatedSites está activo y no se configura, solo los administradores globales verán el currículo.', // @translate
+            'El sitio, sin publicar, al que pertenecen el currículo y las temáticas. Si el módulo IsolatedSites está activo y no se configura, solo los administradores globales verán el currículo.', // @translate
             'Sin configurar' // @translate
         );
 

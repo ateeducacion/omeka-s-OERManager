@@ -69,7 +69,9 @@ return [
                     new Service\ConfigChoices(
                         $container->get('Omeka\ApiManager'),
                         $container->get('OERManager\Service\Governance\VocabEntries\Licence')
-                    )
+                    ),
+                    // TASK-106: the wizard's duplicate warning, before publishing.
+                    $container->get(Service\Wizard\DuplicateFinder::class)
                 );
             },
             Controller\Admin\StatsController::class => function ($container) {
@@ -937,14 +939,22 @@ return [
                 // TASK-067: curators only (a proposer would land on a 403).
                 'privilege' => 'index',
                 'pages' => [
-                    // «Cola (N)» (ADR-0023 §3): Module::labelQueue() writes N
-                    // before rendering. TASK-070: the master view's «En cola»
-                    // filter, oldest catalogue entry first.
+                    // ADR-0023 §3: Module::labelQueue() writes the counts before
+                    // rendering. TASK-106: two entries, because only a proposal
+                    // has somebody waiting. Oldest catalogue entry first.
                     [
                         'id' => 'oer-queue',
-                        'label' => 'Cola', // @translate
+                        'label' => 'Propuestas pendientes', // @translate
                         'route' => 'admin/oer-manager',
-                        'query' => ['status' => 'queue', 'sort_by' => 'created', 'sort_order' => 'asc'],
+                        'query' => ['status' => 'proposed', 'sort_by' => 'created', 'sort_order' => 'asc'],
+                        'resource' => Controller\Admin\IndexController::class,
+                        'privilege' => 'index',
+                    ],
+                    [
+                        'id' => 'oer-out-of-flow',
+                        'label' => 'Públicos sin publicar', // @translate
+                        'route' => 'admin/oer-manager',
+                        'query' => ['status' => 'out_of_flow', 'sort_by' => 'created', 'sort_order' => 'asc'],
                         'resource' => Controller\Admin\IndexController::class,
                         'privilege' => 'index',
                     ],
@@ -1012,15 +1022,16 @@ return [
         'Propuesta retirada', // @translate
         'Reabierto', // @translate
         'Despublicado', // @translate
+        'Asignar tipo de recurso', // @translate
         'vaciada', // @translate
         'Curso', // @translate
         'Saberes básicos', // @translate
         'Criterios de evaluación', // @translate
         'Materia', // @translate
-        'Eje temático', // @translate
-        'Un recurso lleva como máximo tres ejes temáticos. Quita uno para añadir otro.', // @translate
+        'Temática', // @translate
+        'Un recurso lleva como máximo tres temáticas. Quita una para añadir otra.', // @translate
         'Sugeridos por la materia:', // @translate
-        'Añadir eje', // @translate
+        'Añadir temática', // @translate
         'Añadido:', // @translate
         'Licencia', // @translate
         'Autoría', // @translate

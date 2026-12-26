@@ -9,7 +9,7 @@ use OERManager\Service\MasterViewQuery;
 use Omeka\Api\Manager as ApiManager;
 
 /**
- * «Cola (N)» in the curator's navigation (TASK-067, ADR-0023 §3): REA in
+ * The two queues in the curator's navigation (TASK-067, ADR-0023 §3): REA in
  * Propuesto plus public REA outside the flow (status none of Propuesto,
  * Publicado, Descartado). Descartado never counts.
  *
@@ -31,15 +31,24 @@ class QueueCounter
 
     public function count(): int
     {
+        return array_sum($this->counts());
+    }
+
+    /**
+     * Each half on its own (TASK-106): a proposal has somebody waiting for an
+     * answer; a public REA outside the flow does not.
+     *
+     * @return array{proposed:int, out_of_flow:int}
+     */
+    public function counts(): array
+    {
         $base = $this->masterViewQuery->buildSearchParams([]);
         if (null === ($base['resource_class_id'] ?? null)) {
-            return 0;
+            return ['proposed' => 0, 'out_of_flow' => 0];
         }
         $base['limit'] = 0;
-        [$proposedBranch, $outOfFlowBranch] = IdConstraints::queueBranches();
-        $proposed = $base + $proposedBranch;
-        $outOfFlow = $base + $outOfFlowBranch;
-        return (int) $this->api->search('items', $proposed)->getTotalResults()
-            + (int) $this->api->search('items', $outOfFlow)->getTotalResults();
+        $total = fn (array $branch): int => (int) $this->api->search('items', $base + $branch)->getTotalResults();
+        [$proposed, $outOfFlow] = IdConstraints::queueBranches();
+        return ['proposed' => $total($proposed), 'out_of_flow' => $total($outOfFlow)];
     }
 }

@@ -133,7 +133,7 @@ $subject = $current('subject');
 <form id="oer-advanced-search" method="get"
       action="<?php echo $escape($this->url('admin/oer-manager')); ?>">
     <?php
-    // TASK-070: the sort the curator came with (e.g. «Cola (N)», oldest
+    // TASK-070: the sort the curator came with (e.g. a queue of the menu, oldest
     // first) survives the search; the sort selector of the list changes it.
     foreach ($sort as $sortKey => $sortValue):
         ?>
@@ -209,7 +209,7 @@ $subject = $current('subject');
             </div>
         </div>
         <?php
-        $select('axis', $translate('Eje temático'), $axes, $translate('Todos'), true);
+        $select('axis', $translate('Temática'), $axes, $translate('Todos'), true);
         // «Proyecto» has no list to choose from (`search-terms` has no such
         // dimension): it is shown only when a link already brings it.
         if ('' !== $current('project')) {
