@@ -2,8 +2,8 @@
 
 ## Estado
 
-**Propuesto (2026-12-26)**. TASK-108. The owner asked for the pending proposals of the evaluation of the system on
-2026-12-26 (O15); the rules below wait for their review.
+**Aceptado (2026-12-27)**, by the owner. Proposed on 2026-12-26. TASK-108. The owner asked for the pending proposals of the evaluation of the system on
+2026-12-26 (O15); the rules below were accepted as written.
 
 ## Contexto
 

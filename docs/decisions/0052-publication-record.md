@@ -2,7 +2,7 @@
 
 ## Estado
 
-**Propuesto (2026-12-26)**. TASK-113. The owner asked for the pending proposals of the evaluation of the system on
+**Aceptado (2026-12-27)**, by the owner. Proposed on 2026-12-26. TASK-113. The owner asked for the pending proposals of the evaluation of the system on
 2026-12-26 (O19). It is not offered until an administrator turns it on.
 
 ## Contexto
