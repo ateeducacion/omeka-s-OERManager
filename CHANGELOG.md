@@ -9,6 +9,11 @@ What changes for the people who use, install or run OERManager. The format follo
 
 The contents of the last release candidate, once accepted by real users on a copy of the production site.
 
+## [1.0.0-rc.2] - 2026-12-27
+
+Second release candidate, for the rehearsal of the deployment and the acceptance. **Not for production yet.** What
+changes since 1.0.0-rc.1:
+
 ### Changed
 
 - `oer:import-lot` deploys SCORM packages with the LearningObjectAdapter module when it can import them by
@@ -25,7 +30,9 @@ The contents of the last release candidate, once accepted by real users on a cop
   and how long ago. The drawer warns of possible duplicates before publishing and opens on the resource.
   The resource type can be assigned in batch. (TASK-106)
 - Giving somebody a REA role also gives them permission on the REA and «Currículo» sites. A proposer lands on
-  «Mis recursos educativos» after signing in, and no longer gets an error page. (TASK-107)
+  «Mis recursos educativos» after signing in, and no longer gets an error page. A permission that an administrator
+  removes stays removed, also when the person goes from one REA role to the other. If the «Currículo» site changes,
+  its permissions are moved by hand: see step 7 of the deployment runbook. (TASK-107, #191)
 - Themes, and the course with its subject, can be assigned in batch, with preview and undo. A resource that
   already has knowledge or criteria keeps its course. (TASK-108)
 - The wizard asks, without requiring it, for the language, the duration in minutes, the accessibility features and
@@ -41,6 +48,8 @@ The contents of the last release candidate, once accepted by real users on a cop
 
 ### Fixed
 
+- When Omeka refuses a change because the resource lacks fields that its template requires, the panel, the workflow
+  and the batches name those fields instead of answering «Error inesperado». (TASK-102)
 - Whoever creates a resource can no longer write the curators' accessibility warning, which was shown to visitors
   once published. (TASK-114)
 - The panel, the wizard and the record of publication refuse items that are not educational resources of the
