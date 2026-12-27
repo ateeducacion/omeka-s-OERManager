@@ -13,8 +13,8 @@ use OERManager\Permissions\ReaAcl;
  * the resource, and nothing on the user's page says so.
  *
  * It only adds what is missing, as «viewer», the least a site offers, and only
- * at the moment the role is given: a permission that an administrator removes
- * later stays removed.
+ * at the moment somebody joins the team: a permission that an administrator
+ * removes later stays removed, also when they go from one REA role to the other.
  *
  * Taking the role away also takes the «viewer» permission on the «Currículo»
  * site: IsolatedSites ignores the role of a permission, so whoever keeps it
@@ -28,7 +28,7 @@ final class ReaTeamAccess
 {
     private const ROLES = [ReaAcl::PROPOSER, ReaAcl::CURATOR];
 
-    /** @var array<int, bool> user id => a REA role is given (true) or taken away (false) in the write under way */
+    /** @var array<int, bool> user id => the user joins the REA team (true) or leaves it (false) in the write under way */
     private array $changed = [];
 
     /**
@@ -55,7 +55,8 @@ final class ReaTeamAccess
         unset($this->changed[$id]);
         $before = $this->connection->fetchOne('SELECT role FROM user WHERE id = ?', [$id]);
         $now = in_array($user->getRole(), self::ROLES, true);
-        if ($user->getRole() !== $before && ($now || in_array($before, self::ROLES, true))) {
+        // Only joining or leaving the team counts, not going from one REA role to the other.
+        if ($now !== in_array($before, self::ROLES, true)) {
             $this->changed[$id] = $now;
         }
     }

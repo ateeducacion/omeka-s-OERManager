@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Test\Listener;
 
 use OERManager\Listener\ReaTeamAccess;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 final class ReaTeamAccessTest extends TestCase
@@ -76,6 +77,27 @@ final class ReaTeamAccessTest extends TestCase
 
         $this->assertSame([], $this->connection->permissions);
         $this->assertSame([], $this->notices);
+    }
+
+    /** Issue #191: whoever changes duties is already in the team; what was removed stays removed. */
+    #[DataProvider('roleSwitches')]
+    public function testSwitchingRoleWithinTheTeamChangesNoPermission(string $before, string $now): void
+    {
+        $this->connection->roles[5] = $before;
+        $this->connection->permissions = ['1-5' => 'viewer'];
+        $this->save(5, $now);
+
+        $this->assertSame(['1-5' => 'viewer'], $this->connection->permissions);
+        $this->assertSame([], $this->notices);
+    }
+
+    /** @return array<string, array{string, string}> */
+    public static function roleSwitches(): array
+    {
+        return [
+            'proposer to curator' => ['rea_proponente', 'rea_curador'],
+            'curator to proposer' => ['rea_curador', 'rea_proponente'],
+        ];
     }
 
     /** ADR-0039: whoever keeps it without the role could edit the curriculum. */
