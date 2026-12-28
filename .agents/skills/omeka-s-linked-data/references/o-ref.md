@@ -1,6 +1,6 @@
 # o-ref notes
 
-Source: `omeka-s-contrib/omeka-s-ref` (`ns.ttl`, `README.md`), `owl:versionInfo 0.1.0`, and Omeka-S-Cli v0.22.0 `docs/commands/items.md`, Blueprints `docs/reference.md`.
+Source: `omeka-s-contrib/omeka-s-ref` (`ns.ttl`, `README.md`), `owl:versionInfo 0.1.0`, and Omeka-S-Cli v1.0.0 `docs/commands/items.md`, Blueprints `docs/reference.md`.
 
 - Namespace URI never changes; terms are only added, never removed or redefined.
 - Machine-readable forms: `ns.ttl`, `ns.jsonld`, `ns.rdf` under <https://omeka-s-contrib.github.io/omeka-s-ref/>.
