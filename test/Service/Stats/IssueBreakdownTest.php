@@ -27,9 +27,12 @@ final class IssueBreakdownTest extends TestCase
             [],
         ]);
         $this->assertSame([
-            ['label' => 'Sin licencia', 'blocks' => true, 'count' => 1],
-            ['label' => 'Sin tipo de recurso', 'blocks' => true, 'count' => 1],
-            ['label' => 'Sin curso', 'blocks' => false, 'count' => 3],
+            ['key' => 'missing_license|dcterms:license', 'label' => 'Sin licencia', 'blocks' => true,
+                'filter' => ['missing' => ['licence']], 'count' => 1],
+            ['key' => 'missing_required|lrmi:learningResourceType', 'label' => 'Sin tipo de recurso', 'blocks' => true,
+                'filter' => ['missing' => ['resource_type']], 'count' => 1],
+            ['key' => 'missing_alignment|lrmi:educationalLevel', 'label' => 'Sin curso', 'blocks' => false,
+                'filter' => ['missing' => ['course']], 'count' => 3],
         ], $rows);
     }
 
@@ -37,7 +40,10 @@ final class IssueBreakdownTest extends TestCase
     {
         $literal = self::issue('literal_in_link_property', 'schema:about');
         $rows = (new IssueBreakdown())->build([[$literal, $literal]]);
-        $this->assertSame([['label' => 'Materia escrita como texto, sin enlazar', 'blocks' => false, 'count' => 1]], $rows);
+        $this->assertSame(['Materia escrita como texto, sin enlazar'], array_column($rows, 'label'));
+        $this->assertSame([1], array_column($rows, 'count'));
+        // The list has no filter for this one: no link rather than a wrong one.
+        $this->assertNull($rows[0]['filter']);
     }
 
     public function testRetiredTermsAreOneReasonWhateverTheTerm(): void

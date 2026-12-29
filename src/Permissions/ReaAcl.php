@@ -130,7 +130,7 @@ final class ReaAcl
             ],
         ],
         StatsController::class => [
-            self::CURATOR => ['index', 'export', 'layout'],
+            self::CURATOR => ['index', 'export'],
         ],
         // Licence and authorship batch (TASK-028 slice 4): the curator's own batches.
         GovernanceBatchController::class => [

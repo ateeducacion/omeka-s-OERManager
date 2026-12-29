@@ -19,20 +19,24 @@ use OERManager\Service\Governance\SubjectTint;
  */
 final class CoverageMatrix
 {
+    /** First count of each colour: 1, 2–4, 5–9, 10 or more (TASK-115). The legend of the page says the same. */
+    private const LEVELS = [1, 2, 5, 10];
+
     /**
      * @param array<int, array<string, mixed>> $facts
      * @return array{
      *     stages: list<array{id:?int, label:string, span:int}>,
      *     columns: list<array{id:int, label:string, stageId:?int}>,
-     *     rows: list<array{label:string, cells:list<?int>}>,
+     *     rows: list<array{label:string, cells:list<?array{count:int, pending:int, subject:?int}>}>,
      *     resources: int,
      *     unplaced: int
      * }
      */
     public function build(array $facts, CurriculumMap $map, string $otherLabel = ''): array
     {
-        // name key => course id => set of REA ids (an existing cell starts empty).
+        // name key => course id => REA id => is it public (an existing cell starts empty).
         $cells = [];
+        $subjectIds = [];
         $labels = [];
         foreach ($map->subjects() as $subjectId => $subject) {
             $course = $subject['course'];
@@ -42,6 +46,7 @@ final class CoverageMatrix
             $key = SubjectTint::normalise($subject['label']);
             $labels[$key] ??= $subject['label'];
             $cells[$key][$course] ??= [];
+            $subjectIds[$key][$course][$subjectId] = true;
         }
 
         $unplaced = 0;
@@ -57,7 +62,8 @@ final class CoverageMatrix
                 $label = $map->label((int) $subjectId);
                 $key = SubjectTint::normalise($label);
                 $labels[$key] ??= $label;
-                $cells[$key][$course][$reaId] = true;
+                $cells[$key][$course][$reaId] = (bool) ($row['public'] ?? true);
+                $subjectIds[$key][$course][(int) $subjectId] = true;
                 $placed[$reaId] = true;
             }
         }
@@ -78,7 +84,19 @@ final class CoverageMatrix
         foreach ($cells as $key => $byCourse) {
             $row = [];
             foreach ($columnIds as $course) {
-                $row[] = isset($byCourse[$course]) ? count($byCourse[$course]) : null;
+                if (!isset($byCourse[$course])) {
+                    $row[] = null;
+                    continue;
+                }
+                $public = count(array_filter($byCourse[$course]));
+                $ids = array_keys($subjectIds[$key][$course]);
+                $row[] = [
+                    'count' => $public,
+                    // TASK-116: a REA that is not public yet does not close a gap.
+                    'pending' => count($byCourse[$course]) - $public,
+                    // Two subjects with the same name in a course cannot be one search of the list.
+                    'subject' => 1 === count($ids) ? $ids[0] : null,
+                ];
             }
             $rows[] = ['label' => $labels[$key], 'cells' => $row];
         }
@@ -98,9 +116,8 @@ final class CoverageMatrix
     }
 
     /**
-     * Keep the columns of one stage and drop the rows that become all n/a. Same
-     * rule as `visibleCoverage()` in asset/js/stats/heatmap.js, so the CSV
-     * matches the screen.
+     * Keep the columns of one stage (0: the courses without one) and drop the rows that
+     * become all n/a. The page and the CSV use the same.
      *
      * @param array<string, mixed> $matrix The shape returned by build().
      * @return array<string, mixed> The same shape, narrowed to one stage.
@@ -110,6 +127,7 @@ final class CoverageMatrix
         if (null === $stageId) {
             return $matrix;
         }
+        $stageId = $stageId ?: null;
         $keep = [];
         foreach ($matrix['columns'] as $index => $column) {
             if ($column['stageId'] === $stageId) {
@@ -118,8 +136,8 @@ final class CoverageMatrix
         }
         $rows = [];
         foreach ($matrix['rows'] as $row) {
-            $cells = array_map(static fn (int $index): ?int => $row['cells'][$index], $keep);
-            if ([] === array_filter($cells, static fn (?int $cell): bool => null !== $cell)) {
+            $cells = array_map(static fn (int $index): ?array => $row['cells'][$index], $keep);
+            if ([] === array_filter($cells, static fn (?array $cell): bool => null !== $cell)) {
                 continue;
             }
             $rows[] = ['label' => $row['label'], 'cells' => $cells];
@@ -133,11 +151,45 @@ final class CoverageMatrix
         return $matrix;
     }
 
+    /** Colour of a count: 0 for a gap, 1 to 4 for the ranges of LEVELS. */
+    public static function level(int $count): int
+    {
+        return count(array_filter(self::LEVELS, static fn (int $from): bool => $count >= $from));
+    }
+
+    /**
+     * What the page shows of a matrix (TASK-116): the subjects with something, the
+     * fullest first; the names of the others; and how many cells are covered.
+     *
+     * @param array<string, mixed> $matrix The shape returned by build().
+     * @return array{rows:list<array<string,mixed>>, empty:list<string>, covered:int, existing:int}
+     */
+    public function summary(array $matrix): array
+    {
+        $rows = $empty = [];
+        $covered = $existing = 0;
+        foreach ($matrix['rows'] as $row) {
+            $cells = array_filter($row['cells']);
+            $existing += count($cells);
+            $counts = array_column($cells, 'count');
+            $covered += count(array_filter($counts));
+            $row['order'] = [array_sum($counts), array_sum(array_column($cells, 'pending'))];
+            if ([0, 0] === $row['order']) {
+                $empty[] = $row['label'];
+            } else {
+                $rows[] = $row;
+            }
+        }
+        // Stable: subjects with the same amounts stay in alphabetical order.
+        usort($rows, static fn (array $a, array $b): int => $b['order'] <=> $a['order']);
+        return ['rows' => $rows, 'empty' => $empty, 'covered' => $covered, 'existing' => $existing];
+    }
+
     /**
      * Existing cells only (gaps as 0, n/a skipped), column by column within a row.
      *
      * @param array<string, mixed> $matrix The shape returned by build().
-     * @return list<array{0:string, 1:string, 2:string, 3:int}> Stage, course, subject, count.
+     * @return list<array{0:string, 1:string, 2:string, 3:int, 4:int}> Stage, course, subject, public, not public.
      */
     public function toRows(array $matrix): array
     {
@@ -148,9 +200,10 @@ final class CoverageMatrix
         $rows = [];
         foreach ($matrix['rows'] as $row) {
             foreach ($matrix['columns'] as $index => $column) {
-                $count = $row['cells'][$index];
-                if (null !== $count) {
-                    $rows[] = [$stageLabels[$column['stageId'] ?? 0] ?? '', $column['label'], $row['label'], $count];
+                $cell = $row['cells'][$index];
+                if (null !== $cell) {
+                    $stage = $stageLabels[$column['stageId'] ?? 0] ?? '';
+                    $rows[] = [$stage, $column['label'], $row['label'], $cell['count'], $cell['pending']];
                 }
             }
         }

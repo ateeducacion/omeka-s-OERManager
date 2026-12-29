@@ -50,16 +50,27 @@ final class StatsExportCommandTest extends TestCase
         array_map('unlink', array_filter($this->files, 'is_file'));
     }
 
+    /** TASK-116: every file says when, on how many REA and for which period it was computed. */
+    private static function note(string $period): string
+    {
+        return sprintf(
+            "\"# NOTA\",\"Calculado el %s con 0 de 0 recursos educativos. Periodo: %s\"\n",
+            date('Y-m-d'),
+            $period
+        );
+    }
+
     public function testExportsEachKindOfCsvToStdout(): void
     {
         $expected = [
             "estado,conteo\nok,0\nwarning,0\nerror,0\n" => ['type' => 'completeness'],
-            "Etapa,Curso,Materia,conteo\n" => ['type' => 'coverage', 'stage' => '3'],
+            "Etapa,Curso,Materia,públicos,\"sin publicar\"\n" => ['type' => 'coverage', 'stage' => '3'],
             "Licencia,conteo\n" => ['dimension' => 'licencia', 'year' => '2026'],
             "Curso,Licencia,conteo\n" => ['dimension' => 'etapa', 'cross' => 'licencia'],
         ];
         foreach ($expected as $csv => $input) {
             $this->assertSame(0, $this->cli->run(new StatsExportCommand(), $input));
+            $csv .= self::note($input['year'] ?? 'todos los años');
             $this->assertSame($csv, $this->cli->stdout, json_encode($input));
             $this->assertSame([], $this->cli->messages);
         }
@@ -70,7 +81,7 @@ final class StatsExportCommandTest extends TestCase
         $file = $this->files[] = tempnam(sys_get_temp_dir(), 'stats');
         $this->cli->run(new StatsExportCommand(), ['dimension' => 'eje', 'output' => $file]);
         $this->assertSame('', $this->cli->stdout);
-        $this->assertSame("Temática,conteo\n", file_get_contents($file));
+        $this->assertSame("Temática,conteo\n" . self::note('todos los años'), file_get_contents($file));
         $this->assertSame([['success', "Statistics CSV written to '{$file}'."]], $this->cli->messages);
     }
 

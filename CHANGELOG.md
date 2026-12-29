@@ -7,14 +7,29 @@ What changes for the people who use, install or run OERManager. The format follo
 
 ## [Unreleased]
 
+### Added
+
+- The list of resources can be filtered by those without a course, a subject, saberes or criteria, and by «Todos menos
+  los descartados». (TASK-116)
+
 ### Changed
 
+- Statistics has tabs, each with its own address: Resumen, Cobertura, Calidad, Revisión, Uso, and Explorar y descargar.
+  It opens on the summary. The figures open the list of their resources when the list can bring the same ones. The map
+  shows one stage at a time, counts public resources and shows apart those not published yet. The coverage CSV has two
+  amounts, `públicos` and `sin publicar`, instead of `conteo`, and every CSV ends with a row that says its date, its
+  period and how many resources it is computed on. (TASK-116)
 - Statistics: the proposals that wait are the same as in the menu, also those older than the history. Each Creative
   Commons licence has one row, whatever text was stored with it, and there is a row for the resources without a
   licence. Each block says how many resources it is computed on. Completeness lists its reasons, those that stop a
   publication first, also in the CSV. The colours of the map mean fixed amounts: 1, 2–4, 5–9 and 10 or more. A term
   that cannot be read no longer shows its internal number. The CSV of the review has one more row, the proposals
   without a known date. (TASK-115)
+
+### Removed
+
+- The movable cards of the statistics. The order and the folded stages that each user saved are no longer read; the
+  stages can still be folded. (TASK-116)
 
 ## [1.0.0] - Unreleased
 

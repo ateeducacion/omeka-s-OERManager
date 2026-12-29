@@ -1,0 +1,29 @@
+<?php
+/**
+ * A list of amounts with their bars. A row with a filter opens the list of its REA.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var list<array{label:string, count:int, filter?:?array<string,mixed>}> $rows
+ * @var callable $listUrl
+ * @var ?int $of the whole each amount is part of; without it, bars compare with the largest
+ * @var ?int $max the largest amount, when several lists share the scale
+ */
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$of ??= null;
+$max = max([1, $of ?? $max ?? 0, ...array_column($rows, 'count')]);
+?>
+<?php if (!$rows): ?>
+<p class="oer-stats-empty"><?php echo $e($t('Sin datos.')); ?></p>
+<?php else: ?>
+<ul class="oer-stats-bars">
+    <?php foreach ($rows as $row): ?>
+    <li>
+        <span class="oer-stats-bar-label"><?php if (($row['filter'] ?? null) && $row['count'] > 0): ?><a href="<?php echo $this->escapeHtmlAttr($listUrl($row['filter'])); ?>"><?php echo $e($t($row['label'])); ?></a><?php else: ?><?php echo $e($t($row['label'])); ?><?php endif; ?></span>
+        <span class="oer-stats-bar-track"><span class="oer-stats-bar-fill" style="width: <?php echo round(100 * $row['count'] / $max, 1); ?>%"></span></span>
+        <span class="oer-stats-bar-count"><?php echo $e(null === $of ? (string) $row['count'] : sprintf($t('%d de %d'), $row['count'], $of)); ?></span>
+    </li>
+    <?php endforeach; ?>
+</ul>
+<?php endif; ?>

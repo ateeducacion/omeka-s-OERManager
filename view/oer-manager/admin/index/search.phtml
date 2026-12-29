@@ -114,6 +114,10 @@ $missingLabels = [
     'description' => $translate('Sin descripción'),
     'title' => $translate('Sin título'),
     'resource_type' => $translate('Sin tipo de recurso'),
+    'course' => $translate('Sin curso'),
+    'subject' => $translate('Sin materia'),
+    'knowledge' => $translate('Sin saberes'),
+    'criteria' => $translate('Sin criterios de evaluación'),
 ];
 // TASK-070: only with a readable REA template (IdConstraintResolver).
 if (!empty($requiredFieldsAvailable)) {
@@ -234,6 +238,7 @@ $subject = $current('subject');
             'discarded' => $translate('Descartado'),
             'published' => $translate('Publicado'),
             'out_of_flow' => $translate('Público sin publicar'),
+            'active' => $translate('Todos menos los descartados'),
         ], $translate('Todos'), false, $query['status'] ?? (empty($query['proposed']) ? '' : 'proposed'));
         $select('visibility', $translate('Visibilidad'), [
             'public' => $translate('Público'),

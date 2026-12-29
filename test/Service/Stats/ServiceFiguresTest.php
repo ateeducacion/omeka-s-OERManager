@@ -31,8 +31,8 @@ final class ServiceFiguresTest extends TestCase
     {
         $events = [3 => [self::event('2026-12-16', 'propose')]];
         $figures = self::figures($events, null, [7, null, 28, 2]);
-        $this->assertSame(['count' => 4, 'oldest' => 28, 'undated' => 1], $figures['waiting']);
-        $this->assertSame(['count' => 1, 'oldest' => null, 'undated' => 1], self::figures([], null, [null])['waiting']);
+        $this->assertSame(['count' => 4, 'oldest' => 28, 'undated' => 1, 'bands' => [1, 1, 0, 1]], $figures['waiting']);
+        $this->assertSame(['count' => 1, 'oldest' => null, 'undated' => 1, 'bands' => [0, 0, 0, 0]], self::figures([], null, [null])['waiting']);
 
         $rows = (new ServiceFigures())->toRows($figures);
         $this->assertSame(['en espera ahora', '', 4], $rows[0]);
@@ -91,7 +91,7 @@ final class ServiceFiguresTest extends TestCase
     public function testWithoutEventsThereAreNoFigures(): void
     {
         $figures = self::figures([]);
-        $this->assertSame(['count' => 0, 'oldest' => null, 'undated' => 0], $figures['waiting']);
+        $this->assertSame(['count' => 0, 'oldest' => null, 'undated' => 0, 'bands' => [0, 0, 0, 0]], $figures['waiting']);
         $this->assertNull($figures['days']['median']);
         $this->assertCount(10, (new ServiceFigures())->toRows($figures));
     }

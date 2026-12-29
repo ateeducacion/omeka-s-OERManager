@@ -35,7 +35,7 @@ $before = $statements();
 $start = microtime(true);
 $report = $services->get(OERManager\Service\Stats\StatsReport::class);
 $result = match ($action) {
-    'index' => $report->dashboard(null),
+    'index' => $report->dashboard('resumen', null),
     'coverage', 'completeness' => $report->export(['type' => $action]),
     default => $report->export(['dimension' => $action]),
 };
@@ -52,6 +52,6 @@ printf(
     $statements() - $before,
     memory_get_peak_usage(true) >> 20,
     'index' === $action
-        ? $result['total'] . ' REA, ' . (strlen(json_encode($result['statsData'])) >> 10) . ' KB of data'
+        ? $result['total'] . ' REA, ' . (strlen(json_encode($result)) >> 10) . ' KB of data'
         : strlen($result['csv']) . ' bytes'
 );

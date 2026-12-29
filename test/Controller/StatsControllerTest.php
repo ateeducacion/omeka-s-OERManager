@@ -13,7 +13,6 @@ use OERManager\Service\Stats\DimensionFacts;
 use OERManager\Service\Stats\DimensionCounter;
 use OERManager\Service\Stats\DimensionCrosser;
 use OERManager\Service\Stats\CsvExport;
-use OERManager\Service\Stats\StatsLayout;
 use OERManager\Service\Stats\StatsReport;
 use OERManager\Service\Stats\WorkflowEventReader;
 use OERManager\Service\Usage\UsageCounter;
@@ -23,6 +22,7 @@ use Omeka\Api\Manager;
 use Omeka\Api\Response;
 use Omeka\Api\Representation\ItemRepresentation;
 use Omeka\Api\Representation\ValueRepresentation;
+use OERManager\Test\Support\TemplateRenderer;
 use PHPUnit\Framework\TestCase;
 
 class StatsControllerTest extends TestCase
@@ -35,6 +35,10 @@ class StatsControllerTest extends TestCase
     private array $issues = [];
     /** @var list<int> REA in «Propuesto», with no date */
     private array $proposed = [];
+    /** @var list<int> */
+    private array $private = [];
+    /** @var list<int> REA with a second licence, «CC BY», after their first one */
+    private array $twoLicences = [];
     private bool $termsFound = true;
     private ?string $licence = 'CC BY';
 
@@ -53,6 +57,11 @@ class StatsControllerTest extends TestCase
         $value = $this->createMock(ValueRepresentation::class);
         $value->method('valueResource')->willReturn($term);
         $value->method('value')->willReturn($this->licence);
+        $value->method('uri')->willReturn(null === $this->licence ? null : 'https://example.org/l');
+
+        $other = $this->createMock(ValueRepresentation::class);
+        $other->method('value')->willReturn('CC0');
+        $other->method('uri')->willReturn('https://example.org/zero');
 
         $proposal = $this->createMock(ValueRepresentation::class);
         $proposal->method('value')->willReturn(WorkflowStatus::PROPOSED);
@@ -61,10 +70,13 @@ class StatsControllerTest extends TestCase
         foreach ($reas as [$id, $year]) {
             $item = $this->createMock(ItemRepresentation::class);
             $item->method('id')->willReturn($id);
+            $item->method('isPublic')->willReturn(!in_array($id, $this->private, true));
             $item->method('created')->willReturn(new \DateTime("$year-05-01"));
             $item->method('value')->willReturnCallback(
                 fn ($term, $options = []) => match (true) {
                     WorkflowStatus::STATUS_TERM === $term => in_array($id, $this->proposed, true) ? $proposal : null,
+                    'dcterms:license' === $term && in_array($id, $this->twoLicences, true)
+                        => isset($options['all']) ? [$other, $value] : $other,
                     isset($options['all']) => [$value],
                     default => $value,
                 }
@@ -81,6 +93,7 @@ class StatsControllerTest extends TestCase
             }
         );
         $counter = $this->createMock(UsageCounter::class);
+        $counter->method('enabled')->willReturnCallback(fn (): bool => null !== $this->usage);
         $counter->method('totals')->willReturnCallback(fn (): ?array => $this->usage);
         $checker = $this->createMock(IntegrityChecker::class);
         $checker->method('check')->willReturnCallback(fn (): IntegrityResult => new IntegrityResult($this->issues));
@@ -98,74 +111,153 @@ class StatsControllerTest extends TestCase
         ));
         $controller->plugins = ['response' => new \Laminas\Http\Response(), 'params' => new class {
             public array $query = [];
-            public array $post = [];
             public function fromQuery($key, $default = null)
             {
                 return $this->query[$key] ?? $default;
-            }
-            public function fromPost($key, $default = null)
-            {
-                return $this->post[$key] ?? $default;
-            }
-        }, 'request' => new class {
-            public bool $post = true;
-            public function isPost(): bool
-            {
-                return $this->post;
-            }
-        }, 'userSettings' => new class {
-            public array $values = [];
-            public function get($id, $default = null)
-            {
-                return $this->values[$id] ?? $default;
-            }
-            public function set($id, $value): void
-            {
-                $this->values[$id] = $value;
-            }
-        }, 'url' => new class {
-            public function fromRoute($route = null, $params = []): string
-            {
-                return '/admin/' . $route . '/' . ($params['action'] ?? '');
             }
         }];
         return $controller;
     }
 
-    public function testDashboardIncludesEveryBlock(): void
+    /** @param array<string,string> $query */
+    private static function open(StatsController $controller, array $query): \Laminas\View\Model\ViewModel
     {
-        $view = $this->controller()->indexAction();
-        $data = $view->getVariable('statsData');
-        $this->assertSame(['eje', 'proyecto', 'licencia'], array_keys($data['counts']));
-        $this->assertSame('CC BY', $data['counts']['licencia'][0]['label']);
-        $this->assertCount(20, $data['cross']);
-        $this->assertSame(['rows', 'columns', 'cells', 'resources'], array_keys($data['cross']['materia/etapa']));
-        $this->assertSame([[1]], $data['cross']['materia/etapa']['cells']);
-        // No curriculum item set: the term is not a known course, so it lands in «Sin etapa».
-        $this->assertSame('Sin etapa', $data['stageCounts'][0]['label']);
-        $this->assertSame('Course', $data['stageCounts'][0]['courses'][0]['label']);
-        $this->assertSame(1, $data['completeness']['ok']);
-        $this->assertTrue($view->getVariable('truncated'));
-        $this->assertFalse($view->getVariable('hasUniverse'));
-        $this->assertSame([['year' => 2026, 'count' => 1]], $view->getVariable('years'));
+        $controller->plugins['params']->query = $query;
+        return $controller->indexAction();
+    }
 
-        $empty = $this->controller([])->indexAction()->getVariable('statsData');
-        $this->assertSame([], $empty['stageCounts']);
-        $this->assertSame([], $empty['coverage']['rows']);
+    private static function html(\Laminas\View\Model\ViewModel $view): string
+    {
+        return (new TemplateRenderer())->render('oer-manager/admin/stats/index', (array) $view->getVariables());
+    }
+
+    /** TASK-116: one tab per question, each with its own address; the summary opens the page. */
+    public function testTheSummaryOpensThePageAndEachTabHasItsAddress(): void
+    {
+        $this->usage = [];
+        $controller = $this->controller();
+        $this->assertSame('resumen', self::open($controller, [])->getVariable('tab'));
+        $this->assertSame('resumen', self::open($controller, ['tab' => 'nope'])->getVariable('tab'));
+        $view = self::open($controller, ['tab' => 'calidad']);
+        $this->assertSame('calidad', $view->getVariable('tab'));
+        $this->assertSame(
+            ['resumen', 'cobertura', 'calidad', 'revision', 'uso', 'explorar'],
+            $view->getVariable('tabs')
+        );
+        $html = self::html($view);
+        $this->assertMatchesRegularExpression('~href="[^"]*tab=calidad"[^>]*aria-current="page"~', $html);
+        $this->assertStringContainsString('tab=cobertura', $html);
+    }
+
+    /** Without the count of uses there is no such tab, not even by its address. */
+    public function testTheTabOfUseExistsOnlyWhenItIsCounted(): void
+    {
+        $view = self::open($this->controller(), ['tab' => 'uso']);
+        $this->assertNotContains('uso', $view->getVariable('tabs'));
+        $this->assertSame('resumen', $view->getVariable('tab'));
+    }
+
+    public function testEveryTabRenders(): void
+    {
+        $this->usage = [1 => ['open' => 2, 'download' => 1]];
+        $this->proposed = [2];
+        $this->private = [2];
+        $this->issues = [['severity' => 'warning', 'code' => 'missing_license', 'field' => 'dcterms:license',
+            'message' => 'x']];
+        $controller = $this->controller([[1, 2026], [2, 2026]], 2);
+        $expected = [
+            'resumen' => ['Qué atender primero', 'status=proposed', 'missing%5B0%5D=licence', '1 de 2'],
+            'cobertura' => ['Calculado con 0 de 2', '<details', 'stage=7'],
+            'calidad' => ['Impide publicar', 'CC BY'],
+            'revision' => ['en espera ahora', 'De 7 a 13 días'],
+            'uso' => ['0 de 1'],
+            'explorar' => ['dimension1=materia', 'type=coverage', 'type=usage', '<table'],
+        ];
+        foreach ($expected as $tab => $texts) {
+            $html = self::html(self::open($controller, ['tab' => $tab]));
+            foreach ($texts as $text) {
+                $this->assertStringContainsString($text, $html, $tab);
+            }
+        }
+    }
+
+    /** TASK-116: a figure opens the list of the REA it counts; with a year it cannot, so it does not. */
+    public function testFiguresLinkToTheList(): void
+    {
+        $controller = $this->controller([[1, 2026]], 1);
+        $row = self::open($controller, ['tab' => 'cobertura'])->getVariable('counts')['eje'][0];
+        $this->assertSame(['axis' => 7, 'status' => 'active'], $row['filter']);
+        $licence = self::open($controller, ['tab' => 'calidad'])->getVariable('counts')['licencia'][0];
+        $this->assertSame(['licence' => 'https://example.org/l', 'status' => 'active'], $licence['filter']);
+        $row = self::open($controller, ['tab' => 'cobertura', 'year' => '2026'])->getVariable('counts')['eje'][0];
+        $this->assertNull($row['filter']);
+    }
+
+    /** A REA counts once, by its first licence, but the list finds it by any of them. */
+    public function testALicenceWhoseListWouldBringMoreReaHasNoLink(): void
+    {
+        $this->twoLicences = [2];
+        $rows = self::open($this->controller([[1, 2026], [2, 2026]], 2), ['tab' => 'calidad'])
+            ->getVariable('counts')['licencia'];
+        $filters = array_column($rows, 'filter', 'label');
+        $this->assertNull($filters['CC BY']);
+        $this->assertSame('https://example.org/zero', $filters['CC0']['licence']);
+    }
+
+    public function testCoverageOpensOnOneStage(): void
+    {
+        $view = self::open($this->controller(), ['tab' => 'cobertura', 'stage' => '999']);
+        $this->assertNull($view->getVariable('stage'));
+        $this->assertSame([], $view->getVariable('coverage')['rows']);
+        // No curriculum item set: the term is not a known course, so it lands in «Sin etapa».
+        $groups = $view->getVariable('stageCounts');
+        $this->assertSame('Sin etapa', $groups[0]['label']);
+        $this->assertSame('Course', $groups[0]['courses'][0]['label']);
+        $this->assertFalse($view->getVariable('hasUniverse'));
+        $this->assertSame(0, $view->getVariable('coverage')['resources']);
+    }
+
+    public function testExploreCrossesTheTwoChosenDimensions(): void
+    {
+        $controller = $this->controller();
+        $view = self::open($controller, ['tab' => 'explorar', 'a' => 'eje', 'b' => 'etapa']);
+        $this->assertSame(['eje', 'etapa'], [$view->getVariable('a'), $view->getVariable('b')]);
+        $this->assertSame([[1]], $view->getVariable('cross')['cells']);
+        $this->assertSame(1, $view->getVariable('cross')['resources']);
+        // The same dimension twice, or an unknown one, falls back to the default cross.
+        foreach ([['a' => 'eje', 'b' => 'eje'], ['a' => 'x', 'b' => 'eje']] as $wrong) {
+            $view = self::open($controller, ['tab' => 'explorar'] + $wrong);
+            $this->assertSame(['materia', 'licencia'], [$view->getVariable('a'), $view->getVariable('b')]);
+        }
+    }
+
+    /** Bars of different stages are compared with each other, so they share the scale. */
+    public function testBarsCanShareTheirScale(): void
+    {
+        $html = (new TemplateRenderer())->render('oer-manager/admin/stats/bars', [
+            'rows' => [['label' => 'x', 'count' => 1]], 'listUrl' => static fn (): string => '', 'max' => 4,
+        ]);
+        $this->assertStringContainsString('width: 25%', $html);
+        $this->assertStringContainsString('>1</span>', $html);
+    }
+
+    public function testAnEmptyCatalogueRendersEveryTab(): void
+    {
+        $this->usage = [];
+        $controller = $this->controller([], 0);
+        foreach (['resumen', 'cobertura', 'calidad', 'revision', 'uso', 'explorar'] as $tab) {
+            $this->assertStringContainsString('<h2', self::html(self::open($controller, ['tab' => $tab])), $tab);
+        }
     }
 
     /** TASK-115: every block says how many REA it is computed on. */
     public function testEveryBlockCarriesItsBase(): void
     {
-        $view = $this->controller([[1, 2026], [2, 2026]], 2)->indexAction();
+        $view = self::open($this->controller([[1, 2026], [2, 2026]], 2), ['tab' => 'cobertura']);
         $this->assertSame(
             ['etapa' => 2, 'materia' => 2, 'eje' => 2, 'proyecto' => 2, 'licencia' => 2],
             $view->getVariable('bases')
         );
-        $data = $view->getVariable('statsData');
-        $this->assertSame(2, $data['cross']['materia/licencia']['resources']);
-        // The subject has no known course: no REA of these is on the map.
-        $this->assertSame(0, $data['coverage']['resources']);
     }
 
     /** TASK-115: the reasons behind the completeness, on the page and in its CSV. */
@@ -174,10 +266,9 @@ class StatsControllerTest extends TestCase
         $this->issues = [['severity' => 'warning', 'code' => 'missing_license', 'field' => 'dcterms:license',
             'message' => 'x']];
         $controller = $this->controller([[1, 2026], [2, 2026]], 2);
-        $this->assertSame(
-            [['label' => 'Sin licencia', 'blocks' => true, 'count' => 2]],
-            $controller->indexAction()->getVariable('issues')
-        );
+        $issue = self::open($controller, ['tab' => 'calidad'])->getVariable('issues')[0];
+        $this->assertSame(['Sin licencia', true, 2], [$issue['label'], $issue['blocks'], $issue['count']]);
+        $this->assertSame(['missing' => ['licence'], 'status' => 'active'], $issue['filter']);
         $controller->plugins['params']->query = ['type' => 'completeness'];
         $this->assertStringContainsString('"impide publicar: Sin licencia",2', $controller->exportAction()->getContent());
     }
@@ -187,11 +278,8 @@ class StatsControllerTest extends TestCase
     {
         $this->proposed = [1, 2];
         $controller = $this->controller([[1, 2025], [2, 2026], [3, 2026]], 3);
-        $controller->plugins['params']->query = ['year' => '2026'];
-        $this->assertSame(
-            ['count' => 2, 'oldest' => null, 'undated' => 2],
-            $controller->indexAction()->getVariable('service')['waiting']
-        );
+        $view = self::open($controller, ['tab' => 'revision', 'year' => '2026']);
+        $this->assertSame([2, 2], [$view->getVariable('service')['waiting']['count'], $view->getVariable('waiting')]);
         $controller->plugins['params']->query = ['type' => 'service'];
         $this->assertStringContainsString('"en espera ahora",,2', $controller->exportAction()->getContent());
     }
@@ -199,10 +287,10 @@ class StatsControllerTest extends TestCase
     public function testReaWithoutLicenceHaveTheirOwnRow(): void
     {
         $this->licence = null;
-        $view = $this->controller([[1, 2026], [2, 2026]], 2)->indexAction();
+        $view = self::open($this->controller([[1, 2026], [2, 2026]], 2), ['tab' => 'calidad']);
         $this->assertSame(
-            [['label' => 'Sin licencia', 'count' => 2]],
-            $view->getVariable('statsData')['counts']['licencia']
+            [['label' => 'Sin licencia', 'count' => 2, 'filter' => ['missing' => ['licence'], 'status' => 'active']]],
+            $view->getVariable('counts')['licencia']
         );
         $this->assertSame(0, $view->getVariable('bases')['licencia']);
     }
@@ -210,29 +298,30 @@ class StatsControllerTest extends TestCase
     public function testATermThatCannotBeReadIsNotShownByItsNumber(): void
     {
         $this->termsFound = false;
-        $data = $this->controller()->indexAction()->getVariable('statsData');
-        $this->assertSame('Proyecto sin nombre', $data['counts']['proyecto'][0]['label']);
-        $this->assertSame('Temática sin nombre', $data['counts']['eje'][0]['label']);
-        $this->assertSame(['Materia sin nombre'], $data['cross']['materia/licencia']['rows']);
+        $controller = $this->controller();
+        $counts = self::open($controller, ['tab' => 'cobertura'])->getVariable('counts');
+        $this->assertSame('Proyecto sin nombre', $counts['proyecto'][0]['label']);
+        $this->assertSame('Temática sin nombre', $counts['eje'][0]['label']);
+        $cross = self::open($controller, ['tab' => 'explorar'])->getVariable('cross');
+        $this->assertSame(['Materia sin nombre'], $cross['rows']);
     }
 
     public function testYearFilterNarrowsEveryBlock(): void
     {
         $controller = $this->controller([[1, 2025], [2, 2026], [3, 2026]], 3);
-        $controller->plugins['params']->query = ['year' => '2026'];
-        $view = $controller->indexAction();
+        $view = self::open($controller, ['tab' => 'calidad', 'year' => '2026']);
         $this->assertSame(2026, $view->getVariable('year'));
         $this->assertSame(2, $view->getVariable('total'));
         $this->assertFalse($view->getVariable('truncated'));
-        $data = $view->getVariable('statsData');
-        $this->assertSame(2, $data['completeness']['total']);
-        $this->assertSame(2, $data['counts']['licencia'][0]['count']);
-        $this->assertSame(2, $data['stageCounts'][0]['total']);
+        $this->assertSame(2, $view->getVariable('completeness')['total']);
+        $this->assertSame(2, $view->getVariable('counts')['licencia'][0]['count']);
         // The choice list still offers every year.
         $this->assertSame(
             [['year' => 2026, 'count' => 2], ['year' => 2025, 'count' => 1]],
             $view->getVariable('years')
         );
+        $view = self::open($controller, ['tab' => 'cobertura', 'year' => '2026']);
+        $this->assertSame(2, $view->getVariable('stageCounts')[0]['total']);
 
         foreach (
             [['type' => 'completeness'], ['dimension' => 'licencia'], ['dimension' => 'etapa'],
@@ -243,6 +332,11 @@ class StatsControllerTest extends TestCase
             $response = $controller->exportAction();
             $this->assertStringContainsString('-2025.csv', $response->headers['Content-Disposition']);
             $this->assertStringNotContainsString(',2', $response->getContent(), json_encode($query));
+            // TASK-116: a file says when and on how many REA it was computed.
+            $this->assertMatchesRegularExpression(
+                '/Calculado el \d{4}-\d\d-\d\d con [01] de 1 recursos educativos/',
+                $response->getContent()
+            );
         }
     }
 
@@ -253,7 +347,7 @@ class StatsControllerTest extends TestCase
             'type=completeness' => 'estado,conteo',
             'dimension=etapa' => 'Etapa,Curso,conteo',
             'dimension=materia' => 'Etapa,Curso,Materia,conteo',
-            'type=coverage' => 'Etapa,Curso,Materia,conteo',
+            'type=coverage' => 'Etapa,Curso,Materia,públicos,"sin publicar"',
             'dimension=licencia' => 'Licencia,conteo',
             'dimension1=etapa&dimension2=licencia' => 'Curso,Licencia,conteo',
         ];
@@ -290,7 +384,7 @@ class StatsControllerTest extends TestCase
         ];
         $controller = $this->controller([[1, 2025]], 1);
         $controller->plugins['params']->query = ['year' => '2026'];
-        $service = $controller->indexAction()->getVariable('service');
+        $service = self::open($controller, ['tab' => 'revision', 'year' => '2026'])->getVariable('service');
         $this->assertSame(1, $service['decisions']['reject']);
         $this->assertSame(3, $service['days']['median']);
 
@@ -304,8 +398,7 @@ class StatsControllerTest extends TestCase
     public function testTheUsesAreShownAndExportedWhenTheyAreCounted(): void
     {
         $controller = $this->controller([[1, 2026], [2, 2026]], 2);
-        $this->assertNull($controller->indexAction()->getVariable('usage'));
-        $controller->plugins['params']->query = ['type' => 'usage'];
+                $controller->plugins['params']->query = ['type' => 'usage'];
         $this->assertSame(['error' => 'unknown_dimension'], $controller->exportAction()->getVariables());
 
         $this->usage = [
@@ -314,7 +407,8 @@ class StatsControllerTest extends TestCase
             999 => ['open' => 9, 'download' => 9],
         ];
         $controller = $this->controller([[1, 2026], [2, 2026]], 2);
-        $usage = $controller->indexAction()->getVariable('usage');
+        $usage = self::open($controller, ['tab' => 'uso'])->getVariable('usage');
+        $this->assertSame([2, 2], [$usage['opened'], $usage['public']]);
         $this->assertSame([7, 1, [2, 1]], [$usage['open'], $usage['download'], array_column($usage['rows'], 'id')]);
         $controller->plugins['params']->query = ['type' => 'usage'];
         $this->assertStringContainsString("id,recurso,aperturas,descargas\n2,", $controller->exportAction()->getContent());
@@ -327,53 +421,5 @@ class StatsControllerTest extends TestCase
         $this->assertStringNotContainsString('Course', $controller->exportAction()->getContent());
         $controller->plugins['params']->query = ['dimension' => 'materia', 'course' => 'x;1'];
         $this->assertStringContainsString('Course', $controller->exportAction()->getContent());
-    }
-
-    // --- TASK-047 revision (2026-10-11): each curator's layout of «Conteo por dimensión» ---
-
-    public function testThePageReceivesTheCuratorsLayoutAndAToken(): void
-    {
-        $controller = $this->controller();
-        $controller->plugins['userSettings']->values[StatsLayout::SETTING] = [
-            'order' => ['licencia'],
-            'collapsed' => ['etapa' => ['3']],
-        ];
-        $view = $controller->indexAction();
-
-        $layout = $view->getVariable('layout');
-        $this->assertSame('licencia', $layout['order'][0]);
-        $this->assertSame(['3'], $layout['collapsed']['etapa']);
-        $this->assertSame('valid', $view->getVariable('layoutCsrf'));
-        $this->assertSame('/admin/admin/oer-manager-stats/layout', $view->getVariable('layoutUrl'));
-    }
-
-    public function testSavingTheLayoutStoresOnlyTheSanitisedShape(): void
-    {
-        $controller = $this->controller();
-        $controller->plugins['params']->post = [
-            'csrf' => 'valid',
-            'layout' => json_encode(['order' => ['eje', 'nope'], 'collapsed' => ['materia' => ['2', 'x']]]),
-        ];
-        $result = $controller->layoutAction();
-
-        $this->assertTrue($result->getVariable('saved'));
-        $stored = $controller->plugins['userSettings']->values[StatsLayout::SETTING];
-        $this->assertSame('eje', $stored['order'][0]);
-        $this->assertCount(6, $stored['order']);
-        $this->assertSame(['2'], $stored['collapsed']['materia']);
-        $this->assertSame($stored, $result->getVariable('layout'));
-    }
-
-    public function testSavingNeedsAPostAndAValidToken(): void
-    {
-        $controller = $this->controller();
-        $controller->plugins['params']->post = ['csrf' => 'bad', 'layout' => '{}'];
-        $this->assertSame('csrf', $controller->layoutAction()->getVariable('error'));
-        $this->assertSame(403, $controller->getResponse()->getStatusCode());
-
-        $controller->plugins['request']->post = false;
-        $this->assertSame('method', $controller->layoutAction()->getVariable('error'));
-        $this->assertSame(405, $controller->getResponse()->getStatusCode());
-        $this->assertSame([], $controller->plugins['userSettings']->values);
     }
 }

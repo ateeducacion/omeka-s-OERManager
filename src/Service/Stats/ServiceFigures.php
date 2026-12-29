@@ -17,6 +17,9 @@ final class ServiceFigures
 {
     private const DECISIONS = [WorkflowEvent::PUBLISH, WorkflowEvent::REJECT, WorkflowEvent::DISCARD];
 
+    /** First day of each group of waits: up to 6 days, 7 to 13, 14 to 27, 28 or more. */
+    public const BANDS = [0, 7, 14, 28];
+
     /** Reasons listed one by one; the rest are added up. */
     private const TOP_REASONS = 10;
 
@@ -30,7 +33,7 @@ final class ServiceFigures
      *        oldest first within each REA
      * @param list<?int> $waiting days each current proposal has waited, null when its date is unknown
      * @return array{
-     *     waiting: array{count:int, oldest:?int, undated:int},
+     *     waiting: array{count:int, oldest:?int, undated:int, bands:list<int>},
      *     decisions: array{publish:int, reject:int, discard:int, total:int},
      *     days: array{median:?int, p90:?int, measured:int},
      *     firstTime: array{published:int, straight:int},
@@ -77,6 +80,7 @@ final class ServiceFigures
                 'count' => count($waiting),
                 'oldest' => [] === $dated ? null : max($dated),
                 'undated' => count($waiting) - count($dated),
+                'bands' => self::bands($dated),
             ],
             'decisions' => $counts + ['total' => array_sum($counts)],
             'days' => [
@@ -114,6 +118,19 @@ final class ServiceFigures
             $rows[] = [$label, '' === $row['reason'] ? 'otros o sin motivo' : $row['reason'], $row['count']];
         }
         return $rows;
+    }
+
+    /**
+     * @param int[] $days
+     * @return list<int> how many proposals in each group of BANDS
+     */
+    private static function bands(array $days): array
+    {
+        $bands = array_fill(0, count(self::BANDS), 0);
+        foreach ($days as $wait) {
+            $bands[count(array_filter(self::BANDS, static fn (int $from): bool => $wait >= $from)) - 1]++;
+        }
+        return $bands;
     }
 
     private static function days(\DateTimeImmutable $from, \DateTimeImmutable $to): int

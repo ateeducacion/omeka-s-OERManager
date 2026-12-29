@@ -37,9 +37,22 @@ final class IssueBreakdown
         'dead_link' => 'Enlace a un recurso que ya no existe', // @translate
     ];
 
+    /** The list of the master view with those same REA (TASK-116); a reason that is not here has no such list. */
+    private const FILTERS = [
+        'missing_alignment|lrmi:educationalLevel' => ['missing' => ['course']],
+        'missing_alignment|schema:about' => ['missing' => ['subject']],
+        'missing_alignment|lrmi:teaches' => ['missing' => ['knowledge']],
+        'missing_alignment|lrmi:assesses' => ['missing' => ['criteria']],
+        'missing_required|lrmi:learningResourceType' => ['missing' => ['resource_type']],
+        'missing_required|dcterms:title' => ['missing' => ['title']],
+        'missing_required|dcterms:description' => ['missing' => ['description']],
+        'missing_license|dcterms:license' => ['missing' => ['licence']],
+        'published_out_of_flow|curation:status' => ['status' => 'out_of_flow'],
+    ];
+
     /**
      * @param iterable<list<array{severity:string, code:string, field:string, message:string}>> $issuesByRea
-     * @return list<array{label:string, blocks:bool, count:int}>
+     * @return list<array{key:string, label:string, blocks:bool, filter:?array<string,mixed>, count:int}>
      */
     public function build(iterable $issuesByRea): array
     {
@@ -52,9 +65,12 @@ final class IssueBreakdown
                     continue;
                 }
                 $seen[$label] = true;
+                $key = $issue['code'] . '|' . $issue['field'];
                 $rows[$label] ??= [
+                    'key' => $key,
                     'label' => $label,
                     'blocks' => IntegrityPolicy::blocksPublish($issue['code']),
+                    'filter' => self::FILTERS[$key] ?? null,
                     'count' => 0,
                 ];
                 $rows[$label]['count']++;

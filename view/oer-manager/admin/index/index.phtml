@@ -58,6 +58,7 @@ $this->headScript()->appendFile($this->assetUrl('js/main.js', 'OERManager'), 'mo
             'discarded' => $translate('Descartado'),
             'published' => $translate('Publicado'),
             'out_of_flow' => $translate('Público sin publicar'),
+            'active' => $translate('Todos menos los descartados'),
         ];
         $currentStatus = (string) ($query['status'] ?? (empty($query['proposed']) ? '' : 'proposed'));
         ?>

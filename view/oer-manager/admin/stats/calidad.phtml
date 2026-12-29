@@ -1,0 +1,33 @@
+<?php
+/**
+ * Which records to complete.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var array{ok:int, total:int} $completeness
+ * @var list<array{label:string, blocks:bool, count:int, filter:?array}> $issues IssueBreakdown::build()
+ * @var array{licencia:list<array>} $counts
+ * @var callable $listUrl
+ */
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$bars = fn (array $rows, ?int $of = null): string => $this->partial(
+    'oer-manager/admin/stats/bars',
+    ['rows' => $rows, 'listUrl' => $listUrl, 'of' => $of]
+);
+?>
+<section class="oer-stats-section">
+    <h2><?php echo $e($t('¿Qué fichas hay que completar?')); ?></h2>
+    <p><?php echo $e(sprintf($t('Recursos educativos sin ningún aviso: %d de %d.'), $completeness['ok'], $completeness['total'])); ?></p>
+    <?php foreach ([1 => $t('Impide publicar'), 0 => $t('Conviene completar')] as $blocks => $caption): ?>
+        <?php $rows = array_values(array_filter($issues, static fn (array $row): bool => (bool) $blocks === $row['blocks'])); ?>
+        <?php if ($rows): ?>
+    <h3><?php echo $e($caption); ?></h3>
+            <?php echo $bars($rows, $completeness['total']); ?>
+        <?php endif; ?>
+    <?php endforeach; ?>
+</section>
+<section class="oer-stats-section">
+    <h2><?php echo $e($t('Licencias')); ?></h2>
+    <?php echo $bars($counts['licencia']); ?>
+</section>
