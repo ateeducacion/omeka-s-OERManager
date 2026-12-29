@@ -58,7 +58,7 @@ final class ReaAclTest extends TestCase
                 // TASK-077: curators gain «Mis propuestas».
                 'my-proposals', 'my-proposals-row', 'publication-record',
             ],
-            StatsController::class => ['index', 'export', 'layout'],
+            StatsController::class => ['index', 'export'],
             GovernanceBatchController::class => ['form', 'preview', 'apply', 'status', 'cancel', 'recent', 'undo'],
             AiBatchController::class => ['form', 'preview', 'launch', 'status', 'cancel'],
             ReaWizardController::class => ['index', 'upload', 'duplicates', 'save'],

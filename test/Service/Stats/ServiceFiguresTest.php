@@ -21,9 +21,23 @@ final class ServiceFiguresTest extends TestCase
     }
 
     /** @return array<string,mixed> */
-    private static function figures(array $events, ?int $year = null): array
+    private static function figures(array $events, ?int $year = null, array $waiting = []): array
     {
-        return (new ServiceFigures())->build($events, $year, new \DateTimeImmutable('2026-12-26'));
+        return (new ServiceFigures())->build($events, $year, $waiting);
+    }
+
+    /** TASK-115: the same proposals as the menu, also those older than the events, and those without a date. */
+    public function testWhatWaitsComesFromTheProposalsAndNotFromTheEvents(): void
+    {
+        $events = [3 => [self::event('2026-12-16', 'propose')]];
+        $figures = self::figures($events, null, [7, null, 28, 2]);
+        $this->assertSame(['count' => 4, 'oldest' => 28, 'undated' => 1, 'bands' => [1, 1, 0, 1]], $figures['waiting']);
+        $this->assertSame(['count' => 1, 'oldest' => null, 'undated' => 1, 'bands' => [0, 0, 0, 0]], self::figures([], null, [null])['waiting']);
+
+        $rows = (new ServiceFigures())->toRows($figures);
+        $this->assertSame(['en espera ahora', '', 4], $rows[0]);
+        $this->assertSame(['en espera sin fecha conocida', '', 1], $rows[1]);
+        $this->assertSame(['días de la espera más larga', '', 28], $rows[2]);
     }
 
     public function testWaitsDecisionsAndFirstTime(): void
@@ -36,7 +50,6 @@ final class ServiceFiguresTest extends TestCase
             4 => [self::event('2026-12-20', 'propose'), self::event('2026-12-21', 'withdraw')],
         ]);
 
-        $this->assertSame(['count' => 1, 'oldest' => 10], $figures['waiting']);
         $this->assertSame(['publish' => 2, 'reject' => 1, 'discard' => 0, 'total' => 3], $figures['decisions']);
         $this->assertSame(['median' => 2, 'p90' => 4, 'measured' => 3], $figures['days']);
         $this->assertSame(['published' => 2, 'straight' => 1], $figures['firstTime']);
@@ -78,9 +91,9 @@ final class ServiceFiguresTest extends TestCase
     public function testWithoutEventsThereAreNoFigures(): void
     {
         $figures = self::figures([]);
-        $this->assertSame(['count' => 0, 'oldest' => null], $figures['waiting']);
+        $this->assertSame(['count' => 0, 'oldest' => null, 'undated' => 0, 'bands' => [0, 0, 0, 0]], $figures['waiting']);
         $this->assertNull($figures['days']['median']);
-        $this->assertCount(9, (new ServiceFigures())->toRows($figures));
+        $this->assertCount(10, (new ServiceFigures())->toRows($figures));
     }
 
     public function testTheRowsOfTheCsvNameTheReason(): void
@@ -89,8 +102,8 @@ final class ServiceFiguresTest extends TestCase
             [self::event('2026-01-01', 'reject', 'Licencia')],
             [self::event('2026-01-01', 'discard')],
         ]));
-        $this->assertSame(['motivo de rechazo', 'Licencia', 1], $rows[9]);
-        $this->assertSame(['motivo de descarte', 'otros o sin motivo', 1], $rows[10]);
+        $this->assertSame(['motivo de rechazo', 'Licencia', 1], $rows[10]);
+        $this->assertSame(['motivo de descarte', 'otros o sin motivo', 1], $rows[11]);
     }
 
     public function testTheReaderGroupsByReaAndSkipsWhatItCannotRead(): void

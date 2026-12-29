@@ -54,7 +54,8 @@ final class CurriculumMapTest extends TestCase
         $this->assertSame('1º ESO', $map->label(30));
         $this->assertSame('ESO', $map->label(3));
         $this->assertSame('Educación física', $map->label(300));
-        $this->assertSame('777', $map->label(777));
+        // TASK-115: never the internal number.
+        $this->assertSame('Sin nombre', $map->label(777));
     }
 
     public function testSameNamedSubjectsAreQualifiedWithTheirCourse(): void

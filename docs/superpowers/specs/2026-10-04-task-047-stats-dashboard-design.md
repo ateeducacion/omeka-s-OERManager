@@ -261,3 +261,14 @@ opcache, database on the same machine. The time is `StatsReport`, without the pa
 - **Remedy if that is slow, or as the catalogue nears 10 000 REA:** load the values and the media of each page
   of 500 with one query each in `CatalogSnapshot::walk()`. That would save about 6 000 of the 6 870 queries.
   A cache comes after that, not before.
+
+## Addendum 2026-12-29 (TASK-115)
+
+The logarithmic scale of D4 is replaced by fixed ranges: 1, 2–4, 5–9, 10 or more, in four levels. With few REA
+per cell the maximum was 3 and a single REA was already painted in a strong colour.
+
+## Addendum 2026-12-29 (TASK-116)
+
+The order of D1 (map first, one long page) and the movable cards of the 2026-10-11 revision are replaced, by decision of
+the owner, by tabs with their own address that open on a summary. The map shows one stage and counts public REA; what
+is not public is apart. The page is drawn on the server and no longer sends every cross to the browser (D12).

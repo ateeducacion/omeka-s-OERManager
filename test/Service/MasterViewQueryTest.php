@@ -245,4 +245,34 @@ final class MasterViewQueryTest extends TestCase
         );
         $this->assertSame(['missing' => ['licence']], MasterViewQuery::normalizeQuery(['missing' => 'licence']));
     }
+
+    /** TASK-116: the figures of the statistics open the list with these filters. */
+    public function testTheListCanBeOpenedFromTheStatistics(): void
+    {
+        $query = new MasterViewQuery($this->apiResolvingClass());
+        $rows = $query->buildSearchParams([
+            'status' => 'active',
+            'missing' => ['course', 'subject', 'knowledge', 'criteria'],
+        ])['property'];
+        $this->assertContains(['property' => 'curation:status', 'type' => 'neq', 'text' => 'Descartado'], $rows);
+        foreach (['lrmi:educationalLevel', 'schema:about', 'lrmi:teaches', 'lrmi:assesses'] as $term) {
+            $this->assertContains(['property' => $term, 'type' => 'nex'], $rows);
+        }
+    }
+
+    /** A filter that the form does not offer is lost in silence when the form is sent (TASK-096). */
+    public function testEveryFilterIsOfferedAndNamed(): void
+    {
+        $search = file_get_contents(__DIR__ . '/../../view/oer-manager/admin/index/search.phtml');
+        $bar = file_get_contents(__DIR__ . '/../../view/oer-manager/admin/index/index.phtml');
+        foreach (array_keys(MasterViewQuery::MISSING_FILTERS) as $key) {
+            $this->assertStringContainsString("'$key' => \$translate(", $search);
+            $this->assertArrayHasKey($key, \OERManager\Module::MISSING_FILTER_LABELS);
+        }
+        foreach (array_keys(MasterViewQuery::STATUS_FILTERS) as $key) {
+            $this->assertStringContainsString("'$key' => \$translate(", $search);
+            $this->assertStringContainsString("'$key' => \$translate(", $bar);
+            $this->assertArrayHasKey($key, \OERManager\Module::FILTER_VALUE_LABELS['status']);
+        }
+    }
 }

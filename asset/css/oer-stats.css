@@ -1,5 +1,5 @@
 /* asset/css/oer-stats.css — reusa los tokens de :root definidos en oer-master-view.css.
- * TASK-047: HTML (not SVG) for every chart so text keeps its size; nothing
+ * TASK-047, TASK-116: HTML (not SVG) for every chart so text keeps its size; nothing
  * below 12px; colour only on the heat scale, which always prints its number. */
 
 .oer-stats {
@@ -12,7 +12,6 @@
 
 .oer-stats-heading,
 .oer-stats-toolbar,
-.oer-stats-card-head,
 .oer-stats-filters {
     display: flex;
     flex-wrap: wrap;
@@ -30,6 +29,11 @@
     background: var(--oer-surface);
     border: 1px solid var(--oer-rule);
     border-radius: 4px;
+}
+
+.oer-stats .oer-stats-toolbar button,
+.oer-stats .oer-stats-filters button {
+    margin: 0;
 }
 
 .oer-stats-scope {
@@ -61,8 +65,7 @@
     border: 1px solid var(--oer-rule);
 }
 
-.oer-heatmap,
-.oer-stats-cross {
+.oer-heatmap {
     /* The core's fixed layout ignores min-width and cut the subjects to four letters. */
     table-layout: auto;
     border-collapse: separate;
@@ -72,9 +75,7 @@
 }
 
 .oer-heatmap th,
-.oer-heatmap td,
-.oer-stats-cross th,
-.oer-stats-cross td {
+.oer-heatmap td {
     border-right: 1px solid var(--oer-rule);
     border-bottom: 1px solid var(--oer-rule);
     padding: 0.2rem 0.4rem;
@@ -82,26 +83,19 @@
     font-variant-numeric: tabular-nums;
 }
 
-.oer-heatmap td,
-.oer-stats-cross td {
+.oer-heatmap td {
     min-width: 2.25rem;
 }
 
-/* Sticky subject column and two header rows, so the labels stay in view while scrolling. */
-.oer-heatmap thead th,
-.oer-stats-cross tr:first-child th {
+/* Sticky subject column and header row, so the labels stay in view while scrolling. */
+.oer-heatmap thead th {
     position: sticky;
     top: 0;
     z-index: 2;
     background: #ffffff;
 }
 
-.oer-heatmap thead tr:nth-child(2) th {
-    top: 1.75rem;
-}
-
-.oer-heatmap tbody th,
-.oer-stats-cross th[scope="row"] {
+.oer-heatmap tbody th {
     position: sticky;
     left: 0;
     z-index: 1;
@@ -112,37 +106,6 @@
     max-width: 18rem;
     line-height: 1.3;
     overflow-wrap: break-word;
-}
-
-.oer-heatmap .oer-heat-corner {
-    min-width: 12rem;
-    left: 0;
-    z-index: 3;
-    text-align: left;
-    vertical-align: bottom;
-}
-
-.oer-heatmap .oer-heat-stage {
-    height: 1.75rem;
-    box-sizing: border-box;
-    font-weight: bold;
-    border-bottom: 2px solid var(--oer-ink);
-}
-
-/* Vertical course titles: 18 columns fit without abbreviating any title. */
-.oer-heatmap .oer-heat-course {
-    vertical-align: bottom;
-    font-weight: normal;
-    padding: 0.4rem 0.2rem;
-}
-
-.oer-heatmap .oer-heat-course span {
-    writing-mode: vertical-rl;
-    transform: rotate(180deg);
-    white-space: nowrap;
-    max-height: 9rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .oer-heat-na {
@@ -167,7 +130,6 @@
 .oer-heat-2 { background: var(--oer-heat-2); color: var(--oer-ink); }
 .oer-heat-3 { background: var(--oer-heat-3); color: var(--oer-ink); }
 .oer-heat-4 { background: var(--oer-heat-4); color: #ffffff; }
-.oer-heat-5 { background: var(--oer-heat-5); color: #ffffff; }
 
 .oer-heat-legend {
     display: inline-block;
@@ -177,102 +139,270 @@
     border: 1px solid var(--oer-rule);
 }
 
-/* Count grid ------------------------------------------------------------- */
+/* Tabs: links, one address each -------------------------------------------- */
 
-.oer-stats-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-    gap: 1rem;
-    align-items: start;
+.oer-stats-tabs {
+    display: flex;
+    gap: 0.25rem;
+    overflow-x: auto;
+    margin: 0 0 1rem;
+    border-bottom: 2px solid var(--oer-ink);
 }
 
-.oer-stats-card {
-    border: 1px solid var(--oer-rule);
-    border-radius: 4px;
-    padding: 0.75rem;
-    font-size: var(--oer-stats-text);
+.oer-stats-tabs a {
+    flex: none;
+    padding: 0.65rem 1rem;
+    border-radius: 4px 4px 0 0;
+    font-weight: bold;
     color: var(--oer-ink);
-    min-width: 0;
+    text-decoration: none;
 }
 
-.oer-stats-card-tall {
-    grid-row: span 2;
+.oer-stats-tabs a:last-child {
+    margin-left: auto;
+    font-weight: normal;
 }
 
-.oer-stats-card-head {
-    justify-content: space-between;
-    margin-bottom: 0.5rem;
+.oer-stats-tabs a:hover {
+    background: var(--oer-surface);
 }
 
-.oer-stats-card h3 {
-    margin: 0;
+.oer-stats-tabs a[aria-current] {
+    background: var(--oer-ink);
+    color: #ffffff;
+}
+
+.oer-stats-badge {
+    display: inline-block;
+    margin-left: 0.25rem;
+    padding: 0 0.45rem;
+    border-radius: 1rem;
+    font-size: var(--oer-stats-text);
+    background: var(--oer-surface);
+    color: var(--oer-ink);
+    border: 1px solid var(--oer-ink);
+}
+
+.oer-stats a:focus-visible,
+.oer-stats summary:focus-visible,
+.oer-heatmap-scroll:focus-visible {
+    outline: 2px solid var(--oer-ink);
+    outline-offset: 2px;
+}
+
+/* The tabs scroll sideways and would cut an outer outline. */
+.oer-stats .oer-stats-tabs a:focus-visible {
+    outline-offset: -4px;
+}
+
+.oer-stats .oer-stats-tabs a[aria-current]:focus-visible {
+    outline-color: #ffffff;
+}
+
+.oer-stats-section h2 {
+    margin: 0 0 0.5rem;
+}
+
+.oer-stats-section h3 {
+    margin: 1.25rem 0 0.5rem;
     font-size: 1rem;
 }
 
-.oer-stats-card-body {
-    max-height: 26rem;
-    overflow-y: auto;
+.oer-stats-two {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+    gap: 0 2.5rem;
+    align-items: start;
 }
 
-.oer-stats-card-tall .oer-stats-card-body {
-    max-height: 56rem;
+.oer-stats-two > * {
+    min-width: 0;
 }
 
-.oer-stats-filters {
-    margin-bottom: 0.5rem;
+/* Summary ---------------------------------------------------------------- */
+
+.oer-stats-kpis {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 0.75rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
 }
 
-.oer-stats-filters select {
-    max-width: 10rem;
+.oer-stats-kpis li > * {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--oer-rule);
+    border-radius: 4px;
+    color: var(--oer-ink);
+    text-decoration: none;
 }
 
-.oer-stats-group + .oer-stats-group {
+.oer-stats-kpis a:hover {
+    background: var(--oer-surface);
+}
+
+.oer-stats-kpis strong {
+    font-size: 2rem;
+    line-height: 1.15;
+}
+
+.oer-stats-tasks,
+.oer-stats-downloads {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.oer-stats-tasks li {
+    display: grid;
+    grid-template-columns: 3rem minmax(0, 1fr) auto;
+    gap: 0.75rem;
+    align-items: center;
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--oer-rule);
+}
+
+.oer-stats-tasks strong {
+    font-size: 1.35rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.oer-stats-downloads li {
+    padding: 0.35rem 0;
+}
+
+.oer-stats-months {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--oer-stats-text);
+}
+
+.oer-stats-months li {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    text-align: center;
+}
+
+.oer-stats-month-bar {
+    background: var(--oer-heat-4);
+    border-radius: 4px 4px 0 0;
+}
+
+.oer-stats-month-year {
+    color: var(--oer-muted);
+}
+
+/* Coverage --------------------------------------------------------------- */
+
+.oer-stats-callout {
+    margin: 0 0 1rem;
+    padding: 0.6rem 0.9rem;
+    border: 1px solid var(--oer-rule);
+    border-left: 4px solid var(--oer-warn);
+}
+
+.oer-stats-callout p {
+    margin: 0;
+}
+
+.oer-stats-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 0 0 1rem;
+}
+
+.oer-stats-chips a {
+    padding: 0.45rem 0.8rem;
+    border: 1px solid var(--oer-ink);
+    border-radius: 4px;
+    color: var(--oer-ink);
+    text-decoration: none;
+}
+
+.oer-stats-chips a[aria-current] {
+    background: var(--oer-ink);
+    color: #ffffff;
+}
+
+.oer-heatmap td a {
+    display: inline-block;
+    min-width: 1.5rem;
+    min-height: 1.5rem;
+    line-height: 1.5rem;
+    color: inherit;
+    text-decoration: underline;
+}
+
+.oer-heat-pending {
+    font-weight: normal;
+    white-space: nowrap;
+}
+
+.oer-stats-group {
     margin-top: 0.75rem;
 }
 
-.oer-stats-group h4 {
-    margin: 0 0 0.25rem;
-    font-size: var(--oer-stats-text);
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+.oer-stats-group summary {
+    margin-bottom: 0.25rem;
+    padding: 0.2rem 0;
+    font-weight: bold;
     border-bottom: 1px solid var(--oer-rule);
+    cursor: pointer;
 }
 
-.oer-stats-group h5 {
-    margin: 0.4rem 0 0.15rem;
-    font-size: var(--oer-stats-text);
-    font-weight: bold;
+/* The admin styles hide the marker of the browser. */
+.oer-stats-group summary::before {
+    content: "▸ ";
+}
+
+.oer-stats-group[open] summary::before {
+    content: "▾ ";
 }
 
 .oer-stats-total {
     float: right;
-    text-transform: none;
-    letter-spacing: 0;
     font-weight: normal;
     color: var(--oer-muted);
 }
 
+/* Amounts with their bars ------------------------------------------------ */
+
 .oer-stats-bars {
-    list-style: none;
     margin: 0;
     padding: 0;
+    list-style: none;
+    font-size: var(--oer-stats-text);
 }
 
 .oer-stats-bars li {
     display: grid;
-    grid-template-columns: minmax(0, 1.6fr) minmax(2.5rem, 1fr) 2.5rem;
+    grid-template-columns: minmax(0, 14rem) minmax(2.5rem, 1fr) minmax(2.5rem, auto);
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
+    padding: 0.2rem 0;
     line-height: 1.5;
 }
 
 .oer-stats-bar-label {
     line-height: 1.3;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
 }
 
 .oer-stats-bar-track {
-    height: 0.5rem;
+    height: 0.75rem;
     background: var(--oer-surface);
 }
 
@@ -283,92 +413,9 @@
 }
 
 .oer-stats-bar-count {
+    min-width: 4rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
-}
-
-/* Movable cards and collapsible stages (TASK-047 revision, 2026-10-11). No colour:
- * shape and position only (ADR-0014 rule 2). */
-.oer-stats-counts .oer-stats-heading {
-    margin-bottom: 0.75rem;
-}
-
-.oer-stats-card-head h3 {
-    margin-right: auto;
-}
-
-.oer-stats-card-tools {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-}
-
-.oer-stats-card-tools button {
-    min-width: 24px;
-    min-height: 24px;
-    padding: 0 0.35rem;
-    font-size: var(--oer-stats-text);
-    line-height: 1.4;
-    background: transparent;
-    border: 1px solid var(--oer-rule);
-    border-radius: 3px;
-    color: var(--oer-ink);
-    cursor: pointer;
-}
-
-.oer-stats-card-tools button:focus-visible,
-.oer-stats-group summary:focus-visible {
-    outline: 2px solid var(--oer-ink);
-    outline-offset: 1px;
-}
-
-.oer-stats-handle {
-    padding: 0 0.25rem;
-    font-size: 1.1rem;
-    line-height: 1;
-    color: var(--oer-muted);
-    cursor: grab;
-    user-select: none;
-}
-
-.oer-stats-dragging {
-    opacity: 0.5;
-    outline: 2px dashed var(--oer-rule);
-}
-
-.oer-stats-group summary {
-    cursor: pointer;
-    list-style: none;
-}
-
-.oer-stats-group summary::-webkit-details-marker {
-    display: none;
-}
-
-.oer-stats-group summary h4::before {
-    content: "▸ ";
-}
-
-.oer-stats-group[open] summary h4::before {
-    content: "▾ ";
-}
-
-/* flow-root: the total is a float and fell on the first row under a long stage name. */
-.oer-stats-group summary h4 {
-    display: flow-root;
-}
-
-/* Completeness keeps the status triad (ADR-0014). */
-.oer-stats-ok {
-    fill: var(--oer-ok);
-}
-
-.oer-stats-warning {
-    fill: var(--oer-warn);
-}
-
-.oer-stats-error {
-    fill: var(--oer-bad);
 }
 
 /* Review service (TASK-111) ---------------------------------------------- */

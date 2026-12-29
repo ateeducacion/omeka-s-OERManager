@@ -510,7 +510,7 @@ class Module extends AbstractModule implements InitProviderInterface
     private const RESOURCE_FILTERS = ['stage', 'subject', 'project', 'axis'];
 
     /** Valores codificados que no se pueden enseñar en crudo. */
-    private const FILTER_VALUE_LABELS = [
+    public const FILTER_VALUE_LABELS = [
         'visibility' => ['public' => 'Público', 'private' => 'Privado'], // @translate
         'alignment' => [
             'complete' => 'Completo', // @translate
@@ -529,6 +529,7 @@ class Module extends AbstractModule implements InitProviderInterface
             'discarded' => 'Descartado', // @translate
             'published' => 'Publicado', // @translate
             'out_of_flow' => 'Público sin publicar', // @translate
+            'active' => 'Todos menos los descartados', // @translate
         ],
     ];
 
@@ -545,6 +546,10 @@ class Module extends AbstractModule implements InitProviderInterface
         'description' => 'Sin descripción', // @translate
         'title' => 'Sin título', // @translate
         'resource_type' => 'Sin tipo de recurso', // @translate
+        'course' => 'Sin curso', // @translate
+        'subject' => 'Sin materia', // @translate
+        'knowledge' => 'Sin saberes', // @translate
+        'criteria' => 'Sin criterios de evaluación', // @translate
         'required' => 'Sin campo obligatorio', // @translate
     ];
 

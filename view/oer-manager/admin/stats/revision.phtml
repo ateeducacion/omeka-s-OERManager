@@ -5,7 +5,8 @@
  * @var \Laminas\View\Renderer\PhpRenderer $this
  * @var array $service ServiceFigures::build()
  * @var ?int $year
- * @var string $exportUrl
+ * @var callable $exportUrl
+ * @var callable $listUrl
  */
 
 $t = $this->plugin('translate');
@@ -17,11 +18,18 @@ $days = static fn (?int $n): string => match ($n) {
     1 => $t('1 día'),
     default => sprintf($t('%d días'), $n),
 };
+$waiting = $service['waiting'];
+$bands = array_map(
+    static fn (string $label, int $count): array => ['label' => $label, 'count' => $count],
+    [$t('Hasta 6 días'), $t('De 7 a 13 días'), $t('De 14 a 27 días'), $t('28 días o más')],
+    $waiting['bands']
+);
+if ($waiting['undated'] > 0) {
+    $bands[] = ['label' => $t('Sin fecha conocida'), 'count' => $waiting['undated']];
+}
 $decisions = $service['decisions'];
 $first = $service['firstTime'];
 $figures = [
-    [$service['waiting']['count'], $t('en espera ahora'), null === $service['waiting']['oldest'] ? ''
-        : sprintf($t('la más antigua, desde hace %s'), $days($service['waiting']['oldest']))],
     [$decisions['total'], $t('decisiones'), sprintf(
         $t('publicados: %d; rechazados: %d; descartados: %d'),
         $decisions['publish'],
@@ -34,14 +42,22 @@ $figures = [
         $t('publicados sin ningún rechazo previo'), sprintf($t('%d de %d'), $first['straight'], $first['published'])],
 ];
 ?>
+<section class="oer-stats-section">
+    <h2><?php echo $e($t('¿Cuánto esperan las propuestas?')); ?></h2>
+    <p><strong><?php echo (int) $waiting['count']; ?></strong> <?php echo $e($t('en espera ahora')); ?><?php
+        echo null === $waiting['oldest'] ? '' : $e(sprintf($t('; la más antigua, desde hace %s'), $days($waiting['oldest'])));
+    ?>.
+    <?php if ($waiting['count'] > 0): ?>
+        <a href="<?php echo $this->escapeHtmlAttr($listUrl(['status' => 'proposed', 'sort_by' => 'created', 'sort_order' => 'asc'])); ?>"><?php echo $e($t('Abrir la cola')); ?></a></p>
+        <?php echo $this->partial('oer-manager/admin/stats/bars', ['rows' => $bands, 'listUrl' => $listUrl]); ?>
+    <?php else: ?></p><?php endif; ?>
+</section>
 <section class="oer-stats-section oer-stats-service">
     <div class="oer-stats-heading">
-        <h2><?php echo $e($t('Revisión de propuestas')); ?></h2>
-        <a href="<?php echo $this->escapeHtmlAttr($exportUrl); ?>"><?php echo $e($t('Exportar CSV')); ?></a>
+        <h2><?php echo $e(null === $year ? $t('Decisiones') : sprintf($t('Decisiones de %d'), $year)); ?></h2>
+        <a href="<?php echo $this->escapeHtmlAttr($exportUrl(['type' => 'service'] + (null === $year ? [] : ['year' => $year]))); ?>"><?php echo $e($t('Descargar CSV')); ?></a>
     </div>
-    <p class="oer-stats-hint"><?php echo $e(null === $year
-        ? $t('Cuenta lo registrado en el historial de cada recurso educativo.')
-        : sprintf($t('Decisiones tomadas en %d, según el historial de cada recurso educativo. Lo que está en espera es siempre lo de ahora.'), $year)); ?></p>
+    <p class="oer-stats-hint"><?php echo $e($t('Salen del historial de cada recurso educativo.')); ?></p>
     <dl class="oer-stats-figures">
         <?php foreach ($figures as [$value, $label, $detail]): ?>
         <div>

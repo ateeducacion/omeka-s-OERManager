@@ -59,8 +59,8 @@ $expectedIndex = [
     'author' => $none,
 ];
 
-$stats = ['index' => true, 'export' => true, 'layout' => true];
-$noStats = ['index' => false, 'export' => false, 'layout' => false];
+$stats = ['index' => true, 'export' => true];
+$noStats = ['index' => false, 'export' => false];
 $expectedStats = [
     'global_admin' => $stats,
     'rea_curador' => $stats,

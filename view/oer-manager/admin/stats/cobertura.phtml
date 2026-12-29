@@ -1,0 +1,140 @@
+<?php
+/**
+ * Where REA are missing: the map of one stage, and the counts by course, theme and project.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var int $total
+ * @var array<string,int> $bases
+ * @var bool $hasUniverse
+ * @var array $coverage CoverageMatrix::build(), every stage
+ * @var list<array{id:int, label:string}> $stages
+ * @var ?int $stage 0 for the courses without a stage
+ * @var array $stageMap the matrix of that stage
+ * @var array{rows:list<array>, empty:list<string>, covered:int, existing:int} $stageSummary
+ * @var list<array> $stageCounts
+ * @var array{eje:list<array>, proyecto:list<array>} $counts
+ * @var bool $linked can a figure open its list
+ * @var callable $tabUrl
+ * @var callable $listUrl
+ */
+
+use OERManager\Service\Stats\CoverageMatrix;
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$a = $this->plugin('escapeHtmlAttr');
+$base = fn (int $count): string => '<p class="oer-stats-note">' . $e(sprintf(
+    $t('Calculado con %1$d de %2$d recursos educativos: el resto no tiene este dato enlazado.'),
+    $count,
+    $total
+)) . '</p>';
+$bars = fn (array $rows, ?int $max = null): string => $this->partial(
+    'oer-manager/admin/stats/bars',
+    ['rows' => $rows, 'listUrl' => $listUrl, 'max' => $max]
+);
+$courseMax = max([0, ...array_column(array_merge(...array_column($stageCounts, 'courses')), 'count')]);
+$cellLink = fn (string $html, array $cell, string $visibility): string => !$linked || null === $cell['subject'] ? $html
+    : '<a href="' . $a($listUrl(['subject' => $cell['subject'], 'visibility' => $visibility, 'status' => 'active'])) . '">' . $html . '</a>';
+?>
+<section class="oer-stats-section">
+    <h2><?php echo $e($t('¿Dónde faltan recursos?')); ?></h2>
+    <div class="oer-stats-callout">
+        <p><strong><?php echo $e(sprintf($t('Calculado con %d de %d recursos educativos.'), $coverage['resources'], $total)); ?></strong>
+        <?php if ($coverage['resources'] < $total): ?>
+            <?php echo $e($t('El resto no está enlazado a la materia de un curso, así que un 0 puede ser un hueco o una ficha incompleta.')); ?>
+            <a href="<?php echo $a($tabUrl('calidad')); ?>"><?php echo $e($t('Ver qué fichas completar')); ?></a>
+        <?php endif; ?></p>
+    </div>
+    <?php if (!$hasUniverse): ?>
+    <p class="oer-stats-note"><?php echo $e($t('No se distinguen los huecos: no se encuentra el conjunto de ítems del currículo (configuración del módulo), así que solo se muestran las materias que usa algún recurso educativo.')); ?></p>
+    <?php endif; ?>
+    <?php if ($coverage['unplaced'] > 0): ?>
+    <p class="oer-stats-note"><?php echo $e(sprintf($t('Enlaces a materias sin curso conocido, que no aparecen en el mapa: %d.'), $coverage['unplaced'])); ?></p>
+    <?php endif; ?>
+
+    <?php if ($stages): ?>
+    <nav class="oer-stats-chips" aria-label="<?php echo $a($t('Etapa del mapa')); ?>">
+        <?php foreach ($stages as $option): ?>
+        <a href="<?php echo $a($tabUrl('cobertura', ['stage' => $option['id']])); ?>"<?php echo $option['id'] === $stage ? ' aria-current="true"' : ''; ?>><?php echo $e($option['label']); ?></a>
+        <?php endforeach; ?>
+    </nav>
+    <p><?php echo $e(sprintf(
+        $t('Combinaciones de materia y curso con algún recurso público: %1$d de %2$d.'),
+        $stageSummary['covered'],
+        $stageSummary['existing']
+    )); ?></p>
+    <?php endif; ?>
+
+    <?php if ($stageSummary['rows']): ?>
+    <p class="oer-stats-legend">
+        <span class="oer-heat-legend oer-heat-na">·</span> <?php echo $e($t('la materia no existe en ese curso')); ?>
+        <span class="oer-heat-legend oer-heat-gap">0</span> <?php echo $e($t('sin recursos públicos')); ?>
+        <span class="oer-heat-legend oer-heat-1">1</span><span class="oer-heat-legend oer-heat-2">2–4</span><span class="oer-heat-legend oer-heat-3">5–9</span><span class="oer-heat-legend oer-heat-4">10+</span>
+        <?php echo $e($t('recursos públicos')); ?>
+        <span class="oer-heat-legend">+1</span> <?php echo $e($t('todavía sin publicar')); ?>
+    </p>
+    <div class="oer-heatmap-scroll" tabindex="0" role="region" aria-label="<?php echo $a($t('Mapa de materias y cursos')); ?>">
+        <table class="oer-heatmap">
+            <thead><tr>
+                <th scope="col"><?php echo $e($t('Materia')); ?></th>
+                <?php foreach ($stageMap['columns'] as $column): ?>
+                <th scope="col"><?php echo $e($column['label']); ?></th>
+                <?php endforeach; ?>
+            </tr></thead>
+            <tbody>
+            <?php foreach ($stageSummary['rows'] as $row): ?>
+                <tr>
+                    <th scope="row"><?php echo $e($row['label']); ?></th>
+                    <?php foreach ($row['cells'] as $cell): ?>
+                        <?php if (null === $cell): ?>
+                    <td class="oer-heat-na"><span aria-hidden="true">·</span><span class="oer-visually-hidden"><?php echo $e($t('No existe en este curso')); ?></span></td>
+                        <?php else: ?>
+                            <?php $level = CoverageMatrix::level($cell['count']); ?>
+                    <td class="<?php echo 0 === $level ? 'oer-heat-gap' : 'oer-heat-' . $level; ?>"><?php
+                        echo 0 === $level ? '0' : $cellLink((string) $cell['count'], $cell, 'public');
+                    if ($cell['pending'] > 0) {
+                        echo ' ' . $cellLink(
+                            '<span class="oer-heat-pending">+' . $cell['pending'] . '<span class="oer-visually-hidden"> ' . $e($t('sin publicar')) . '</span></span>',
+                            $cell,
+                            'private'
+                        );
+                    }
+                    ?></td>
+                        <?php endif; ?>
+                    <?php endforeach; ?>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php endif; ?>
+    <?php if ($stageSummary['empty']): ?>
+    <details class="oer-stats-group"<?php echo count($stageSummary['empty']) > 25 ? '' : ' open'; ?>>
+        <summary><?php echo $e(sprintf($t('Materias sin ningún recurso en la etapa: %d'), count($stageSummary['empty']))); ?></summary>
+        <p><?php echo $e(implode('; ', $stageSummary['empty'])); ?>.</p>
+    </details>
+    <?php endif; ?>
+</section>
+
+<section class="oer-stats-section">
+    <h2><?php echo $e($t('Recursos por curso, temática y proyecto')); ?></h2>
+    <p class="oer-stats-hint"><?php echo $e($t('Aquí cuentan también los que no son públicos. Un recurso puede tener varios cursos, temáticas o proyectos.')); ?></p>
+    <div class="oer-stats-two">
+        <div>
+            <h3><?php echo $e($t('Etapa y curso')); ?></h3>
+            <?php echo $base($bases['etapa']); ?>
+            <?php foreach ($stageCounts as $group): ?>
+            <details class="oer-stats-group" open>
+                <summary><?php echo $e($group['label']); ?> <span class="oer-stats-total"><?php echo $e(sprintf($t('recursos: %d'), $group['total'])); ?></span></summary>
+                <?php echo $bars($group['courses'], $courseMax); ?>
+            </details>
+            <?php endforeach; ?>
+        </div>
+        <div>
+            <h3><?php echo $e($t('Temática')); ?></h3>
+            <?php echo $base($bases['eje']), $bars($counts['eje']); ?>
+            <h3><?php echo $e($t('Proyecto')); ?></h3>
+            <?php echo $base($bases['proyecto']), $bars($counts['proyecto']); ?>
+        </div>
+    </div>
+</section>

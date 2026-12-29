@@ -28,6 +28,11 @@ class MasterViewQuery
         'description' => 'dcterms:description',
         'title' => 'dcterms:title',
         'resource_type' => 'lrmi:learningResourceType',
+        // TASK-116: from the figures of the statistics.
+        'course' => 'lrmi:educationalLevel',
+        'subject' => 'schema:about',
+        'knowledge' => 'lrmi:teaches',
+        'criteria' => 'lrmi:assesses',
     ];
 
     /**
@@ -80,6 +85,8 @@ class MasterViewQuery
         'discarded' => ['eq', WorkflowStatus::DISCARDED],
         'published' => ['eq', WorkflowStatus::PUBLISHED],
         'out_of_flow' => ['neq', WorkflowStatus::PUBLISHED],
+        // TASK-116: the REA of the statistics (CatalogSnapshot).
+        'active' => ['neq', WorkflowStatus::DISCARDED],
     ];
 
     private ApiManager $api;

@@ -89,8 +89,8 @@ for (const token of tintTokens) {
 // claros, blanco sobre los oscuros, siempre AA; y nunca rojo ni ámbar.
 const heatTokens = Object.keys(tokens).filter((name) => /^--oer-heat-\d+$/.test(name));
 
-test('la escala de calor tiene los 5 niveles que asigna heatLevel()', () => {
-  assert.equal(heatTokens.length, 5);
+test('la escala de calor tiene los 4 niveles que asigna heatLevel()', () => {
+  assert.equal(heatTokens.length, 4);
 });
 
 for (const token of heatTokens) {

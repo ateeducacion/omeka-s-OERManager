@@ -6,7 +6,6 @@ namespace OERManager\Service\Stats;
 
 use Omeka\Api\Representation\ItemRepresentation;
 use OERManager\Service\Governance\IntegrityPolicy;
-use OERManager\Service\Governance\ValueText;
 
 /**
  * Extrae los "hechos" de las 5 dimensiones de RF-007/ADR-0004 de un item, en
@@ -32,7 +31,8 @@ final class DimensionFacts
 
     /**
      * @param ItemRepresentation[] $items
-     * @return array<int, array{etapa:int[],materia:int[],eje:int[],proyecto:int[],licencia:?string,year:?int}>
+     * @return array<int, array{etapa:int[],materia:int[],eje:int[],proyecto:int[],licencia:?string,
+     *     licenceUris:list<string>,public:bool,year:?int,month:?string}>
      */
     public function extract(array $items): array
     {
@@ -49,32 +49,38 @@ final class DimensionFacts
                         $ids[] = (int) $resource->id();
                     }
                 }
-                $row[$key] = $ids;
+                $row[$key] = array_values(array_unique($ids));
             }
-            // Se agrupa por el texto mostrable: con un CustomVocab de URIs la
-            // etiqueta es la del vocabulario; sin etiqueta, la URI (ADR-0019 §6).
+            // TASK-115: grouped by the URI, not by the text stored with it, which varies.
             $licenceValue = $item->value(self::LICENCE_TERM);
             $row['licencia'] = null !== $licenceValue
-                ? ValueText::of($licenceValue->value(), $licenceValue->uri())
+                ? LicenceLabel::of($licenceValue->value(), $licenceValue->uri())
                 : null;
             if ('' === $row['licencia']) {
                 $row['licencia'] = null;
             }
-            $row['year'] = self::yearOf($item);
+            $row['licenceUris'] = array_values(array_unique(array_filter(array_map(
+                static fn ($value): string => trim((string) $value->uri()),
+                $item->value(self::LICENCE_TERM, ['all' => true, 'default' => []])
+            ))));
+            $row['public'] = (bool) $item->isPublic();
+            $created = self::createdOf($item);
+            $row['year'] = null === $created ? null : (int) $created->format('Y');
+            $row['month'] = $created?->format('Y-m');
             $facts[(int) $item->id()] = $row;
         }
         return $facts;
     }
 
     /**
-     * Creation year for the year filter (TASK-047, spec D6): the native
+     * Creation date for the year filter (TASK-047, spec D6): the native
      * `o:created`, present on every item. `dcterms:created` is on 0 of the 20
      * container REA, so it is not read. Note it is the catalogue entry date.
      */
-    private static function yearOf(ItemRepresentation $item): ?int
+    private static function createdOf(ItemRepresentation $item): ?\DateTimeInterface
     {
         $created = $item->created();
-        return $created instanceof \DateTimeInterface ? (int) $created->format('Y') : null;
+        return $created instanceof \DateTimeInterface ? $created : null;
     }
 
     /**

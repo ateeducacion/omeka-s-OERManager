@@ -26,8 +26,7 @@ if (PHP_SAPI !== 'cli') {
  *
  * Uso, desde el contenedor:
  *   php /var/www/html/modules/OERManager/test/container/stats-check.php [<userEmail> [--write]]
- * Without an email it authenticates as the first user (the layout lives in
- * user settings).
+ * Without an email it authenticates as the first user.
  */
 
 require '/var/www/html/bootstrap.php';
@@ -155,34 +154,31 @@ check('distinctResourceIds() no repite ids', count($distinctIds) === count(array
 // nada resolvía el controlador real, así que la factory de 8 argumentos en
 // module.config.php, resolveTitles(), relabelCounts()/relabelCrossTable()/
 // transpose() y el cableado de ruta/ACL no tenían verificación automatizada.
-$controller = $services->get('ControllerManager')->get(StatsController::class);
-// Since the TASK-047 layout revision (2026-10-11) indexAction() reads the
-// viewer's user setting and assembles the layout URL. In CLI there is neither
-// a logged-in user nor a routed request, so the harness supplies both: the
-// first user as user-settings target (only read here, never written) and the
-// HTTP router. Without this the check dies on a harness artefact, not on the module.
-$firstUser = $services->get('Omeka\EntityManager')->getRepository('Omeka\Entity\User')
-    ->findOneBy([], ['id' => 'ASC']);
-$services->get('Omeka\Settings\User')->setTargetId($firstUser->getId());
-$statsEvent = new Laminas\Mvc\MvcEvent();
-$statsEvent->setRouter($services->get('HttpRouter'));
-$controller->setEvent($statsEvent);
-$view = $controller->indexAction();
-check('indexAction() pasa a la vista una disposición saneada', is_array($view->getVariable('layout')['order'] ?? null));
-$statsData = $view->getVariable('statsData');
-check('indexAction() resuelve y devuelve statsData', null !== $statsData);
-check(
-    'statsData trae los 20 pares de cruce (10 combinaciones × 2 órdenes)',
-    20 === count($statsData['cross'] ?? [])
+foreach (['resumen', 'cobertura', 'calidad', 'revision', 'explorar'] as $tab) {
+    $controller = statsController($services);
+    $controller->getRequest()->getQuery()->fromArray(['tab' => $tab]);
+    check("indexAction() resuelve la pestaña $tab", $tab === $controller->indexAction()->getVariable('tab'));
+}
+
+// TASK-116: the list a figure opens brings as many REA as the figure says.
+$report = $services->get(OERManager\Service\Stats\StatsReport::class);
+$listed = static function (array $filter) use ($services): int {
+    $api = $services->get('Omeka\ApiManager');
+    $params = (new OERManager\Service\MasterViewQuery($api))->buildSearchParams($filter);
+    return $api->search('items', ['limit' => 0] + $params)->getTotalResults();
+};
+$quality = $report->dashboard('calidad', null);
+$byTab = $report->dashboard('cobertura', null);
+$linked = array_filter(
+    [...$quality['issues'], ...$quality['counts']['licencia'], ...$byTab['counts']['eje'],
+        ...$byTab['counts']['proyecto'], ...array_merge(...array_column($byTab['stageCounts'], 'courses'))],
+    static fn (array $row): bool => null !== $row['filter']
 );
+$wrong = array_filter($linked, static fn (array $row): bool => $listed($row['filter']) !== $row['count']);
 check(
-    'statsData trae completitud con los 4 campos',
-    isset(
-        $statsData['completeness']['ok'],
-        $statsData['completeness']['warning'],
-        $statsData['completeness']['error'],
-        $statsData['completeness']['total']
-    )
+    count($linked) . ' cifras enlazan con un listado que trae los mismos REA',
+    [] === $wrong,
+    json_encode(array_values($wrong), JSON_UNESCAPED_UNICODE)
 );
 
 // ---------------------------------------------------------------------------
@@ -273,11 +269,15 @@ foreach ($subjectGroups as $group) {
 check('Materia: toda materia con curso aparece bajo su curso', $linksWithCourse === $listed, "$linksWithCourse vs $listed");
 
 $coverage = (new CoverageMatrix())->build($extracted, $map, 'Sin etapa');
-$cells = array_merge(...array_column($coverage['rows'], 'cells'));
+// TASK-116: public and not public REA are counted apart; here, together.
+$cells = array_map(
+    static fn (?array $cell): ?int => null === $cell ? null : $cell['count'] + $cell['pending'],
+    array_merge(...array_column($coverage['rows'], 'cells'))
+);
 check('el mapa de calor tiene una fila por nombre de materia', count($coverage['rows']) === count($names));
 check('el mapa distingue n/a (null) de hueco (0)', in_array(null, $cells, true) && in_array(0, $cells, true));
 check('el mapa cuenta todos los enlaces con curso', array_sum(array_map('intval', $cells)) === $linksWithCourse);
-echo '  INFO mapa: ' . count($coverage['rows']) . ' x ' . count($coverage['columns']) . ', max ' . $coverage['max']
+echo '  INFO mapa: ' . count($coverage['rows']) . ' x ' . count($coverage['columns']) . ', con ' . $coverage['resources'] . ' REA'
     . ', huecos ' . count(array_filter($cells, static fn ($c): bool => 0 === $c))
     . ', sin curso ' . $coverage['unplaced'] . "\n";
 
@@ -296,7 +296,9 @@ $export = static function (array $query) use ($services): string {
 $csvRows = static function (string $csv): array {
     $lines = array_values(array_filter(explode("\n", trim($csv))));
     array_shift($lines);
-    return array_map(static fn (string $line): array => str_getcsv($line, ',', '"', ''), $lines);
+    $rows = array_map(static fn (string $line): array => str_getcsv($line, ',', '"', ''), $lines);
+    // The last rows say when and on what the file was computed.
+    return array_values(array_filter($rows, static fn (array $row): bool => '# NOTA' !== $row[0]));
 };
 $esoId = $map->orderedStageIds()[2];
 $esoLabel = $map->label($esoId);
@@ -327,10 +329,10 @@ $futureRows = $csvRows($export(['dimension' => 'licencia', 'year' => '2099']));
 check('CSV con un año sin REA sale vacío', [] === $futureRows);
 
 $controller = statsController($services);
-$controller->getRequest()->getQuery()->fromArray(['year' => (string) $someYear]);
+$controller->getRequest()->getQuery()->fromArray(['tab' => 'calidad', 'year' => (string) $someYear]);
 $view = $controller->indexAction();
 check('indexAction() con año: total = REA de ese año', $view->getVariable('total') === $years[$someYear]);
-check('indexAction() con año: completitud sobre esos REA', $view->getVariable('statsData')['completeness']['total'] === $years[$someYear]);
+check('indexAction() con año: completitud sobre esos REA', $view->getVariable('completeness')['total'] === $years[$someYear]);
 
 echo "\n$passed OK, $failed FAIL, $skipped SKIP\n";
 exit($failed > 0 ? 1 : 0);

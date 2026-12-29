@@ -1,0 +1,100 @@
+<?php
+/**
+ * Any two dimensions crossed, and every CSV.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var int $total
+ * @var ?int $year
+ * @var list<string> $tabs
+ * @var list<string> $dimensions
+ * @var string $a
+ * @var string $b
+ * @var array{rows:list<string>, columns:list<string>, cells:list<list<int>>, resources:int} $cross
+ * @var callable $exportUrl
+ */
+
+use OERManager\Service\Stats\CoverageMatrix;
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$attr = $this->plugin('escapeHtmlAttr');
+$labels = [
+    'etapa' => $t('Curso'),
+    'materia' => $t('Materia'),
+    'eje' => $t('Temática'),
+    'proyecto' => $t('Proyecto'),
+    'licencia' => $t('Licencia'),
+];
+$yearQuery = null === $year ? [] : ['year' => $year];
+$files = [
+    [$t('Cobertura: materias y cursos'), ['type' => 'coverage'] + $yearQuery],
+    [$t('Recursos por etapa y curso'), ['dimension' => 'etapa'] + $yearQuery],
+    [$t('Recursos por materia'), ['dimension' => 'materia'] + $yearQuery],
+    [$t('Recursos por temática'), ['dimension' => 'eje'] + $yearQuery],
+    [$t('Recursos por proyecto'), ['dimension' => 'proyecto'] + $yearQuery],
+    [$t('Recursos por licencia'), ['dimension' => 'licencia'] + $yearQuery],
+    [$t('Avisos de las fichas'), ['type' => 'completeness'] + $yearQuery],
+];
+// Their year is another one: that of the decision or the use. Their tabs offer it.
+if (in_array('revision', $tabs, true)) {
+    $files[] = [$t('Revisión de propuestas, todos los años'), ['type' => 'service']];
+}
+if (in_array('uso', $tabs, true)) {
+    $files[] = [$t('Aperturas y descargas, todos los años'), ['type' => 'usage']];
+}
+?>
+<section class="oer-stats-section">
+    <h2><?php echo $e($t('Cruzar dos datos')); ?></h2>
+    <form class="oer-stats-filters" method="get" action="<?php echo $attr($this->url('admin/oer-manager-stats')); ?>">
+        <input type="hidden" name="tab" value="explorar">
+        <?php if (null !== $year): ?><input type="hidden" name="year" value="<?php echo (int) $year; ?>"><?php endif; ?>
+        <?php foreach (['a' => [$t('Filas'), $a], 'b' => [$t('Columnas'), $b]] as $name => [$label, $chosen]): ?>
+        <label for="oer-stats-cross-<?php echo $name; ?>"><?php echo $e($label); ?></label>
+        <select id="oer-stats-cross-<?php echo $name; ?>" name="<?php echo $name; ?>">
+            <?php foreach ($dimensions as $dimension): ?>
+            <option value="<?php echo $attr($dimension); ?>"<?php echo $dimension === $chosen ? ' selected' : ''; ?>><?php echo $e($labels[$dimension]); ?></option>
+            <?php endforeach; ?>
+        </select>
+        <?php endforeach; ?>
+        <button type="submit"><?php echo $e($t('Cruzar')); ?></button>
+        <a href="<?php echo $attr($exportUrl(['dimension1' => $a, 'dimension2' => $b] + $yearQuery)); ?>"><?php echo $e($t('Descargar este cruce (CSV)')); ?></a>
+    </form>
+    <p class="oer-stats-note"><?php echo $e(sprintf(
+        $t('Calculado con %1$d de %2$d recursos educativos: el resto no tiene los dos datos. Un recurso con varios valores aparece en varias celdas.'),
+        $cross['resources'],
+        $total
+    )); ?></p>
+    <?php if ($cross['rows']): ?>
+    <div class="oer-heatmap-scroll" tabindex="0" role="region" aria-label="<?php echo $attr($t('Tabla del cruce')); ?>">
+        <table class="oer-heatmap">
+            <thead><tr>
+                <th scope="col"><?php echo $e($labels[$a]); ?></th>
+                <?php foreach ($cross['columns'] as $column): ?>
+                <th scope="col"><?php echo $e($column); ?></th>
+                <?php endforeach; ?>
+            </tr></thead>
+            <tbody>
+            <?php foreach ($cross['rows'] as $i => $label): ?>
+                <tr>
+                    <th scope="row"><?php echo $e($label); ?></th>
+                    <?php foreach ($cross['cells'][$i] as $count): ?>
+                    <td class="<?php echo 0 === $count ? 'oer-heat-zero' : 'oer-heat-' . CoverageMatrix::level($count); ?>"><?php echo (int) $count; ?></td>
+                    <?php endforeach; ?>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
+    </div>
+    <?php else: ?>
+    <p class="oer-stats-empty"><?php echo $e($t('Sin datos.')); ?></p>
+    <?php endif; ?>
+</section>
+<section class="oer-stats-section">
+    <h2><?php echo $e($t('Descargas')); ?></h2>
+    <p class="oer-stats-hint"><?php echo $e($t('Archivos CSV. Cada uno dice al final cuándo se calculó, de qué periodo es y con cuántos recursos.')); ?></p>
+    <ul class="oer-stats-downloads">
+        <?php foreach ($files as [$label, $query]): ?>
+        <li><a href="<?php echo $attr($exportUrl($query)); ?>"><?php echo $e($label); ?></a></li>
+        <?php endforeach; ?>
+    </ul>
+</section>

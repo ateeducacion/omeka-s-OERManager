@@ -1,0 +1,104 @@
+<?php
+/**
+ * How the catalogue is and what to do first.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var int $total
+ * @var int $public
+ * @var int $waiting
+ * @var ?int $year
+ * @var array<string,int> $bases
+ * @var ?array $service ServiceFigures::build()
+ * @var ?array $usage
+ * @var list<array{label:string, count:int, filter:?array}> $first
+ * @var list<array{month:string, count:int}> $months
+ * @var callable $tabUrl
+ * @var callable $listUrl
+ */
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$a = $this->plugin('escapeHtmlAttr');
+
+$without = $total - $bases['etapa'];
+$figures = [
+    [$public, $t('recursos públicos'), sprintf($t('%d de %d en el catálogo'), $public, $total),
+        null === $year ? $listUrl(['visibility' => 'public', 'status' => 'active']) : null],
+    [0 === $total ? '—' : sprintf('%d %%', round(100 * $bases['etapa'] / $total)), $t('con curso enlazado'),
+        sprintf($t('%d de %d'), $bases['etapa'], $total), $tabUrl('cobertura')],
+];
+if (null !== $service) {
+    $oldest = $service['waiting']['oldest'];
+    $figures[] = [$waiting, $t('propuestas en espera ahora'),
+        null === $oldest ? '' : sprintf($t('días que lleva la más antigua: %d'), $oldest), $tabUrl('revision')];
+}
+if (null !== $usage) {
+    $figures[] = [$usage['open'], $t('aperturas desde que se cuentan'),
+        sprintf($t('en %d de %d recursos públicos'), $usage['opened'], $usage['public']), $tabUrl('uso')];
+}
+$tasks = $first;
+if ($waiting > 0) {
+    array_unshift($tasks, ['label' => 'Propuestas que esperan respuesta', // @translate
+        'count' => $waiting,
+        'filter' => ['status' => 'proposed', 'sort_by' => 'created', 'sort_order' => 'asc']]);
+}
+$names = [$t('ene'), $t('feb'), $t('mar'), $t('abr'), $t('may'), $t('jun'),
+    $t('jul'), $t('ago'), $t('sep'), $t('oct'), $t('nov'), $t('dic')];
+$max = max([1, ...array_column($months, 'count')]);
+?>
+<section class="oer-stats-section">
+    <?php if (0 === $total): ?>
+    <h2><?php echo $e($t('No hay recursos educativos que contar')); ?></h2>
+    <?php elseif ($without > 0): ?>
+    <h2><?php echo $e(sprintf($t('%d de %d recursos no dicen de qué curso son'), $without, $total)); ?></h2>
+    <p><?php echo $e($t('Mientras falte ese dato, un hueco en la cobertura puede ser solo una ficha incompleta.')); ?></p>
+    <?php else: ?>
+    <h2><?php echo $e($t('Todos los recursos dicen de qué curso son')); ?></h2>
+    <?php endif; ?>
+    <ul class="oer-stats-kpis">
+        <?php foreach ($figures as [$value, $label, $detail, $href]): ?>
+        <li><?php echo null === $href ? '<span>' : '<a href="' . $a($href) . '">'; ?>
+            <strong><?php echo $e((string) $value); ?></strong>
+            <span><?php echo $e($label); ?></span>
+            <span class="oer-stats-hint"><?php echo $e($detail); ?></span>
+        <?php echo null === $href ? '</span>' : '</a>'; ?></li>
+        <?php endforeach; ?>
+    </ul>
+</section>
+
+<div class="oer-stats-two">
+    <section class="oer-stats-section">
+        <h3><?php echo $e($t('Qué atender primero')); ?></h3>
+        <?php if ($tasks): ?>
+        <ul class="oer-stats-tasks">
+            <?php foreach ($tasks as $task): ?>
+            <li>
+                <strong><?php echo (int) $task['count']; ?></strong>
+                <span><?php echo $e($t($task['label'])); ?></span>
+                <?php if ($task['filter']): ?>
+                <a href="<?php echo $a($listUrl($task['filter'])); ?>"><?php echo $e($t('Abrir el listado')); ?><span class="oer-visually-hidden">: <?php echo $e($t($task['label'])); ?></span></a>
+                <?php endif; ?>
+            </li>
+            <?php endforeach; ?>
+        </ul>
+        <?php else: ?>
+        <p class="oer-stats-empty"><?php echo $e($t('Nada pendiente.')); ?></p>
+        <?php endif; ?>
+    </section>
+
+    <section class="oer-stats-section">
+        <h3><?php echo $e(null === $year ? $t('Altas en el catálogo, últimos doce meses') : sprintf($t('Altas en el catálogo en %d'), $year)); ?></h3>
+        <ol class="oer-stats-months">
+            <?php foreach ($months as $i => $row): ?>
+                <?php [$monthYear, $month] = explode('-', $row['month']); ?>
+            <li>
+                <span class="oer-stats-month-count"><?php echo (int) $row['count']; ?></span>
+                <span class="oer-stats-month-bar" style="height: <?php echo round(100 * $row['count'] / $max / 16, 2); ?>rem"></span>
+                <span><?php echo $e($names[(int) $month - 1]); ?></span>
+                <span class="oer-stats-month-year"><?php echo 0 === $i || '01' === $month ? $e($monthYear) : '&nbsp;'; ?></span>
+            </li>
+            <?php endforeach; ?>
+        </ol>
+        <p class="oer-stats-hint"><?php echo $e($t('Es la fecha de alta en el catálogo, no la de producción.')); ?></p>
+    </section>
+</div>

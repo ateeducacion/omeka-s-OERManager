@@ -45,7 +45,7 @@ final class SubjectCountsTest extends TestCase
     {
         $other = $this->build()[2];
         $this->assertNull($other['stageId']);
-        $this->assertSame(['7777', 'Huérfana'], array_column($other['courses'][0]['subjects'], 'label'));
+        $this->assertSame(['Huérfana', 'Sin nombre'], array_column($other['courses'][0]['subjects'], 'label'));
     }
 
     public function testFilterByStageAndCourse(): void

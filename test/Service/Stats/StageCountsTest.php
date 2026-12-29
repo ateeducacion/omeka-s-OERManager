@@ -35,7 +35,7 @@ final class StageCountsTest extends TestCase
 
         $other = $groups[2];
         // Stageless known course listed with 0, unknown term with its count.
-        $this->assertSame(['Curso suelto', '4242'], array_column($other['courses'], 'label'));
+        $this->assertSame(['Curso suelto', 'Sin nombre'], array_column($other['courses'], 'label'));
         $this->assertSame([0, 1], array_column($other['courses'], 'count'));
         $this->assertSame(1, $other['total']);
     }

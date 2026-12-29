@@ -3,9 +3,9 @@
  * Openings and downloads (TASK-112, ADR-0051).
  *
  * @var \Laminas\View\Renderer\PhpRenderer $this
- * @var array{open:int, download:int, rows:list<array{id:int, title:string, open:int, download:int}>} $usage
+ * @var array{open:int, download:int, public:int, opened:int, rows:list<array{id:int, title:string, open:int, download:int}>} $usage
  * @var ?int $year
- * @var string $exportUrl
+ * @var callable $exportUrl
  */
 
 $t = $this->plugin('translate');
@@ -14,9 +14,14 @@ $shown = array_slice($usage['rows'], 0, 10);
 ?>
 <section class="oer-stats-section oer-stats-usage">
     <div class="oer-stats-heading">
-        <h2><?php echo $e($t('Uso de los recursos educativos')); ?></h2>
-        <a href="<?php echo $this->escapeHtmlAttr($exportUrl); ?>"><?php echo $e($t('Exportar CSV')); ?></a>
+        <h2><?php echo $e($t('¿Se usa lo que publicamos?')); ?></h2>
+        <a href="<?php echo $this->escapeHtmlAttr($exportUrl(['type' => 'usage'] + (null === $year ? [] : ['year' => $year]))); ?>"><?php echo $e($t('Descargar CSV')); ?></a>
     </div>
+    <p><?php echo $e(sprintf(
+        $t('Recursos públicos sin ninguna apertura registrada: %d de %d.'),
+        $usage['public'] - $usage['opened'],
+        $usage['public']
+    )); ?></p>
     <p class="oer-stats-hint"><?php echo $e(null === $year
         ? $t('Desde que se activó el recuento. No se sabe quién abre cada recurso: si una persona lo abre tres veces, son tres aperturas.')
         : sprintf($t('Aperturas y descargas de %d. No se sabe quién abre cada recurso: si una persona lo abre tres veces, son tres aperturas.'), $year)); ?></p>
