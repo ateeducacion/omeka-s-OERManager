@@ -2,7 +2,7 @@
 
 ## Estado
 
-Aceptado (2026-06-15)
+Aceptado (2026-06-15). El nombre del paquete queda reemplazado por ADR-0053 (2026-12-29); la licencia sigue vigente.
 
 ## Contexto
 

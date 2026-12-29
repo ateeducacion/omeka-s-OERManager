@@ -1,8 +1,8 @@
 {
-    "name": "ate/oer-manager",
+    "name": "ateeducacion/omeka-s-oermanager",
     "description": "Omeka S module to manage a catalog of Open Educational Resources (items of class lrmi:LearningResource): curation, curricular alignment, integrity checks and statistics.",
     "license": "GPL-3.0-or-later",
-    "type": "library",
+    "type": "omeka-s-module",
     "require": {
         "php": ">=8.2",
         "smalot/pdfparser": "^2.15"
