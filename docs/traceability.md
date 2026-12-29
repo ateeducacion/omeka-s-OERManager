@@ -94,6 +94,7 @@
 | Find in the statistics the answer to one question at a time, and reach the REA behind each figure | RF-019, RF-007 | ADR-0004, ADR-0014 | TASK-116 | `StatsControllerTest`, `CoverageMatrixTest`, `MonthlyAdditionsTest`, `MasterViewQueryTest`, `StatsExportCommandTest`, `statsMain.test.js`, `test/container/stats-check.php` |
 | An author sees how much their REA is used and can show that it was published | RF-016 | ADR-0052 | TASK-113 | `PublicationRecordTest`, `IndexControllerTest`, `ReaAclTest` |
 | A REA is born without an accessibility warning, and the panel, the wizard and the record of publication serve only governed REA | RF-016, NFR-003 | ADR-0026, ADR-0037, ADR-0052 | TASK-114 | `ModuleRuntimeTest`, `IndexControllerTest`, `ReaWizardControllerTest`, `PublicationRecordTest` |
+| The Composer package is named and typed like the other Omeka S modules of the organization | NFR-007 | ADR-0053, ADR-0003 | TASK-117 | `composer.json` |
 
 - **ADR-0024 (2026-11-20, TASK-065 B8).** Own visual identity for the curricular alignment editor, an exception to ADR-0014 rule 1 limited to that component: bundled fonts, tokens with measured contrast (`test/js/editorContrast.test.js`) and its own stylesheet. ADR-0014 keeps governing every other curation surface.
   - **Spec B8 addendum (2026-11-22, TASK-065).** «Explorar cursos» and «Ver materias» browse the curriculum graph of RF-014 without text, through `search-terms?browse=1`, which is bounded to one parent (NFR-004). The stage is still never written (ADR-0022). The grouping twisty stays inside ADR-0024's scope.
