@@ -5,6 +5,17 @@ What changes for the people who use, install or run OERManager. The format follo
 [Semantic Versioning](https://semver.org/). The full history of each `TASK` is in the backlog of the
 [repository](https://github.com/ateeducacion/omeka-s-OERManager/tree/main/docs).
 
+## [Unreleased]
+
+### Changed
+
+- Statistics: the proposals that wait are the same as in the menu, also those older than the history. Each Creative
+  Commons licence has one row, whatever text was stored with it, and there is a row for the resources without a
+  licence. Each block says how many resources it is computed on. Completeness lists its reasons, those that stop a
+  publication first, also in the CSV. The colours of the map mean fixed amounts: 1, 2–4, 5–9 and 10 or more. A term
+  that cannot be read no longer shows its internal number. The CSV of the review has one more row, the proposals
+  without a known date. (TASK-115)
+
 ## [1.0.0] - Unreleased
 
 The contents of the last release candidate, once accepted by real users on a copy of the production site.

@@ -9,7 +9,7 @@ test('renderCrossTable pinta una tabla con las celdas del cruce en el orden reci
     assert.match(html, /<table/);
     assert.match(html, /Matemáticas · 1º ESO/);
     assert.ok(html.indexOf('CC BY<') < html.indexOf('CC BY-SA<'));
-    assert.match(html, /class="oer-heat-5">2</);
+    assert.match(html, /class="oer-heat-2">2</);
     assert.match(html, /class="oer-heat-zero">0</);
 });
 
@@ -31,6 +31,14 @@ test('renderCompletenessBar pinta los 3 segmentos', () => {
     assert.match(svg, /oer-stats-ok/);
     assert.match(svg, /oer-stats-warning/);
     assert.match(svg, /oer-stats-error/);
+});
+
+test('renderCompletenessBar dice las cantidades sin depender del color ni del ratón (TASK-115)', () => {
+    const html = renderCompletenessBar({ ok: 3, warning: 1, error: 0, total: 4, okPercent: 75.0 });
+    assert.match(html, /Sin avisos: 3/);
+    assert.match(html, /Con avisos: 1/);
+    assert.doesNotMatch(html, /Con errores/);
+    assert.doesNotMatch(html, />(ok|warning|error)/);
 });
 
 test('renderCompletenessBar con total 0 no lanza', () => {

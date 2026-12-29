@@ -33,7 +33,8 @@ final class CoverageMatrixTest extends TestCase
         // Columns: 1º Primaria, 1º ESO, 2º ESO.
         $this->assertSame([null, 0, 2], $matrix['rows'][0]['cells']);
         $this->assertSame([0, null, 1], $matrix['rows'][1]['cells']);
-        $this->assertSame(2, $matrix['max']);
+        // TASK-115: how many REA the map is made of, each one once.
+        $this->assertSame(2, $matrix['resources']);
         $this->assertSame(0, $matrix['unplaced']);
     }
 

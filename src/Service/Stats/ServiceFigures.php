@@ -10,7 +10,8 @@ use OERManager\Service\Workflow\WorkflowStatus;
 /**
  * How the review service works (TASK-111): how long a proposal waits, what is
  * decided, and why it is given back. Pure: it reads the workflow events
- * (ADR-0044), so what happened before they existed is not counted.
+ * (ADR-0044), so what happened before they existed is not counted. What waits
+ * now does not come from them but from the proposals themselves (TASK-115).
  */
 final class ServiceFigures
 {
@@ -27,17 +28,17 @@ final class ServiceFigures
      *
      * @param array<int, list<array{when:\DateTimeImmutable, action:string, to:string, detail:string}>> $events
      *        oldest first within each REA
+     * @param list<?int> $waiting days each current proposal has waited, null when its date is unknown
      * @return array{
-     *     waiting: array{count:int, oldest:?int},
+     *     waiting: array{count:int, oldest:?int, undated:int},
      *     decisions: array{publish:int, reject:int, discard:int, total:int},
      *     days: array{median:?int, p90:?int, measured:int},
      *     firstTime: array{published:int, straight:int},
      *     reasons: list<array{action:string, reason:string, count:int}>
      * }
      */
-    public function build(array $events, ?int $year, \DateTimeImmutable $now): array
+    public function build(array $events, ?int $year, array $waiting): array
     {
-        $open = [];
         $waits = [];
         $counts = array_fill_keys(self::DECISIONS, 0);
         $published = $straight = 0;
@@ -68,13 +69,15 @@ final class ServiceFigures
                 // Proposed, reopened or unpublished: it waits from now on. Anything else ends the wait.
                 $since = WorkflowStatus::PROPOSED === $event['to'] ? $event['when'] : null;
             }
-            if (null !== $since) {
-                $open[] = self::days($since, $now);
-            }
         }
         sort($waits);
+        $dated = array_filter($waiting, 'is_int');
         return [
-            'waiting' => ['count' => count($open), 'oldest' => [] === $open ? null : max($open)],
+            'waiting' => [
+                'count' => count($waiting),
+                'oldest' => [] === $dated ? null : max($dated),
+                'undated' => count($waiting) - count($dated),
+            ],
             'decisions' => $counts + ['total' => array_sum($counts)],
             'days' => [
                 'median' => self::percentile($waits, 0.5),
@@ -96,6 +99,7 @@ final class ServiceFigures
     {
         $rows = [
             ['en espera ahora', '', $figures['waiting']['count']],
+            ['en espera sin fecha conocida', '', $figures['waiting']['undated']],
             ['días de la espera más larga', '', $figures['waiting']['oldest'] ?? ''],
             ['publicados', '', $figures['decisions']['publish']],
             ['rechazados', '', $figures['decisions']['reject']],

@@ -277,7 +277,7 @@ $cells = array_merge(...array_column($coverage['rows'], 'cells'));
 check('el mapa de calor tiene una fila por nombre de materia', count($coverage['rows']) === count($names));
 check('el mapa distingue n/a (null) de hueco (0)', in_array(null, $cells, true) && in_array(0, $cells, true));
 check('el mapa cuenta todos los enlaces con curso', array_sum(array_map('intval', $cells)) === $linksWithCourse);
-echo '  INFO mapa: ' . count($coverage['rows']) . ' x ' . count($coverage['columns']) . ', max ' . $coverage['max']
+echo '  INFO mapa: ' . count($coverage['rows']) . ' x ' . count($coverage['columns']) . ', con ' . $coverage['resources'] . ' REA'
     . ', huecos ' . count(array_filter($cells, static fn ($c): bool => 0 === $c))
     . ', sin curso ' . $coverage['unplaced'] . "\n";
 

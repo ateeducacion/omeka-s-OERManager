@@ -25,7 +25,7 @@ final class CoverageMatrix
      *     stages: list<array{id:?int, label:string, span:int}>,
      *     columns: list<array{id:int, label:string, stageId:?int}>,
      *     rows: list<array{label:string, cells:list<?int>}>,
-     *     max: int,
+     *     resources: int,
      *     unplaced: int
      * }
      */
@@ -45,6 +45,8 @@ final class CoverageMatrix
         }
 
         $unplaced = 0;
+        // TASK-115: the REA the map is made of; one with two subjects counts once.
+        $placed = [];
         foreach ($facts as $reaId => $row) {
             foreach (array_unique((array) ($row['materia'] ?? [])) as $subjectId) {
                 $course = $map->courseOfSubject((int) $subjectId);
@@ -56,6 +58,7 @@ final class CoverageMatrix
                 $key = SubjectTint::normalise($label);
                 $labels[$key] ??= $label;
                 $cells[$key][$course][$reaId] = true;
+                $placed[$reaId] = true;
             }
         }
 
@@ -72,13 +75,10 @@ final class CoverageMatrix
 
         ksort($cells, SORT_STRING);
         $rows = [];
-        $max = 0;
         foreach ($cells as $key => $byCourse) {
             $row = [];
             foreach ($columnIds as $course) {
-                $count = isset($byCourse[$course]) ? count($byCourse[$course]) : null;
-                $max = max($max, (int) $count);
-                $row[] = $count;
+                $row[] = isset($byCourse[$course]) ? count($byCourse[$course]) : null;
             }
             $rows[] = ['label' => $labels[$key], 'cells' => $row];
         }
@@ -92,7 +92,7 @@ final class CoverageMatrix
             'stages' => $this->stageSpans($columns, $map, $otherLabel),
             'columns' => $columns,
             'rows' => $rows,
-            'max' => $max,
+            'resources' => count($placed),
             'unplaced' => $unplaced,
         ];
     }
@@ -117,13 +117,11 @@ final class CoverageMatrix
             }
         }
         $rows = [];
-        $max = 0;
         foreach ($matrix['rows'] as $row) {
             $cells = array_map(static fn (int $index): ?int => $row['cells'][$index], $keep);
             if ([] === array_filter($cells, static fn (?int $cell): bool => null !== $cell)) {
                 continue;
             }
-            $max = max($max, ...array_map('intval', $cells));
             $rows[] = ['label' => $row['label'], 'cells' => $cells];
         }
         $matrix['columns'] = array_map(static fn (int $index): array => $matrix['columns'][$index], $keep);
@@ -132,7 +130,6 @@ final class CoverageMatrix
             static fn (array $stage): bool => $stage['id'] === $stageId
         ));
         $matrix['rows'] = $rows;
-        $matrix['max'] = $max;
         return $matrix;
     }
 

@@ -6,7 +6,6 @@ namespace OERManager\Service\Stats;
 
 use Omeka\Api\Representation\ItemRepresentation;
 use OERManager\Service\Governance\IntegrityPolicy;
-use OERManager\Service\Governance\ValueText;
 
 /**
  * Extrae los "hechos" de las 5 dimensiones de RF-007/ADR-0004 de un item, en
@@ -51,11 +50,10 @@ final class DimensionFacts
                 }
                 $row[$key] = $ids;
             }
-            // Se agrupa por el texto mostrable: con un CustomVocab de URIs la
-            // etiqueta es la del vocabulario; sin etiqueta, la URI (ADR-0019 §6).
+            // TASK-115: grouped by the URI, not by the text stored with it, which varies.
             $licenceValue = $item->value(self::LICENCE_TERM);
             $row['licencia'] = null !== $licenceValue
-                ? ValueText::of($licenceValue->value(), $licenceValue->uri())
+                ? LicenceLabel::of($licenceValue->value(), $licenceValue->uri())
                 : null;
             if ('' === $row['licencia']) {
                 $row['licencia'] = null;

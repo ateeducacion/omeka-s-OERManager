@@ -23,6 +23,9 @@ final class CurriculumMap
     private array $labels;
     private bool $hasUniverse;
 
+    /** A term that cannot be read, or no longer exists: its internal number means nothing (TASK-115). */
+    public const UNNAMED = 'Sin nombre'; // @translate
+
     /**
      * @param array<int, array{label:string, notation?:string}> $stages
      * @param array<int, array{label:string, stage:?int, notation?:string}> $courses
@@ -112,7 +115,7 @@ final class CurriculumMap
                 return $this->labels[$id];
             }
         }
-        return (string) $id;
+        return self::UNNAMED;
     }
 
     /** «Educación física · 1º ESO»: a subject name is ambiguous without its course. */

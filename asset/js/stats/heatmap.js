@@ -3,7 +3,7 @@
  * HTML string out, tested with `node --test`.
  *
  * `coverage` is CoverageMatrix::build() from the server: {stages:[{id,label,span}],
- * columns:[{id,label,stageId}], rows:[{label,cells:[null|int]}], max, unplaced}.
+ * columns:[{id,label,stageId}], rows:[{label,cells:[null|int]}], resources, unplaced}.
  * A null cell means the subject does not exist in that course; 0 means it
  * exists and no REA covers it (the investment signal). Both are told apart by
  * text and border, not by colour (ADR-0014 rule 3).
@@ -18,16 +18,18 @@ export const DEFAULT_LABELS = {
     rea: 'recursos educativos'
 };
 
-/** 0 for a gap, 1..5 on a logarithmic scale for a count, null for n/a. */
-export function heatLevel(count, max) {
+/** First count of each level: 1, 2–4, 5–9, 10 or more. The legend of index.phtml says the same. */
+const HEAT_FROM = [1, 2, 5, 10];
+
+/**
+ * 0 for a gap, 1..4 for a count, null for n/a. Fixed ranges (TASK-115): a
+ * scale relative to the maximum painted a single REA as full coverage.
+ */
+export function heatLevel(count) {
     if (count === null || count === undefined) {
         return null;
     }
-    if (count <= 0 || max <= 0) {
-        return 0;
-    }
-    const level = Math.ceil((5 * Math.log1p(count)) / Math.log1p(max));
-    return Math.min(5, Math.max(1, level));
+    return HEAT_FROM.filter((from) => count >= from).length;
 }
 
 function toId(value) {
@@ -54,15 +56,11 @@ export function visibleCoverage(coverage, stageId) {
             keep.push(index);
         }
     });
-    let max = 0;
     const rows = [];
     for (const row of coverage.rows) {
         const cells = keep.map((index) => row.cells[index]);
         if (cells.every((cell) => cell === null)) {
             continue;
-        }
-        for (const cell of cells) {
-            max = Math.max(max, cell || 0);
         }
         rows.push({ label: row.label, cells });
     }
@@ -70,13 +68,12 @@ export function visibleCoverage(coverage, stageId) {
         ...coverage,
         stages: coverage.stages.filter((s) => s.id === stage),
         columns: keep.map((index) => coverage.columns[index]),
-        rows,
-        max
+        rows
     };
 }
 
-function cell(count, max, rowLabel, column, labels) {
-    const level = heatLevel(count, max);
+function cell(count, rowLabel, column, labels) {
+    const level = heatLevel(count);
     const where = `${rowLabel} · ${column.label}`;
     if (level === null) {
         return `<td class="oer-heat-na" title="${escapeHtml(`${where}: ${labels.notApplicable}`)}">`
@@ -99,7 +96,7 @@ export function renderHeatmap(coverage, labels = DEFAULT_LABELS) {
         .map((column) => `<th scope="col" class="oer-heat-course"><span>${escapeHtml(column.label)}</span></th>`)
         .join('');
     const body = coverage.rows.map((row) => {
-        const cells = row.cells.map((count, index) => cell(count, coverage.max, row.label, coverage.columns[index], labels)).join('');
+        const cells = row.cells.map((count, index) => cell(count, row.label, coverage.columns[index], labels)).join('');
         return `<tr><th scope="row">${escapeHtml(row.label)}</th>${cells}</tr>`;
     }).join('');
 

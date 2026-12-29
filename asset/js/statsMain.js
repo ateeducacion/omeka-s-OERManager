@@ -13,7 +13,7 @@ import {
     stageOptions,
     courseOptions
 } from './stats/groupedCounts.js';
-import { renderCrossTable, renderCompletenessBar } from './stats/charts.js';
+import { renderCrossTable, renderCompletenessBar, COMPLETENESS_LABELS } from './stats/charts.js';
 import {
     defaultLayout,
     sanitizeLayout,
@@ -277,6 +277,7 @@ function wireCross(data) {
     const selectA = document.getElementById('oer-stats-cross-a');
     const selectB = document.getElementById('oer-stats-cross-b');
     const exportLink = document.getElementById('oer-stats-cross-export');
+    const base = document.getElementById('oer-stats-cross-base');
     if (!selectA || !selectB) {
         return;
     }
@@ -290,6 +291,9 @@ function wireCross(data) {
         const model = data.cross[`${selectA.value}/${selectB.value}`];
         if (model) {
             paint('cross', renderCrossTable(model));
+            if (base) {
+                base.textContent = base.dataset.template.replace('%d', String(model.resources));
+            }
         }
         setQuery(exportLink, { dimension1: selectA.value, dimension2: selectB.value });
     }
@@ -312,7 +316,7 @@ export function initStatsPage() {
     for (const dimension of Object.keys(data.counts)) {
         paint(dimension, renderBarList(data.counts[dimension]));
     }
-    paint('completeness', renderCompletenessBar(data.completeness));
+    paint('completeness', renderCompletenessBar(data.completeness, { ...COMPLETENESS_LABELS, ...(labels.completeness || {}) }));
     wireCross(data);
     wireLayout(data, labels, repaintSubjects);
 }

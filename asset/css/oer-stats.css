@@ -167,7 +167,6 @@
 .oer-heat-2 { background: var(--oer-heat-2); color: var(--oer-ink); }
 .oer-heat-3 { background: var(--oer-heat-3); color: var(--oer-ink); }
 .oer-heat-4 { background: var(--oer-heat-4); color: #ffffff; }
-.oer-heat-5 { background: var(--oer-heat-5); color: #ffffff; }
 
 .oer-heat-legend {
     display: inline-block;
@@ -369,6 +368,43 @@
 
 .oer-stats-error {
     fill: var(--oer-bad);
+}
+
+/* The amounts of the bar, written: the marker repeats the colour of its part. */
+.oer-stats-key {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    margin: 0.25rem 0 0.75rem;
+    padding: 0;
+    list-style: none;
+}
+
+.oer-stats-key li::before {
+    content: "";
+    display: inline-block;
+    width: 0.75rem;
+    height: 0.75rem;
+    margin-right: 0.35rem;
+    vertical-align: -0.05rem;
+    background: var(--oer-ok);
+}
+
+.oer-stats-key .oer-stats-warning::before {
+    background: var(--oer-warn);
+}
+
+.oer-stats-key .oer-stats-error::before {
+    background: var(--oer-bad);
+}
+
+.oer-stats-card .oer-stats-reasons {
+    width: 100%;
+    min-width: 0;
+}
+
+.oer-stats-reasons + .oer-stats-reasons {
+    margin-top: 0.75rem;
 }
 
 /* Review service (TASK-111) ---------------------------------------------- */

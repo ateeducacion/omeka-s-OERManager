@@ -20,8 +20,11 @@ $days = static fn (?int $n): string => match ($n) {
 $decisions = $service['decisions'];
 $first = $service['firstTime'];
 $figures = [
-    [$service['waiting']['count'], $t('en espera ahora'), null === $service['waiting']['oldest'] ? ''
-        : sprintf($t('la más antigua, desde hace %s'), $days($service['waiting']['oldest']))],
+    [$service['waiting']['count'], $t('en espera ahora'), implode('; ', array_filter([
+        null === $service['waiting']['oldest'] ? ''
+            : sprintf($t('la más antigua, desde hace %s'), $days($service['waiting']['oldest'])),
+        0 === $service['waiting']['undated'] ? '' : sprintf($t('sin fecha conocida: %d'), $service['waiting']['undated']),
+    ]))],
     [$decisions['total'], $t('decisiones'), sprintf(
         $t('publicados: %d; rechazados: %d; descartados: %d'),
         $decisions['publish'],
@@ -40,7 +43,7 @@ $figures = [
         <a href="<?php echo $this->escapeHtmlAttr($exportUrl); ?>"><?php echo $e($t('Exportar CSV')); ?></a>
     </div>
     <p class="oer-stats-hint"><?php echo $e(null === $year
-        ? $t('Cuenta lo registrado en el historial de cada recurso educativo.')
+        ? $t('Las decisiones salen del historial de cada recurso educativo. Lo que está en espera son todas las propuestas de ahora.')
         : sprintf($t('Decisiones tomadas en %d, según el historial de cada recurso educativo. Lo que está en espera es siempre lo de ahora.'), $year)); ?></p>
     <dl class="oer-stats-figures">
         <?php foreach ($figures as [$value, $label, $detail]): ?>

@@ -6,6 +6,9 @@ namespace OERManager\Service\Stats;
 
 use OERManager\Service\IntegrityChecker;
 use OERManager\Service\Usage\UsageCounter;
+use OERManager\Service\Workflow\WorkflowEvent;
+use OERManager\Service\Workflow\WorkflowStatus;
+use Omeka\Api\Representation\ItemRepresentation;
 
 /**
  * The statistics of the catalogue (RF-007, RF-019, ADR-0004, TASK-006,
@@ -38,6 +41,8 @@ final class StatsReport
 
     private const OTHER_COURSE = 'Sin curso'; // @translate
 
+    private const NO_LICENCE = 'Sin licencia'; // @translate
+
     private CatalogSnapshot $catalogSnapshot;
     private DimensionFacts $dimensionFacts;
     private DimensionCounter $dimensionCounter;
@@ -51,6 +56,7 @@ final class StatsReport
     private SubjectCounts $subjectCounts;
     private CoverageMatrix $coverageMatrix;
     private ServiceFigures $serviceFigures;
+    private IssueBreakdown $issueBreakdown;
 
     public function __construct(
         CatalogSnapshot $catalogSnapshot,
@@ -80,6 +86,7 @@ final class StatsReport
         $this->subjectCounts = new SubjectCounts();
         $this->coverageMatrix = new CoverageMatrix();
         $this->serviceFigures = new ServiceFigures();
+        $this->issueBreakdown = new IssueBreakdown();
     }
 
     /**
@@ -114,6 +121,8 @@ final class StatsReport
         return [
             'dimensions' => self::DIMENSIONS,
             'completeness' => $completeness,
+            'issues' => $this->issueBreakdown->build(array_column($facts, 'issues')),
+            'bases' => $this->bases($facts),
             'truncated' => $dataset['truncated'],
             'year' => $year,
             'years' => $years,
@@ -155,6 +164,9 @@ final class StatsReport
                 ['warning', $result['warning']],
                 ['error', $result['error']],
             ];
+            foreach ($this->issueBreakdown->build(array_column($facts, 'issues')) as $issue) {
+                $rows[] = [($issue['blocks'] ? 'impide publicar: ' : 'aviso: ') . $issue['label'], $issue['count']];
+            }
             return $this->csv(['estado', 'conteo'], $rows, $dataset['truncated'], "oer-completitud$suffix.csv");
         }
 
@@ -301,7 +313,7 @@ final class StatsReport
         return null === $this->eventReader ? null : $this->serviceFigures->build(
             array_intersect_key($this->eventReader->all(), $facts),
             $year,
-            new \DateTimeImmutable()
+            array_column(array_filter(array_column($facts, 'proposal')), 'days')
         );
     }
 
@@ -314,17 +326,64 @@ final class StatsReport
     private function collect(bool $withStatus): array
     {
         $facts = [];
-        $result = $this->catalogSnapshot->walk(function (array $items) use (&$facts, $withStatus): void {
+        $now = new \DateTimeImmutable();
+        $result = $this->catalogSnapshot->walk(function (array $items) use (&$facts, $withStatus, $now): void {
             $page = $this->dimensionFacts->extract($items);
             foreach ($items as $item) {
-                $page[(int) $item->id()]['title'] = (string) $item->displayTitle();
+                $id = (int) $item->id();
+                $page[$id]['title'] = (string) $item->displayTitle();
+                $page[$id]['proposal'] = self::proposal($item, $now);
                 if ($withStatus) {
-                    $page[(int) $item->id()]['status'] = $this->integrityChecker->check($item, false)->getStatus();
+                    $integrity = $this->integrityChecker->check($item, false);
+                    $page[$id]['status'] = $integrity->getStatus();
+                    $page[$id]['issues'] = $integrity->getIssues();
                 }
             }
             $facts += $page;
         });
         return ['facts' => $facts, 'truncated' => $result['truncated']];
+    }
+
+    /**
+     * The wait of a REA in «Propuesto», read from its status as the menu and the
+     * list do, so a proposal older than the workflow events counts too (TASK-115).
+     *
+     * @return array{days:?int}|null null when it is not a proposal
+     */
+    private static function proposal(ItemRepresentation $item, \DateTimeImmutable $now): ?array
+    {
+        $status = WorkflowStatus::normalize((string) $item->value(WorkflowStatus::STATUS_TERM)?->value());
+        return WorkflowStatus::PROPOSED === $status
+            ? ['days' => WorkflowEvent::waiting($item, $now)['days'] ?? null]
+            : null;
+    }
+
+    /**
+     * How many REA have each dimension, so every block can say what it is made of (TASK-115).
+     *
+     * @param array<int, array<string, mixed>> $facts
+     * @return array<string, int>
+     */
+    private function bases(array $facts): array
+    {
+        $bases = [];
+        foreach (self::DIMENSIONS as $dimension) {
+            $bases[$dimension] = self::withDimensions($facts, $dimension);
+        }
+        return $bases;
+    }
+
+    /** @param array<int, array<string, mixed>> $facts */
+    private static function withDimensions(array $facts, string ...$dimensions): int
+    {
+        return count(array_filter($facts, static function (array $row) use ($dimensions): bool {
+            foreach ($dimensions as $dimension) {
+                if (in_array($row[$dimension] ?? null, [null, []], true)) {
+                    return false;
+                }
+            }
+            return true;
+        }));
     }
 
     /**
@@ -376,6 +435,11 @@ final class StatsReport
         }
         usort($out, static fn (array $a, array $b): int => $b['count'] <=> $a['count']
             ?: strnatcasecmp($a['label'], $b['label']));
+        // What is missing goes last, and only for the licence: every REA should have one.
+        $missing = 'licencia' === $dimension ? count($facts) - self::withDimensions($facts, $dimension) : 0;
+        if ($missing > 0) {
+            $out[] = ['label' => self::NO_LICENCE, 'count' => $missing];
+        }
         return $out;
     }
 
@@ -385,7 +449,7 @@ final class StatsReport
      * qualified with their course, the rest in natural label order.
      *
      * @param array<int, array<string, mixed>> $facts
-     * @return array{rows:list<string>, columns:list<string>, cells:list<list<int>>}
+     * @return array{rows:list<string>, columns:list<string>, cells:list<list<int>>, resources:int}
      */
     private function crossModel(array $facts, string $dimA, string $dimB, CurriculumMap $map): array
     {
@@ -407,7 +471,12 @@ final class StatsReport
                     += $count;
             }
         }
-        return ['rows' => array_map('strval', $rows), 'columns' => array_map('strval', $columns), 'cells' => $cells];
+        return [
+            'rows' => array_map('strval', $rows),
+            'columns' => array_map('strval', $columns),
+            'cells' => $cells,
+            'resources' => self::withDimensions($facts, $dimA, $dimB),
+        ];
     }
 
     /**
@@ -433,11 +502,12 @@ final class StatsReport
 
     private function labelFor(string $dimension, int|string $value, CurriculumMap $map): string
     {
-        return match ($dimension) {
-            'licencia' => (string) $value,
-            'materia' => $map->qualifiedSubjectLabel((int) $value),
-            default => $map->label((int) $value),
-        };
+        if ('licencia' === $dimension) {
+            return (string) $value;
+        }
+        $label = 'materia' === $dimension ? $map->qualifiedSubjectLabel((int) $value) : $map->label((int) $value);
+        // «Proyecto sin nombre»: said alone, «Sin nombre» does not tell what is missing.
+        return CurriculumMap::UNNAMED === $label ? self::DIMENSION_LABELS[$dimension] . ' sin nombre' : $label;
     }
 
     /** @param array<string,mixed> $query */
