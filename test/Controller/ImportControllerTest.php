@@ -249,10 +249,12 @@ final class ImportControllerTest extends TestCase
             $this->post = ['csrf' => 'valid', 'simulation' => (string) $id];
             $this->controller->importAction();
         }
+        $this->addJob(8, 'completed', [], $done);
         $this->post = ['csrf' => 'old', 'simulation' => '8'];
         $this->controller->importAction();
         $this->assertSame([], $this->dispatched);
         $this->assertCount(6, $this->errors);
+        $this->assertStringContainsString('caducado', $this->errors[5], 'the simulation is good; the form is not');
     }
 
     public function testASecondImportWaitsForTheFirst(): void

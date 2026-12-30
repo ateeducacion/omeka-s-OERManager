@@ -20,6 +20,9 @@ final class ImportLotCommandTest extends TestCase
     private ?array $received = null;
     private ?int $owner = null;
     private array $outcomes = ['created'];
+    /** @var list<string> */
+    private array $sql = [];
+    private int $lockAnswer = 1;
 
     protected function setUp(): void
     {
@@ -83,8 +86,21 @@ final class ImportLotCommandTest extends TestCase
                     $this->outcomes
                 )];
         });
+        $connection = new class (function (string $sql): int {
+            $this->sql[] = $sql;
+            return $this->lockAnswer;
+        }) {
+            public function __construct(private \Closure $answer)
+            {
+            }
+            public function fetchOne(string $sql): mixed
+            {
+                return ($this->answer)($sql);
+            }
+        };
         return new CliHarness([
             'Omeka\\ApiManager' => $api,
+            'Omeka\\Connection' => $connection,
             LotImporter::FACTORY => function (int $ownerId) use ($importer) {
                 $this->owner = $ownerId;
                 return $importer;
@@ -113,6 +129,30 @@ final class ImportLotCommandTest extends TestCase
         $this->assertNull($this->received['policy']->refusal('https://sub.gobiernodecanarias.org/a.pdf'));
         $result = json_decode((string) file_get_contents($this->dir . '/resultado.json'), true);
         $this->assertSame('rd-01', $result['lot']);
+    }
+
+    /** TASK-118: the same lock as the job of the administration, so the two never write at once. */
+    public function testDoesNotImportWhileAnotherImportRuns(): void
+    {
+        $file = $this->lotFile();
+        $this->assertSame(0, $this->cli()->run(new ImportLotCommand(), self::input($file)));
+        $this->assertStringContainsString('GET_LOCK', $this->sql[0]);
+        $this->assertStringContainsString('RELEASE_LOCK', $this->sql[1]);
+
+        $this->sql = [];
+        $this->lockAnswer = 0;
+        $this->received = null;
+        $this->assertSame(0, $this->cli()->run(new ImportLotCommand(), self::input($file, ['dryRun' => true])));
+        $this->assertSame([], $this->sql, 'a dry run needs no lock');
+
+        $this->received = null;
+        try {
+            $this->cli()->run(new ImportLotCommand(), self::input($file));
+            $this->fail('expected a refusal');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('another import', $e->getMessage());
+        }
+        $this->assertNull($this->received);
     }
 
     public function testASplitLotGetsItsOwnResultFileAndFailuresExitOne(): void

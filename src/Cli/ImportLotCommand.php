@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Cli;
 
+use OERManager\Service\Import\ImportLock;
 use OERManager\Service\Import\LotFile;
 use OERManager\Service\Import\LotImporter;
 use OERManager\Service\Import\LotUrlPolicy;
@@ -87,13 +88,15 @@ class ImportLotCommand extends AbstractOerCommand
 
         $dryRun = (bool) $input->value('dryRun');
         $factory = $this->services($context)->get(LotImporter::FACTORY);
-        $result = $factory((int) $user->id())->import($parsed, [
+        $import = static fn (): array => $factory((int) $user->id())->import($parsed, [
             'site' => $siteId,
             'contributor' => (string) $user->name(),
             'policy' => new LotUrlPolicy(array_values($hosts)),
             'maxBytes' => (int) $maxMb * 1024 * 1024,
             'dryRun' => $dryRun,
         ]);
+        $result = $dryRun ? $import()
+            : ImportLock::during($this->services($context)->get('Omeka\Connection'), $import);
 
         $target = self::resultPath($source, $dryRun);
         $encoded = json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES

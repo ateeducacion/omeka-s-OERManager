@@ -137,8 +137,15 @@ class LotImporter
         $resolved = $this->resolve($record, $dropped);
         $media = $this->screenMedia($record['media'], $options, $dryRun && !($options['probe'] ?? false));
         if ($dryRun) {
-            return ['outcome' => 'would_create', 'dropped' => $dropped,
+            $row = ['outcome' => 'would_create', 'dropped' => $dropped,
                 'media' => array_map(static fn (array $m): array => $m['row'], $media)];
+            // The import goes on without a thumbnail it cannot fetch, so this is the moment to say it.
+            $probe = $options['probe'] ?? false;
+            $thumbnail = $probe ? $record['thumbnail'] : null;
+            if (null !== $thumbnail && isset($this->vet($thumbnail, $options, false)['refusal'])) {
+                $row['warnings'] = ['thumbnail_refused'];
+            }
+            return $row;
         }
         if (null === $itemSet) {
             $itemSet = $this->createItemSet($lot);

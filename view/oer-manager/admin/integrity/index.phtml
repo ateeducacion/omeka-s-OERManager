@@ -76,7 +76,7 @@ $pageUrl = fn (int $n): string => $this->url('admin/oer-manager-integrity', [], 
         <tr>
             <td><?php echo $e($t($reason['label'])); ?></td>
             <td><?php echo $e($reason['blocks'] ? $t('Sí') : $t('No')); ?></td>
-            <td><?php echo (int) $reason['count']; ?></td>
+            <td><?php echo $e((string) (int) $reason['count']); ?></td>
         </tr>
         <?php endforeach; ?>
     </tbody>

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Job;
 
+use OERManager\Service\Import\ImportLock;
 use OERManager\Service\Import\LotFile;
 use OERManager\Service\Import\LotImporter;
 use OERManager\Service\Import\LotUrlPolicy;
@@ -24,22 +25,13 @@ use Omeka\Job\AbstractJob;
  */
 class ImportLotJob extends AbstractJob
 {
-    private const LOCK = "CONCAT('oermanager-import-', MD5(DATABASE()))";
-
     public function perform(): void
     {
         $dryRun = (bool) $this->getArg('dry_run', true);
-        $connection = $dryRun ? null : $this->getServiceLocator()->get('Omeka\Connection');
-        if (null !== $connection && !self::lock($connection)) {
-            throw new \RuntimeException('OERManager import: another import is running. Nothing was imported.');
-        }
-        try {
-            $result = $this->import($dryRun);
-        } finally {
-            if (null !== $connection) {
-                self::unlock($connection);
-            }
-        }
+        $result = $dryRun ? $this->import(true) : ImportLock::during(
+            $this->getServiceLocator()->get('Omeka\Connection'),
+            fn (): array => $this->import(false)
+        );
         $this->job->setArgs(array_merge((array) $this->job->getArgs(), [
             'counts' => array_count_values(array_column($result['resources'], 'outcome')),
             'result' => PackedJson::pack($result),
@@ -75,28 +67,5 @@ class ImportLotJob extends AbstractJob
                     . (isset($row['reason']) ? " ({$row['reason']})" : ''));
             },
         ]);
-    }
-
-    /**
-     * One import writes at a time: two at once would each miss what the other is creating. The lock belongs to
-     * the database session, so it disappears with a job that is killed. A database without this function
-     * (SQLite, in development) goes on without it.
-     */
-    private static function lock(object $connection): bool
-    {
-        try {
-            return '0' !== (string) $connection->fetchOne('SELECT GET_LOCK(' . self::LOCK . ', 0)');
-        } catch (\Throwable $e) {
-            return true;
-        }
-    }
-
-    private static function unlock(object $connection): void
-    {
-        try {
-            $connection->fetchOne('SELECT RELEASE_LOCK(' . self::LOCK . ')');
-        } catch (\Throwable $e) {
-            // The session ends with the job, and the lock with it.
-        }
     }
 }

@@ -283,5 +283,5 @@ OmekaS-LearningObject#41 is closed: its PR #42 added `ingest_url` to the `Learni
 TASK-118, [ADR-0054](../../decisions/0054-import-lot-from-the-administration.md). «Importar lote» runs the same importer as an Omeka job. The lot format does not change.
 
 - **The result is the same `oermanager-lot-result/1`.** It has `"stopped": true` only when somebody stopped the job; the resources that were not reached are not in it.
-- **The simulation of the screen also asks for each file** (HEAD). A file that does not answer, or passes the limit, is reported before importing. `--dry-run` of the command still fetches nothing.
+- **The simulation of the screen also asks for each file** (HEAD). A file that does not answer, or passes the limit, is reported before importing; the thumbnail too, as the warning `thumbnail_refused`. `--dry-run` of the command still fetches nothing.
 - **Where they are.** In the arguments of the job: `lot` and `result`, each one base64 of gzip of the JSON, and `counts`, the resources by outcome. `GET /api/jobs/:id` gives them in `o:args`.

@@ -716,4 +716,21 @@ final class LotImporterTest extends TestCase
         $this->importer()->import($lot, self::options(true));
         $this->assertSame([], $this->probed, 'without probe a dry run asks for nothing (oer:import-lot)');
     }
+
+    /** The import only warns about a thumbnail it cannot fetch, so the simulation has to say it before. */
+    public function testADryRunWithProbeReportsAThumbnailThatCannotBeFetched(): void
+    {
+        $this->probes[self::HOST . 't.jpg'] = ['status' => 404, 'location' => null, 'size' => null];
+        $lot = self::parsed(self::record(['media' => []]));
+
+        $result = $this->importer()->import($lot, self::options(true) + ['probe' => true]);
+        $this->assertSame('would_create', $result['resources'][0]['outcome']);
+        $this->assertSame(['thumbnail_refused'], $result['resources'][0]['warnings']);
+        $this->assertSame([], $this->creates);
+
+        $this->probed = [];
+        $result = $this->importer()->import($lot, self::options(true));
+        $this->assertSame([], $this->probed);
+        $this->assertArrayNotHasKey('warnings', $result['resources'][0]);
+    }
 }

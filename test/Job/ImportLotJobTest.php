@@ -125,6 +125,20 @@ final class ImportLotJobTest extends TestCase
         $this->assertNull($this->options);
     }
 
+    /** GET_LOCK answers NULL on an error, and a broken connection throws: neither is a lock. */
+    public function testALockThatFailsStopsTheImport(): void
+    {
+        foreach ([null, new \RuntimeException('MySQL server has gone away')] as $this->lockAnswer) {
+            try {
+                $this->runJob();
+                $this->fail('expected a refusal');
+            } catch (\RuntimeException $e) {
+                $this->assertStringContainsString('Nothing was imported', $e->getMessage());
+            }
+        }
+        $this->assertNull($this->options);
+    }
+
     public function testTheLockIsReleasedAlsoWhenTheImportFails(): void
     {
         $this->importFails = new \LogicException('broken');
