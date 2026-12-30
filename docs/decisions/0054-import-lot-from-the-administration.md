@@ -36,7 +36,7 @@ already had a button.
    `GET /api/jobs/:id` gives them in `o:args` (`lot`, `result`, `counts`), so a tool can read the result.
 5. **One import writes at a time**, from the screen or the console, with a lock of the database
    (`GET_LOCK`). Without the lock nothing is imported. SQLite, which is only for development, has no such lock and
-   relies on the check of the screen.
+   relies on the check of the screen, which does not see the console: there, run one import at a time.
 6. An import can be stopped between two resources. Running it again goes on, because what is already imported is
    skipped.
 
