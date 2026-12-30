@@ -277,3 +277,11 @@ OmekaS-LearningObject#41 is closed: its PR #42 added `ingest_url` to the `Learni
 - **Packages already loaded as ZIP** are not converted by a rerun, because their key is skipped: delete the item and rerun the lot.
 - **Verified in a disposable Omeka S 4.2.1** (PHP 8.4, LearningObjectAdapter `655ed0b`), with the real command and small packages made with `simple-scorm-packager`: SCORM 1.2 and 2004 are deployed and open in a browser; deleting the item removes the ZIP and the unpacked files; a ZIP without a manifest, and any package with the module disabled, fall back to ZIP with `scorm_reason`; a rerun skips them.
 - **Not verified yet:** packages from Recursos Digitales, and large ones.
+
+## Addendum 9 (2026-12-30): the lot from the administration
+
+TASK-118, [ADR-0054](../../decisions/0054-import-lot-from-the-administration.md). «Importar lote» runs the same importer as an Omeka job. The lot format does not change.
+
+- **The result is the same `oermanager-lot-result/1`.** It has `"stopped": true` only when somebody stopped the job; the resources that were not reached are not in it.
+- **The simulation of the screen also asks for each file** (HEAD). A file that does not answer, or passes the limit, is reported before importing; the thumbnail too, as the warning `thumbnail_refused`. `--dry-run` of the command still fetches nothing.
+- **Where they are.** In the arguments of the job: `lot` and `result`, each one base64 of gzip of the JSON, and `counts`, the resources by outcome. `GET /api/jobs/:id` gives them in `o:args`.

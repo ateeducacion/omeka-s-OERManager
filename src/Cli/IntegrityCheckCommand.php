@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OERManager\Cli;
 
+use OERManager\Job\IntegrityReportJob;
 use OERManager\Job\ResyncDerivedValues;
 use OERManager\Service\IntegrityChecker;
 use OERManager\Service\IntegrityResult;
@@ -40,26 +41,15 @@ final class IntegrityCheckCommand extends AbstractOerCommand
             return 0;
         }
 
-        $checker = $services->get(IntegrityChecker::class);
         $api = $context->omeka()->getApi();
-        $rows = [];
-        $count = [IntegrityResult::STATUS_ERROR => 0, IntegrityResult::STATUS_WARNING => 0];
-        foreach ($ids as $id) {
-            $rea = $api->read('items', $id)->getContent();
-            $result = $checker->check($rea, true);
-            if ($result->isOk()) {
-                continue;
-            }
-            $count[$result->getStatus()]++;
-            foreach ($result->getIssues() as $issue) {
-                $rows[] = ['id' => $id, 'title' => (string) $rea->displayTitle(), 'status' => $result->getStatus(),
-                    'severity' => $issue['severity'], 'code' => $issue['code'], 'field' => $issue['field'],
-                    'message' => $issue['message']];
-            }
-        }
+        ['counts' => $count, 'rows' => $rows] = IntegrityReportJob::report(
+            $ids,
+            static fn (int $id): object => $api->read('items', $id)->getContent(),
+            $services->get(IntegrityChecker::class)
+        );
 
         $context->output()->formatted($rows, OutputFormat::Table);
-        $checked = count($ids) . ' REA checked: ';
+        $checked = $count['checked'] . ' REA checked: ';
         if ($rows === []) {
             $context->reporter()->success($checked . 'no issues.');
             return 0;

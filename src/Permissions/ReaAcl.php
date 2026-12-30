@@ -6,7 +6,9 @@ namespace OERManager\Permissions;
 
 use OERManager\Controller\Admin\AiBatchController;
 use OERManager\Controller\Admin\GovernanceBatchController;
+use OERManager\Controller\Admin\ImportController;
 use OERManager\Controller\Admin\IndexController;
+use OERManager\Controller\Admin\IntegrityController;
 use OERManager\Controller\Admin\ReaWizardController;
 use OERManager\Controller\Admin\StatsController;
 use OERManager\Controller\Site\UsageController;
@@ -165,6 +167,9 @@ final class ReaAcl
         // TASK-076, TASK-085: the resync of derived values (subject, seal) writes every REA.
         IndexController::class => ['config', 'resync-derived'],
         GovernanceBatchController::class => [GovernanceBatchController::PRIVILEGE_UNDO_ANY],
+        // TASK-118: the import writes in a curator's name and asks other servers for files; the report reads every REA.
+        ImportController::class => ['index', 'simulate', 'import', 'result', 'download'],
+        IntegrityController::class => ['index', 'launch', 'download'],
     ];
 
     /**
@@ -191,7 +196,7 @@ final class ReaAcl
                 $acl->allow($role, $resource, $privileges);
             }
         }
-        $acl->deny(self::DENIED_ALLOW_ALL_ROLES, array_keys(self::GRANTS));
+        $acl->deny(self::DENIED_ALLOW_ALL_ROLES, array_keys(self::GRANTS + self::ADMIN_ONLY));
         // ADR-0051: the count of uses comes from visitors; UsageCounter decides what counts.
         $acl->allow(null, UsageController::class);
         // ADR-0026 layer 1: only on the module's roles, which hold no rule of

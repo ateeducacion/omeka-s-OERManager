@@ -304,6 +304,21 @@ final class ModuleConfigTest extends TestCase
         $this->assertSame(\OERManager\Controller\Admin\ReaWizardController::class, $route['defaults']['controller']);
     }
 
+    /** TASK-118: the import and the integrity report have their page, and only who may open it sees the entry. */
+    public function testImportAndIntegrityHaveRouteAndMenuEntry(): void
+    {
+        $pages = array_column($this->config['navigation']['AdminModule'][0]['pages'], null, 'route');
+        foreach (['import' => 'ImportController', 'integrity' => 'IntegrityController'] as $path => $name) {
+            $controller = 'OERManager\\Controller\\Admin\\' . $name;
+            $route = $this->config['router']['routes']['admin']['child_routes']['oer-manager-' . $path]['options'];
+            $this->assertSame("/oer-manager/{$path}[/:action]", $route['route']);
+            $this->assertSame($controller, $route['defaults']['controller']);
+            $this->assertArrayHasKey($controller, $this->config['controllers']['factories']);
+            $entry = $pages['admin/oer-manager-' . $path];
+            $this->assertSame([$controller, 'index'], [$entry['resource'], $entry['privilege']]);
+        }
+    }
+
     public function testModuleIniDeclaresOmeka40Constraint(): void
     {
         $ini = parse_ini_file(self::MODULE_ROOT . '/config/module.ini', true);

@@ -11,6 +11,10 @@ What changes for the people who use, install or run OERManager. The format follo
 
 - The list of resources can be filtered by those without a course, a subject, saberes or criteria, and by «Todos menos
   los descartados». (TASK-116)
+- «Importar lote», for global administrators: upload a `lote.json`, simulate it and import it from the result, without a
+  console. It does the same as `oer:import-lot`, and its simulation also checks that the files respond. (TASK-118)
+- «Integridad», for global administrators: the report of `oer:integrity-check`, resource by resource, with its CSV.
+  (TASK-118)
 
 ### Changed
 

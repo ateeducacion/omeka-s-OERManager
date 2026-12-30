@@ -82,6 +82,20 @@ return [
             Controller\Admin\StatsController::class => function ($container) {
                 return new Controller\Admin\StatsController($container->get(Service\Stats\StatsReport::class));
             },
+            // TASK-118: a lot and the integrity report, without a console.
+            Controller\Admin\ImportController::class => fn ($container) => new Controller\Admin\ImportController(
+                $container->get(Service\Governance\BatchJobLookup::class),
+                $container->get('Omeka\Job\Dispatcher'),
+                $container->get('Omeka\ApiManager'),
+                $container->get(Service\ReaSite::class),
+                $container->get('Omeka\Logger')
+            ),
+            Controller\Admin\IntegrityController::class => fn ($container) => new Controller\Admin\IntegrityController(
+                $container->get(Service\Governance\BatchJobLookup::class),
+                $container->get('Omeka\Job\Dispatcher'),
+                new Service\Stats\CsvExport(),
+                $container->get('Omeka\Logger')
+            ),
             Controller\Admin\GovernanceBatchController::class => function ($container) {
                 return new Controller\Admin\GovernanceBatchController(
                     $container->get(Service\Governance\BatchSelection::class),
@@ -974,6 +988,36 @@ return [
                         ],
                         'may_terminate' => true,
                     ],
+                    'oer-manager-import' => [
+                        'type' => Segment::class,
+                        'options' => [
+                            'route' => '/oer-manager/import[/:action]',
+                            'constraints' => [
+                                'action' => '[a-zA-Z][a-zA-Z0-9_-]*',
+                            ],
+                            'defaults' => [
+                                '__NAMESPACE__' => 'OERManager\Controller\Admin',
+                                'controller' => Controller\Admin\ImportController::class,
+                                'action' => 'index',
+                            ],
+                        ],
+                        'may_terminate' => true,
+                    ],
+                    'oer-manager-integrity' => [
+                        'type' => Segment::class,
+                        'options' => [
+                            'route' => '/oer-manager/integrity[/:action]',
+                            'constraints' => [
+                                'action' => '[a-zA-Z][a-zA-Z0-9_-]*',
+                            ],
+                            'defaults' => [
+                                '__NAMESPACE__' => 'OERManager\Controller\Admin',
+                                'controller' => Controller\Admin\IntegrityController::class,
+                                'action' => 'index',
+                            ],
+                        ],
+                        'may_terminate' => true,
+                    ],
                     'oer-manager-batch' => [
                         'type' => Segment::class,
                         'options' => [
@@ -1066,6 +1110,19 @@ return [
                         'label' => 'Estadísticas', // @translate
                         'route' => 'admin/oer-manager-stats',
                         'resource' => Controller\Admin\StatsController::class,
+                        'privilege' => 'index',
+                    ],
+                    // TASK-118: global administrator only, as Configuración.
+                    [
+                        'label' => 'Importar lote', // @translate
+                        'route' => 'admin/oer-manager-import',
+                        'resource' => Controller\Admin\ImportController::class,
+                        'privilege' => 'index',
+                    ],
+                    [
+                        'label' => 'Integridad', // @translate
+                        'route' => 'admin/oer-manager-integrity',
+                        'resource' => Controller\Admin\IntegrityController::class,
                         'privilege' => 'index',
                     ],
                 ],

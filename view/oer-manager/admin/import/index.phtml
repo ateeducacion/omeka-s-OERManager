@@ -1,0 +1,114 @@
+<?php
+/**
+ * «Importar lote» (TASK-118): the form that simulates a lot, and the last runs.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var array{curator:string, hosts:string, max_mb:string} $form
+ * @var array<int,string> $curators
+ * @var ?int $siteId
+ * @var string $csrf
+ * @var list<array{id:int, state:string, started:?string, args:array<string,mixed>}> $recent
+ */
+
+use OERManager\Service\Import\JobState;
+
+$this->htmlElement('body')->appendAttribute('class', 'oer-manager import');
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$a = $this->plugin('escapeHtmlAttr');
+
+$states = [
+    JobState::RUNNING => $t('En curso'),
+    JobState::NOT_STARTED => $t('No ha empezado'),
+    JobState::SILENT => $t('Sin terminar'),
+    JobState::DONE => $t('Terminada'),
+    JobState::STOPPED => $t('Detenida'),
+    JobState::FAILED => $t('Ha fallado'),
+];
+$ready = null !== $siteId && [] !== $curators;
+?>
+
+<?php echo $this->pageTitle($t('Importar lote'), 1, $t('OER Manager')); ?>
+
+<?php if (null === $siteId): ?>
+<p><?php echo $e($t('Falta elegir el sitio REA, donde entran los recursos.')); ?>
+    <a href="<?php echo $a($this->url('admin/oer-manager', ['action' => 'config'])); ?>"><?php echo $e($t('Abrir la configuración')); ?></a></p>
+<?php elseif ([] === $curators): ?>
+<p><?php echo $e($t('No hay ninguna persona activa con el rol de curador.')); ?></p>
+<?php endif; ?>
+
+<?php if ($ready): ?>
+<form method="post" enctype="multipart/form-data"
+      action="<?php echo $a($this->url('admin/oer-manager-import', ['action' => 'simulate'])); ?>">
+    <div id="page-actions">
+        <button type="submit" class="button"><?php echo $e($t('Simular')); ?></button>
+    </div>
+    <p><?php echo $e($t('Primero se simula: se comprueba el lote y que sus ficheros responden, sin guardar nada. Después puedes importarlo desde el resultado.')); ?></p>
+    <input type="hidden" name="csrf" value="<?php echo $a($csrf); ?>">
+    <div class="field required">
+        <div class="field-meta">
+            <label for="oer-lot"><?php echo $e($t('Fichero del lote')); ?></label>
+            <div class="field-description" id="oer-lot-help"><?php echo $e($t('El lote.json, de 5 MB como máximo.')); ?></div>
+        </div>
+        <div class="inputs">
+            <input type="file" id="oer-lot" name="lot" accept=".json,application/json" required aria-describedby="oer-lot-help">
+        </div>
+    </div>
+    <div class="field required">
+        <div class="field-meta">
+            <label for="oer-lot-curator"><?php echo $e($t('Quién propone los recursos')); ?></label>
+            <div class="field-description" id="oer-lot-curator-help"><?php echo $e($t('Será su propietario, y su nombre queda en el historial.')); ?></div>
+        </div>
+        <div class="inputs">
+            <select id="oer-lot-curator" name="curator" required aria-describedby="oer-lot-curator-help">
+                <option value=""><?php echo $e($t('Elige una persona…')); ?></option>
+                <?php foreach ($curators as $id => $name): ?>
+                <option value="<?php echo (int) $id; ?>"<?php echo (string) $id === $form['curator'] ? ' selected' : ''; ?>><?php echo $e($name); ?></option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+    </div>
+    <div class="field required">
+        <div class="field-meta">
+            <label for="oer-lot-hosts"><?php echo $e($t('Servidores permitidos')); ?></label>
+            <div class="field-description" id="oer-lot-hosts-help"><?php echo $e($t('Solo se descargan ficheros de ellos. Uno por línea; con un punto delante valen también sus subdominios, por ejemplo .gobiernodecanarias.org.')); ?></div>
+        </div>
+        <div class="inputs">
+            <textarea id="oer-lot-hosts" name="hosts" rows="3" required aria-describedby="oer-lot-hosts-help"><?php echo $e($form['hosts']); ?></textarea>
+        </div>
+    </div>
+    <div class="field">
+        <div class="field-meta">
+            <label for="oer-lot-max"><?php echo $e($t('Tamaño máximo de cada fichero, en MB')); ?></label>
+        </div>
+        <div class="inputs">
+            <input type="number" id="oer-lot-max" name="max_mb" min="1" max="99999" value="<?php echo $a($form['max_mb']); ?>">
+        </div>
+    </div>
+</form>
+<?php endif; ?>
+
+<?php if ([] !== $recent): ?>
+<h2><?php echo $e($t('Últimas ejecuciones')); ?></h2>
+<table class="tablesaw" data-tablesaw-mode="stack">
+    <thead>
+        <tr>
+            <th scope="col"><?php echo $e($t('Lote')); ?></th>
+            <th scope="col"><?php echo $e($t('Qué se hizo')); ?></th>
+            <th scope="col"><?php echo $e($t('Fecha')); ?></th>
+            <th scope="col"><?php echo $e($t('Estado')); ?></th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php foreach ($recent as $job): ?>
+        <tr>
+            <td><a href="<?php echo $a($this->url('admin/oer-manager-import', ['action' => 'result'], ['query' => ['id' => $job['id']]])); ?>"><?php echo $e((string) ($job['args']['lot_key'] ?? $job['id'])); ?></a></td>
+            <td><?php echo $e(($job['args']['dry_run'] ?? true) ? $t('Simulación') : $t('Importación')); ?></td>
+            <td><?php echo null === $job['started'] ? '' : $e($this->i18n()->dateFormat(new \DateTime($job['started']), 'medium', 'short')); ?></td>
+            <td><?php echo $e($states[$job['state']]); ?></td>
+        </tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php endif; ?>

@@ -165,7 +165,10 @@ Rollback: `oer:config-import` of the earlier copy.
 
 ## 8. Existing REA
 
-1. `omeka-s-cli oer:integrity-check --csv > integrity.csv`: the starting point.
+No console is needed, except for point 2.
+
+1. OER Manager › Integridad, «Preparar el informe», and download the CSV: the starting point. With a console,
+   `omeka-s-cli oer:integrity-check --csv > integrity.csv`.
 2. If they carry axes of an earlier vocabulary, set the new axes in the configuration and, at once, migrate them:
    `oer:migrate-axes <mapping.json> --from <id> --to <id> --as <curator's e-mail>` simulates; add `--write` after
    reading the result. Keep the report: `--revert` needs it.
@@ -177,10 +180,20 @@ queue.
 
 ## 9. Import, lot by lot
 
-1. `omeka-s-cli oer:import-lot lote.json --site <REA site> --as <curator's e-mail> --allow-host <hosts> --dry-run`
-2. Read `resultado.dry-run.json`. Then the same without `--dry-run`. It can run again: what is already imported
-   is skipped.
-3. Check a sample in the queue before the next lot. Everything arrives private and in «Propuesto».
+A global administrator does it from Omeka, without a console (ADR-0054). Omeka must be able to start background jobs,
+and the server must reach the servers of the files.
+
+1. OER Manager › Importar lote: upload `lote.json`, choose the curator who proposes the resources, write the allowed
+   servers and simulate. No resource is created; the lot and its result stay in the Omeka job.
+2. Read the result, and import from that same page. It can run again: what is already imported is skipped. To stop
+   it, use the page of the Omeka job.
+3. When the import ends, read «Qué revisar» in its result. A resource whose file could not be fetched is created
+   without it, and importing again skips that resource. Delete it, correct the cause (the file, the allowed servers
+   or the size limit) and start from a new simulation.
+4. Check a sample in the queue before the next lot. Everything arrives private and in «Propuesto».
+
+With a console, the same: `omeka-s-cli oer:import-lot lote.json --site <REA site> --as <curator's e-mail>
+--allow-host <hosts> --dry-run`, read `resultado.dry-run.json`, and then without `--dry-run`.
 
 Rollback: the REA of a lot share an item set; delete them from there after looking at them.
 

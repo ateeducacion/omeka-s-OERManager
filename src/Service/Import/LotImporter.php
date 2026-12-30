@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OERManager\Service\Import;
 
 use OERManager\Media\Ingester\WizardIngester;
+use OERManager\Permissions\ReaAcl;
 use OERManager\Service\Curation\CurationWriter;
 use OERManager\Service\Governance\IntegrityPolicy;
 use OERManager\Service\GovernanceService;
@@ -30,6 +31,13 @@ class LotImporter
     public const RESULT_FORMAT = 'oermanager-lot-result/1';
     /** Media ingester of the LearningObjectAdapter module, which unpacks a SCORM package and renders it. */
     private const SCORM_INGESTER = 'LearningObject';
+    /**
+     * A guard against a runaway download, not a rule about resources: the migration loads packages over
+     * 100 MB as downloadable files (spec addendum 7). 1 GB is also what the ExeLearning module extracts.
+     */
+    public const DEFAULT_MAX_MB = 1024;
+    /** Roles that may own and propose an imported REA. */
+    public const OWNER_ROLES = [ReaAcl::CURATOR, 'global_admin'];
     /** Redirect hops followed, each checked against the URL policy. */
     private const MAX_REDIRECTS = 3;
     /** Service name of the factory `fn (int $ownerId): LotImporter` (module.config.php). */
@@ -71,49 +79,78 @@ class LotImporter
     }
 
     /**
+     * `probe` makes a dry run ask each file's server for its size, as the import does; it still downloads
+     * nothing. `shouldStop` is asked before each resource and `onRow` receives its row, how many are done and
+     * the total: the job of the «Importar lote» screen uses the three (TASK-118).
+     *
      * @param array<string,mixed> $parsed LotFile::parse() without file-level errors
-     * @param array{site:int, contributor:string, policy:LotUrlPolicy, maxBytes:int, dryRun:bool} $options
+     * @param array{site:int, contributor:string, policy:LotUrlPolicy, maxBytes:int, dryRun:bool, probe?:bool,
+     *   shouldStop?:callable():bool, onRow?:callable(array<string,mixed>, int, int):void} $options
      * @return array<string,mixed> the `oermanager-lot-result/1` object (spec section 5)
      */
     public function import(array $parsed, array $options): array
     {
-        $dryRun = $options['dryRun'];
         $lot = $parsed['lot'];
         $this->reaClassId = $this->lookup->reaClassId();
         $itemSet = $this->lookup->lotItemSetId($lot['key']);
         $rows = [];
+        $stopped = false;
         foreach ($parsed['records'] as $record) {
-            $row = ['key' => $record['key']];
-            if ([] !== $record['errors']) {
-                $rows[] = $row + ['outcome' => 'failed', 'reason' => implode(' ', $record['errors'])];
-                continue;
+            if (isset($options['shouldStop']) && ($options['shouldStop'])()) {
+                $stopped = true;
+                break;
             }
-            $existing = $this->lookup->existingItemId($record['key']);
-            if (null !== $existing) {
-                $rows[] = $row + ['outcome' => 'skipped', 'item' => $existing];
-                continue;
+            $rows[] = $row = ['key' => $record['key']] + $this->record($record, $lot, $itemSet, $options);
+            if (isset($options['onRow'])) {
+                ($options['onRow'])($row, count($rows), count($parsed['records']));
             }
-            $dropped = $record['dropped'];
-            $resolved = $this->resolve($record, $dropped);
-            $media = $this->screenMedia($record['media'], $options, $dryRun);
-            if ($dryRun) {
-                $rows[] = $row + ['outcome' => 'would_create', 'dropped' => $dropped,
-                    'media' => array_map(static fn (array $m): array => $m['row'], $media)];
-                continue;
-            }
-            if (null === $itemSet) {
-                $itemSet = $this->createItemSet($lot);
-            }
-            $rows[] = $row + $this->create($record, $resolved, $media, $itemSet, $options) + ['dropped' => $dropped];
         }
         return [
             'format' => self::RESULT_FORMAT,
             'lot' => $lot['key'],
             'item_set' => $itemSet,
-            'dry_run' => $dryRun,
+            'dry_run' => $options['dryRun'],
             'unknown_keys' => $parsed['unknown'],
             'resources' => $rows,
-        ];
+        ] + ($stopped ? ['stopped' => true] : []);
+    }
+
+    /**
+     * One record of the lot. Creates the lot's item set with the first resource that needs it.
+     *
+     * @param array<string,mixed> $record
+     * @param array{key:string,title:string,description:string} $lot
+     * @param array<string,mixed> $options
+     * @return array<string,mixed> its row of the report, without the key
+     */
+    private function record(array $record, array $lot, ?int &$itemSet, array $options): array
+    {
+        if ([] !== $record['errors']) {
+            return ['outcome' => 'failed', 'reason' => implode(' ', $record['errors'])];
+        }
+        $existing = $this->lookup->existingItemId($record['key']);
+        if (null !== $existing) {
+            return ['outcome' => 'skipped', 'item' => $existing];
+        }
+        $dryRun = $options['dryRun'];
+        $dropped = $record['dropped'];
+        $resolved = $this->resolve($record, $dropped);
+        $media = $this->screenMedia($record['media'], $options, $dryRun && !($options['probe'] ?? false));
+        if ($dryRun) {
+            $row = ['outcome' => 'would_create', 'dropped' => $dropped,
+                'media' => array_map(static fn (array $m): array => $m['row'], $media)];
+            // The import goes on without a thumbnail it cannot fetch, so this is the moment to say it.
+            $probe = $options['probe'] ?? false;
+            $thumbnail = $probe ? $record['thumbnail'] : null;
+            if (null !== $thumbnail && isset($this->vet($thumbnail, $options, false)['refusal'])) {
+                $row['warnings'] = ['thumbnail_refused'];
+            }
+            return $row;
+        }
+        if (null === $itemSet) {
+            $itemSet = $this->createItemSet($lot);
+        }
+        return $this->create($record, $resolved, $media, $itemSet, $options) + ['dropped' => $dropped];
     }
 
     /**
@@ -177,12 +214,12 @@ class LotImporter
      * @param array<string,mixed> $options
      * @return list<array{entry:array<string,string>, allowed:bool, row:array<string,mixed>}>
      */
-    private function screenMedia(array $media, array $options, bool $dryRun): array
+    private function screenMedia(array $media, array $options, bool $urlOnly): array
     {
         $out = [];
         foreach ($media as $entry) {
             $row = ['url' => $entry['url'], 'role' => $entry['role']];
-            $vetted = $this->vet($entry['url'], $options, $dryRun);
+            $vetted = $this->vet($entry['url'], $options, $urlOnly);
             if (isset($vetted['refusal'])) {
                 $out[] = ['entry' => $entry, 'allowed' => false,
                     'row' => $row + ['outcome' => 'refused', 'reason' => $vetted['refusal']]];
@@ -198,19 +235,19 @@ class LotImporter
      * Security review of 2026-12-18: the URL policy applies to every redirect hop, not only to the URL in the
      * file, and the size must be announced and within the limit, so a server cannot lead the download to
      * another host or past the cap. The import then downloads the final URL itself, once, without redirects
-     * and capped while reading (LotFetcher::download), and ingests the local copy. A dry run fetches nothing,
-     * so it checks only the URL in the file.
+     * and capped while reading (LotFetcher::download), and ingests the local copy. A dry run without
+     * `probe` asks nothing outside, so it checks only the URL in the file.
      *
      * @param array<string,mixed> $options
      * @return array{url:string}|array{refusal:string}
      */
-    private function vet(string $url, array $options, bool $dryRun): array
+    private function vet(string $url, array $options, bool $urlOnly): array
     {
         $refusal = $options['policy']->refusal($url);
         if (null !== $refusal) {
             return ['refusal' => $refusal];
         }
-        if ($dryRun) {
+        if ($urlOnly) {
             return ['url' => $url];
         }
         for ($hop = 0; $hop <= self::MAX_REDIRECTS; $hop++) {

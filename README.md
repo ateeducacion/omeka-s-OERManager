@@ -60,6 +60,9 @@ and reported as `scorm_as_zip`, with the cause in `scorm_reason`. Try a lot with
 omeka-s-cli oer:import-lot lote.json --site 7 --as curadora@example.org --allow-host .gobiernodecanarias.org --dry-run
 ```
 
+Without a console, a global administrator does the same from OER Manager › Importar lote, and gets the integrity
+report from OER Manager › Integridad (ADR-0054).
+
 `--skip-extensions` (or `OMEKA_S_CLI_SKIP_EXTENSIONS=1`) makes omeka-s-cli ignore these commands.
 
 ## Development and coverage

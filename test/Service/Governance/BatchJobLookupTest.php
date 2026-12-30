@@ -278,4 +278,19 @@ final class BatchJobLookupTest extends TestCase
         // Killed hours ago: Omeka never marks it, so it must not block launching forever.
         $this->assertFalse($lookup([$this->job('Ai\Batch', 3, 'in_progress', [], 1, '2026-11-25T09:00:00+00:00')])->isActive('Ai\Batch'));
     }
+
+    /** TASK-118: the last jobs of one class, whoever launched them and in any state. */
+    public function testLatestListsTheJobsOfOneClassNewestFirst(): void
+    {
+        $lookup = new BatchJobLookup($this->entityManager(null, [
+            $this->job('App\Import', 3, 'completed', ['lot_key' => 'a'], 4),
+            $this->job('App\Import', 5, 'in_progress', ['lot_key' => 'b'], 6),
+            $this->job('App\Other', 3, 'completed', [], 7),
+        ]));
+        $rows = $lookup->latest('App\Import', 10);
+        $this->assertSame([6, 4], array_column($rows, 'id'));
+        $this->assertSame(['in_progress', 'completed'], array_column($rows, 'status'));
+        $this->assertSame(['lot_key' => 'b'], $rows[0]['args']);
+        $this->assertCount(1, $lookup->latest('App\Import', 1));
+    }
 }

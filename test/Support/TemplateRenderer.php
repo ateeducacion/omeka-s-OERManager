@@ -61,6 +61,16 @@ final class TemplateRenderer
         return '/' . $route . '/' . implode('/', $params) . ('' === $query ? '' : '?' . $query);
     }
 
+    public function i18n(): object
+    {
+        return new class {
+            public function dateFormat(\DateTimeInterface $date): string
+            {
+                return $date->format('Y-m-d H:i');
+            }
+        };
+    }
+
     /** htmlElement(), headLink() and headScript(): their calls leave nothing in the template. */
     public function __call(string $name, array $arguments): self
     {
