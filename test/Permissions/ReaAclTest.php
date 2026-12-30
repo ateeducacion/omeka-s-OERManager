@@ -6,7 +6,9 @@ namespace OERManager\Test\Permissions;
 
 use OERManager\Controller\Admin\AiBatchController;
 use OERManager\Controller\Admin\GovernanceBatchController;
+use OERManager\Controller\Admin\ImportController;
 use OERManager\Controller\Admin\IndexController;
+use OERManager\Controller\Admin\IntegrityController;
 use OERManager\Controller\Admin\ReaWizardController;
 use OERManager\Controller\Admin\StatsController;
 use OERManager\Permissions\ReaAcl;
@@ -31,6 +33,8 @@ final class ReaAclTest extends TestCase
         GovernanceBatchController::class,
         AiBatchController::class,
         ReaWizardController::class,
+        ImportController::class,
+        IntegrityController::class,
     ];
 
     /** Expected privileges per role and controller. Anything not listed is denied. */
@@ -135,7 +139,10 @@ final class ReaAclTest extends TestCase
             $this->assertSame($actual, $known, $controller . ': an action without a decision, or a grant without an action');
         }
         $this->assertSame([IndexController::class => ['config', 'resync-derived'],
-            GovernanceBatchController::class => [GovernanceBatchController::PRIVILEGE_UNDO_ANY]], ReaAcl::ADMIN_ONLY);
+            GovernanceBatchController::class => [GovernanceBatchController::PRIVILEGE_UNDO_ANY],
+            // TASK-118: they write or read the whole catalogue.
+            ImportController::class => ['index', 'simulate', 'import', 'result', 'download'],
+            IntegrityController::class => ['index', 'launch', 'download']], ReaAcl::ADMIN_ONLY);
     }
 
     public function testRolesInheritFromSiteEditorWithLabels(): void

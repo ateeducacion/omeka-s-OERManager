@@ -1,0 +1,147 @@
+<?php
+/**
+ * The result of a simulation or an import (TASK-118).
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var int $id
+ * @var array{args:array<string,mixed>} $job
+ * @var string $state JobState
+ * @var ?array<string,mixed> $report oermanager-lot-result/1
+ * @var array<string,string> $titles record key => title in the lot
+ * @var string $csrf
+ */
+
+use OERManager\Service\Import\JobState;
+use OERManager\Service\Import\LotMessages;
+use OERManager\Service\Stats\IssueBreakdown;
+
+$this->htmlElement('body')->appendAttribute('class', 'oer-manager import');
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$a = $this->plugin('escapeHtmlAttr');
+$say = static fn (string $message): string => LotMessages::say($message, $t);
+
+$dryRun = (bool) $job['args']['dry_run'];
+$counts = (array) ($job['args']['counts'] ?? []);
+$outcomes = [
+    'created' => $t('Creado'),
+    'would_create' => $t('Se creará'),
+    'skipped' => $t('Ya estaba'),
+    'failed' => $t('Con error'),
+];
+$summaries = [
+    'created' => $t('Creados: %d'),
+    'would_create' => $t('Se crearán: %d'),
+    'skipped' => $t('Ya estaban: %d'),
+    'failed' => $t('Con error: %d'),
+];
+$pending = [
+    JobState::RUNNING => $dryRun
+        ? $t('Simulación en curso. Esta página se actualiza sola.')
+        : $t('Importación en curso. Esta página se actualiza sola.'),
+    JobState::NOT_STARTED => $t('El trabajo se ha lanzado, pero no ha empezado. Puede que el servidor no pueda ejecutar los trabajos de Omeka: avisa a quien lo administra.'),
+    JobState::SILENT => $t('Lleva más de una hora sin terminar. Mira en el registro del trabajo si sigue avanzando.'),
+    JobState::STOPPED => $t('Se detuvo sin dejar un resultado.'),
+    JobState::FAILED => $t('Ha fallado sin dejar un resultado. El motivo está en el registro del trabajo.'),
+];
+?>
+
+<?php echo $this->pageTitle((string) $job['args']['lot_key'], 1, $dryRun ? $t('Simulación del lote') : $t('Importación del lote')); ?>
+
+<div id="page-actions">
+    <?php if (null !== $report): ?>
+    <a class="button" href="<?php echo $a($this->url('admin/oer-manager-import', ['action' => 'download'], ['query' => ['id' => $id]])); ?>"><?php echo $e($t('Descargar el informe')); ?></a>
+    <?php endif; ?>
+</div>
+
+<p>
+    <a href="<?php echo $a($this->url('admin/oer-manager-import')); ?>"><?php echo $e($t('Volver a Importar lote')); ?></a> ·
+    <a href="<?php echo $a($this->url('admin/id', ['controller' => 'job', 'action' => 'show', 'id' => $id])); ?>"><?php echo $e($t('Trabajo de Omeka, con su registro')); ?></a>
+</p>
+
+<?php if (null === $report): ?>
+<p role="status"><?php echo $e($pending[$state] ?? $pending[JobState::FAILED]); ?></p>
+    <?php if (!$dryRun && in_array($state, [JobState::SILENT, JobState::FAILED], true)): ?>
+<p><?php echo $e($t('Si se cortó, el último recurso pudo quedar a medias: búscalo en el conjunto de ítems del lote y bórralo. Después repite la importación: lo que ya está se salta.')); ?></p>
+    <?php endif; ?>
+<?php else: ?>
+    <?php if (isset($report['stopped'])): ?>
+<p role="status"><strong><?php echo $e($t('Se detuvo antes de terminar: el informe llega hasta donde se quedó.')); ?></strong></p>
+    <?php endif; ?>
+<p><?php
+    echo $e(implode(' · ', array_map(
+        static fn (string $outcome): string => sprintf($summaries[$outcome], $counts[$outcome]),
+        array_keys(array_intersect_key($summaries, $counts))
+    )));
+?></p>
+    <?php if ([] !== $report['unknown_keys']): ?>
+<p><?php echo $e(sprintf($t('Campos del lote que no se usan: %s.'), implode(', ', $report['unknown_keys']))); ?></p>
+    <?php endif; ?>
+
+    <?php if ($dryRun && ($counts['would_create'] ?? 0) > 0 && !isset($report['stopped'])): ?>
+<form method="post" action="<?php echo $a($this->url('admin/oer-manager-import', ['action' => 'import'])); ?>">
+    <input type="hidden" name="csrf" value="<?php echo $a($csrf); ?>">
+    <input type="hidden" name="simulation" value="<?php echo (int) $id; ?>">
+    <p><?php echo $e($t('Los recursos entran privados y en estado Propuesto. Lo que aquí figura como descartado no se importa.')); ?></p>
+    <button type="submit" class="button"><?php echo $e(sprintf($t('Importar (%d)'), $counts['would_create'])); ?></button>
+</form>
+    <?php elseif (!$dryRun && null !== $report['item_set']): ?>
+<p><a href="<?php echo $a($this->url('admin/id', ['controller' => 'item-set', 'action' => 'show', 'id' => $report['item_set']])); ?>"><?php echo $e($t('Conjunto de ítems del lote')); ?></a></p>
+    <?php endif; ?>
+
+<table class="tablesaw" data-tablesaw-mode="stack">
+    <thead>
+        <tr>
+            <th scope="col"><?php echo $e($t('Recurso')); ?></th>
+            <th scope="col"><?php echo $e($t('Resultado')); ?></th>
+            <th scope="col"><?php echo $e($t('Qué revisar')); ?></th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php foreach ($report['resources'] as $row): ?>
+            <?php
+            $notes = [];
+            if (isset($row['reason'])) {
+                $notes[] = $say($row['reason']);
+            }
+            foreach ($row['blocks_publishing'] ?? [] as $code) {
+                $notes[] = sprintf($t('Impide publicar: %s'), $t(IssueBreakdown::codeLabel($code)));
+            }
+            foreach ($row['warnings'] ?? [] as $warning) {
+                $notes[] = $say($warning);
+            }
+            foreach ($row['dropped'] ?? [] as $dropped) {
+                $notes[] = sprintf($t('Descartado en %1$s, «%2$s»: %3$s'), $dropped['field'], $dropped['value'], $say($dropped['reason']));
+            }
+            foreach ($row['media'] ?? [] as $medium) {
+                if (in_array($medium['outcome'], ['refused', 'failed'], true)) {
+                    $notes[] = sprintf($t('Fichero que no entra, %1$s: %2$s'), $medium['url'], $say($medium['reason']));
+                }
+            }
+            $title = $titles[$row['key']] ?? $row['key'];
+            ?>
+        <tr>
+            <td>
+                <?php if (isset($row['item'])): ?>
+                <a href="<?php echo $a($this->url('admin/id', ['controller' => 'item', 'action' => 'show', 'id' => $row['item']])); ?>"><?php echo $e($title); ?></a>
+                <?php else: ?>
+                    <?php echo $e($title); ?>
+                <?php endif; ?>
+                <br><small><?php echo $e($row['key']); ?></small>
+            </td>
+            <td><?php echo $e($outcomes[$row['outcome']] ?? $row['outcome']); ?></td>
+            <td>
+                <?php if ([] !== $notes): ?>
+                <ul>
+                    <?php foreach ($notes as $note): ?>
+                    <li><?php echo $e($note); ?></li>
+                    <?php endforeach; ?>
+                </ul>
+                <?php endif; ?>
+            </td>
+        </tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+<?php endif; ?>

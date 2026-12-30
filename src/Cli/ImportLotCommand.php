@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OERManager\Cli;
 
-use OERManager\Permissions\ReaAcl;
 use OERManager\Service\Import\LotFile;
 use OERManager\Service\Import\LotImporter;
 use OERManager\Service\Import\LotUrlPolicy;
@@ -23,14 +22,6 @@ use OSC\Extension\OutputFormat;
  */
 class ImportLotCommand extends AbstractOerCommand
 {
-    /**
-     * A guard against a runaway download, not a rule about resources: the migration loads packages over
-     * 100 MB as downloadable files (spec addendum 7). 1 GB is also what the ExeLearning module extracts.
-     */
-    private const DEFAULT_MAX_MB = 1024;
-    /** Roles that may own and propose an imported REA. */
-    private const ROLES = [ReaAcl::CURATOR, 'global_admin'];
-
     public function configure(Definition $definition): void
     {
         $definition
@@ -81,7 +72,7 @@ class ImportLotCommand extends AbstractOerCommand
             throw new \InvalidArgumentException("No user has the email {$email}.");
         }
         $user = $users[0];
-        if (!in_array($user->role(), self::ROLES, true)) {
+        if (!in_array($user->role(), LotImporter::OWNER_ROLES, true)) {
             throw new \InvalidArgumentException("{$email} must be a curator (rea_curador) or a global administrator.");
         }
 
@@ -89,7 +80,7 @@ class ImportLotCommand extends AbstractOerCommand
         if ([] === $hosts) {
             throw new \InvalidArgumentException('--allow-host is required: the hosts media may be fetched from.');
         }
-        $maxMb = $input->value('maxMb') ?? (string) self::DEFAULT_MAX_MB;
+        $maxMb = $input->value('maxMb') ?? (string) LotImporter::DEFAULT_MAX_MB;
         if (!preg_match('/^[1-9]\d{0,4}$/', (string) $maxMb)) {
             throw new \InvalidArgumentException("--max-mb must be a positive whole number, got: '{$maxMb}'.");
         }

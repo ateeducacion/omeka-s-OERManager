@@ -662,4 +662,58 @@ final class LotImporterTest extends TestCase
         $this->assertSame('created', $result['resources'][0]['outcome']);
         $this->assertContains('template_not_set', $result['resources'][0]['warnings']);
     }
+
+    /** TASK-118: a job can be stopped between two resources; what is already created stays reported. */
+    public function testAStopRequestEndsTheLotBetweenResources(): void
+    {
+        $rows = [];
+        $result = $this->importer()->import(
+            self::parsed(
+                ['key' => 'formidable:1', 'dcterms:title' => 'Uno'],
+                ['key' => 'formidable:2', 'dcterms:title' => 'Dos']
+            ),
+            self::options() + [
+                'shouldStop' => static function () use (&$rows): bool {
+                    return 1 === count($rows);
+                },
+                'onRow' => static function (array $row, int $done, int $total) use (&$rows): void {
+                    $rows[] = [$row['key'], $row['outcome'], $done, $total];
+                },
+            ]
+        );
+        $this->assertSame([['formidable:1', 'created', 1, 2]], $rows);
+        $this->assertCount(1, $this->createsOf('items'));
+        $this->assertCount(1, $result['resources']);
+        $this->assertTrue($result['stopped']);
+    }
+
+    public function testALotThatIsNotStoppedDoesNotSayIt(): void
+    {
+        $result = $this->importer()->import(
+            self::parsed(['key' => 'formidable:1', 'dcterms:title' => 'Uno']),
+            self::options()
+        );
+        $this->assertArrayNotHasKey('stopped', $result);
+    }
+
+    /** TASK-118: with `probe`, a dry run asks for the size of each medium, and still downloads and writes nothing. */
+    public function testADryRunWithProbeReportsTheMediaThatCannotBeFetched(): void
+    {
+        $lost = self::HOST . 'lost.pdf';
+        $this->probes[$lost] = ['status' => 404, 'location' => null, 'size' => null];
+        $lot = self::parsed(['key' => 'formidable:1', 'dcterms:title' => 'Uno', 'media' => [
+            ['url' => self::HOST . 'a.pdf', 'role' => 'resource'],
+            ['url' => $lost, 'role' => 'resource'],
+        ]]);
+
+        $result = $this->importer()->import($lot, self::options(true) + ['probe' => true]);
+        $media = $result['resources'][0]['media'];
+        $this->assertSame(['would_create', 'refused'], array_column($media, 'outcome'));
+        $this->assertSame('HTTP 404', $media[1]['reason']);
+        $this->assertSame([], $this->creates);
+
+        $this->probed = [];
+        $this->importer()->import($lot, self::options(true));
+        $this->assertSame([], $this->probed, 'without probe a dry run asks for nothing (oer:import-lot)');
+    }
 }

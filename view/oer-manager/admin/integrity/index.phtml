@@ -1,0 +1,116 @@
+<?php
+/**
+ * «Integridad» (TASK-118): the last report of every REA, by pages.
+ *
+ * @var \Laminas\View\Renderer\PhpRenderer $this
+ * @var ?array{id:int} $last the last job
+ * @var ?string $state its JobState
+ * @var ?array{date:?string, counts:array{checked:int, error:int, warning:int}} $report the last one that ended
+ * @var list<array{label:string, blocks:bool, count:int}> $reasons IssueBreakdown::build()
+ * @var list<array<string,mixed>> $rows
+ * @var int $page
+ * @var int $pages
+ * @var string $csrf
+ */
+
+use OERManager\Service\Import\JobState;
+use OERManager\Service\Stats\IssueBreakdown;
+
+$this->htmlElement('body')->appendAttribute('class', 'oer-manager integrity');
+
+$t = $this->plugin('translate');
+$e = $this->plugin('escapeHtml');
+$a = $this->plugin('escapeHtmlAttr');
+
+$notes = [
+    JobState::RUNNING => $t('Se está preparando un informe. Esta página se actualiza sola.'),
+    JobState::NOT_STARTED => $t('El trabajo se ha lanzado, pero no ha empezado. Puede que el servidor no pueda ejecutar los trabajos de Omeka: avisa a quien lo administra.'),
+    JobState::SILENT => $t('El último informe lleva más de una hora sin terminar. Mira en su registro si sigue avanzando.'),
+    JobState::STOPPED => $t('El último informe se detuvo antes de terminar.'),
+    JobState::FAILED => $t('El último informe ha fallado. El motivo está en su registro.'),
+];
+$pageUrl = fn (int $n): string => $this->url('admin/oer-manager-integrity', [], ['query' => ['page' => $n]]);
+?>
+
+<?php echo $this->pageTitle($t('Integridad'), 1, $t('OER Manager')); ?>
+
+<div id="page-actions">
+    <?php if (null !== $report): ?>
+    <a class="button" href="<?php echo $a($this->url('admin/oer-manager-integrity', ['action' => 'download'])); ?>"><?php echo $e($t('Descargar en CSV')); ?></a>
+    <?php endif; ?>
+</div>
+
+<p><?php echo $e($t('Comprueba qué le falta a cada recurso educativo. Solo lee: no cambia nada.')); ?></p>
+
+<?php if (null !== $state && isset($notes[$state])): ?>
+<p role="status"><?php echo $e($notes[$state]); ?>
+    <a href="<?php echo $a($this->url('admin/id', ['controller' => 'job', 'action' => 'show', 'id' => $last['id']])); ?>"><?php echo $e($t('Trabajo de Omeka, con su registro')); ?></a></p>
+<?php endif; ?>
+
+<?php if (JobState::RUNNING !== $state): ?>
+<form method="post" action="<?php echo $a($this->url('admin/oer-manager-integrity', ['action' => 'launch'])); ?>">
+    <input type="hidden" name="csrf" value="<?php echo $a($csrf); ?>">
+    <button type="submit" class="button"><?php echo $e(null === $report ? $t('Preparar el informe') : $t('Preparar un informe nuevo')); ?></button>
+</form>
+<?php endif; ?>
+
+<?php if (null !== $report): ?>
+<h2><?php echo $e(sprintf($t('Informe del %s'), $this->i18n()->dateFormat(new \DateTime((string) $report['date']), 'medium', 'short'))); ?></h2>
+<p><?php echo $e(sprintf(
+    $t('Recursos comprobados: %1$d · Con errores: %2$d · Con avisos: %3$d'),
+    $report['counts']['checked'],
+    $report['counts']['error'],
+    $report['counts']['warning']
+)); ?></p>
+    <?php if ([] !== $reasons): ?>
+<table class="tablesaw" data-tablesaw-mode="stack">
+    <thead>
+        <tr>
+            <th scope="col"><?php echo $e($t('Motivo')); ?></th>
+            <th scope="col"><?php echo $e($t('Impide publicar')); ?></th>
+            <th scope="col"><?php echo $e($t('Recursos')); ?></th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php foreach ($reasons as $reason): ?>
+        <tr>
+            <td><?php echo $e($t($reason['label'])); ?></td>
+            <td><?php echo $e($reason['blocks'] ? $t('Sí') : $t('No')); ?></td>
+            <td><?php echo (int) $reason['count']; ?></td>
+        </tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+
+<h3><?php echo $e($t('Recurso a recurso')); ?></h3>
+<table class="tablesaw" data-tablesaw-mode="stack">
+    <thead>
+        <tr>
+            <th scope="col"><?php echo $e($t('Recurso')); ?></th>
+            <th scope="col"><?php echo $e($t('Motivo')); ?></th>
+            <th scope="col"><?php echo $e($t('Detalle')); ?></th>
+        </tr>
+    </thead>
+    <tbody>
+        <?php foreach ($rows as $row): ?>
+        <tr>
+            <td><a href="<?php echo $a($this->url('admin/id', ['controller' => 'item', 'action' => 'show', 'id' => $row['id']])); ?>"><?php echo $e($row['title']); ?></a></td>
+            <td><?php echo $e($t(IssueBreakdown::label($row))); ?></td>
+            <td><?php echo $e($row['message']); ?></td>
+        </tr>
+        <?php endforeach; ?>
+    </tbody>
+</table>
+        <?php if ($pages > 1): ?>
+<nav aria-label="<?php echo $a($t('Páginas del informe')); ?>">
+            <?php if ($page > 1): ?>
+    <a class="button" href="<?php echo $a($pageUrl($page - 1)); ?>"><?php echo $e($t('Anterior')); ?></a>
+            <?php endif; ?>
+    <span><?php echo $e(sprintf($t('Página %1$d de %2$d'), $page, $pages)); ?></span>
+            <?php if ($page < $pages): ?>
+    <a class="button" href="<?php echo $a($pageUrl($page + 1)); ?>"><?php echo $e($t('Siguiente')); ?></a>
+            <?php endif; ?>
+</nav>
+        <?php endif; ?>
+    <?php endif; ?>
+<?php endif; ?>

@@ -82,8 +82,15 @@ final class IssueBreakdown
         return $rows;
     }
 
+    /** The short name of a code that comes without its field, as the report of an import gives it (TASK-118). */
+    public static function codeLabel(string $code): string
+    {
+        return self::LABELS[$code]
+            ?? ('missing_required' === $code ? 'Sin un campo obligatorio' : $code); // @translate
+    }
+
     /** @param array{severity:string, code:string, field:string, message:string} $issue */
-    private static function label(array $issue): string
+    public static function label(array $issue): string
     {
         return self::LABELS[$issue['code'] . '|' . $issue['field']]
             ?? self::LABELS[$issue['code']]

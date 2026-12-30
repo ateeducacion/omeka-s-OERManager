@@ -138,6 +138,24 @@ class BatchJobLookup
         return $rows;
     }
 
+    /**
+     * The last jobs of one class, newest first, whoever launched them and in any state (TASK-118).
+     *
+     * @return list<array{id:int, status:string, started:?string, ended:?string, args:array<string,mixed>}>
+     */
+    public function latest(string $class, int $limit): array
+    {
+        $jobs = $this->entityManager->getRepository('Omeka\Entity\Job')
+            ->findBy(['class' => $class], ['id' => 'DESC'], $limit);
+        return array_map(static fn (object $job): array => [
+            'id' => (int) $job->getId(),
+            'status' => (string) $job->getStatus(),
+            'started' => self::iso($job->getStarted()),
+            'ended' => self::iso($job->getEnded()),
+            'args' => (array) ($job->getArgs() ?? []),
+        ], $jobs);
+    }
+
     /** @return array{state:string, jobId:?int} */
     public function undoState(int $batchJobId): array
     {
