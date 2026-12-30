@@ -179,6 +179,8 @@ final class ImportControllerTest extends TestCase
         yield 'inactive' => [['curator' => '43'], 'curador'];
         yield 'no hosts' => [['hosts' => " ,\n"], 'servidor'];
         yield 'a URL' => [['hosts' => 'https://example.org/a'], 'https://example.org/a'];
+        yield 'an IP address' => [['hosts' => '10.0.0.1'], '10.0.0.1'];
+        yield 'an IP address in hexadecimal' => [['hosts' => '0x7f.0.0.0x1'], '0x7f.0.0.0x1'];
         yield 'a whole top-level domain' => [['hosts' => '.org'], '.org'];
         yield 'size' => [['max_mb' => '0'], 'tamaño'];
     }

@@ -31,8 +31,11 @@ class ImportController extends AbstractActionController
     public const ROUTE = 'admin/oer-manager-import';
     private const MAX_LOT_BYTES = 5 * 1024 * 1024;
     private const RECENT = 10;
-    /** A host name with at least one dot; a leading dot adds its subdomains (LotUrlPolicy). */
-    private const HOST = '/^\.?[a-z0-9-]+(\.[a-z0-9-]+)+\z/i';
+    /**
+     * A host name with at least one dot; a leading dot adds its subdomains (LotUrlPolicy). The last part starts
+     * with a letter, so an IP address, in any notation, is refused.
+     */
+    private const HOST = '/^\.?([a-z0-9-]+\.)+[a-z][a-z0-9-]*\z/i';
 
     public function __construct(
         private readonly BatchJobLookup $jobs,

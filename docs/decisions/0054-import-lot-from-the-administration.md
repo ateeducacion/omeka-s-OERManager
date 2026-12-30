@@ -28,7 +28,8 @@ already had a button.
    lot and the same options, so nobody imports a file that was not simulated. The simulation of the screen also asks
    for each file (HEAD, without downloading it): the command's `--dry-run` does not.
 3. **Only the global administrator** has these screens. An import writes in the name of a curator and decides which
-   servers Omeka asks for files. A server is written with its whole name; a whole top-level domain is refused.
+   servers Omeka asks for files. A server is written with its whole name; an IP address and a whole top-level
+   domain are refused.
 4. **The lot and the report are kept in the arguments of the job**, compressed and encoded (`PackedJson`: base64 of gzip
    of JSON). There is no new table (NFR-002) and no file to look after, and they last as long as the job. They are
    encoded because the job page of Omeka prints the arguments without escaping them, and a lot is text from outside.
@@ -44,6 +45,8 @@ already had a button.
 - Omeka must be able to start background jobs, and the server must reach the servers of the files.
 - A process that is killed in the middle of a resource can leave a private item half made, and a new run skips it. The
   command has the same limit. The screen says so when a job ends without a result.
+- A server name that resolves to a private address is accepted: the servers of the Administration may do so from
+  inside its network. The protection is that only the global administrator writes the names.
 - The size of a lot is limited to 5 MB, and to what PHP accepts in an upload.
 - Whoever deletes the jobs of Omeka deletes these reports. The resources are not touched.
 
